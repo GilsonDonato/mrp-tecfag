@@ -574,7 +574,9 @@ module.exports = function registerFleetModule({
                     plate: 'UPC3J60',
                     category: 'PASSEIO',
                     fuel_type: 'FLEX',
-                    speed_limit_kmh: 110
+                    speed_limit_kmh: 110,
+                    tracker_imei: '868018074176275',
+                    tracker_model: 'Teltonika FMC920 4G'
                 },
                 {
                     code: 'VEIC-02',
@@ -583,7 +585,9 @@ module.exports = function registerFleetModule({
                     plate: 'UPT3A27',
                     category: 'PASSEIO',
                     fuel_type: 'FLEX',
-                    speed_limit_kmh: 110
+                    speed_limit_kmh: 110,
+                    tracker_imei: '868018074175913',
+                    tracker_model: 'Teltonika FMC920 4G'
                 },
                 {
                     code: 'VEIC-03',
@@ -592,7 +596,9 @@ module.exports = function registerFleetModule({
                     plate: 'TKQ9C96',
                     category: 'PICAPE',
                     fuel_type: 'FLEX',
-                    speed_limit_kmh: 110
+                    speed_limit_kmh: 110,
+                    tracker_imei: '868018074174098',
+                    tracker_model: 'Teltonika FMC920 4G'
                 },
                 {
                     code: 'VEIC-04',
@@ -601,7 +607,9 @@ module.exports = function registerFleetModule({
                     plate: 'AWN9J36',
                     category: 'PASSEIO',
                     fuel_type: 'GASOLINA',
-                    speed_limit_kmh: 110
+                    speed_limit_kmh: 110,
+                    tracker_imei: '868018076370611',
+                    tracker_model: 'Teltonika FMC920 4G'
                 },
                 {
                     code: 'VEIC-05',
@@ -610,7 +618,9 @@ module.exports = function registerFleetModule({
                     plate: 'QPW3F45',
                     category: 'FURGAO',
                     fuel_type: 'DIESEL',
-                    speed_limit_kmh: 100
+                    speed_limit_kmh: 100,
+                    tracker_imei: '868018074176564',
+                    tracker_model: 'Teltonika FMC920 4G'
                 },
                 {
                     code: 'VEIC-06',
@@ -619,16 +629,22 @@ module.exports = function registerFleetModule({
                     plate: 'STC0C51',
                     category: 'PICAPE',
                     fuel_type: 'FLEX',
-                    speed_limit_kmh: 110
+                    speed_limit_kmh: 110,
+                    tracker_imei: '868018074174494',
+                    tracker_model: 'Teltonika FMC920 4G'
                 }
             ];
 
             for (const v of initialVehicles) {
                 await fRun(
                     `INSERT OR IGNORE INTO fleet_vehicles (
-                        code, name, brand_model, plate, category, fuel_type, speed_limit_kmh, status, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'NO_PATIO', ?, ?)`,
-                    [v.code, v.name, v.brand_model, v.plate, v.category, v.fuel_type, v.speed_limit_kmh, now, now]
+                        code, name, brand_model, plate, category, fuel_type, speed_limit_kmh, tracker_imei, tracker_model, status, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'NO_PATIO', ?, ?)`,
+                    [v.code, v.name, v.brand_model, v.plate, v.category, v.fuel_type, v.speed_limit_kmh, v.tracker_imei, v.tracker_model, now, now]
+                );
+                await fRun(
+                    `UPDATE fleet_vehicles SET tracker_imei = COALESCE(tracker_imei, ?), tracker_model = COALESCE(tracker_model, ?) WHERE plate = ?`,
+                    [v.tracker_imei, v.tracker_model, v.plate]
                 );
             }
 

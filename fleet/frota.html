@@ -1368,7 +1368,9 @@
                 }
 
                 const trackerInfo = v.tracker_imei
-                    ? `<span style="color:#34d399;font-weight:700;">📡 4G Ativo (${Math.round(v.last_speed_kmh || 0)} km/h)</span>`
+                    ? (v.last_telemetry_at
+                        ? `<span style="color:#34d399;font-weight:700;" title="IMEI: ${v.tracker_imei}">📡 4G Online (${Math.round(v.last_speed_kmh || 0)} km/h)</span>`
+                        : `<span style="color:#38bdf8;font-weight:700;" title="IMEI: ${v.tracker_imei}">📡 Teltonika vinculado • Aguardando chip 4G</span>`)
                     : `<span style="color:var(--muted);">📡 Sem rastreador 4G (GPS via Check-in)</span>`;
 
                 return `
