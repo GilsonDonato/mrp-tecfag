@@ -1367,11 +1367,20 @@
                     }
                 }
 
-                const trackerInfo = v.tracker_imei
-                    ? (v.last_telemetry_at
-                        ? `<span style="color:#34d399;font-weight:700;" title="IMEI: ${v.tracker_imei}">📡 4G Online (${Math.round(v.last_speed_kmh || 0)} km/h)</span>`
-                        : `<span style="color:#38bdf8;font-weight:700;" title="IMEI: ${v.tracker_imei}">📡 Teltonika vinculado • Aguardando chip 4G</span>`)
-                    : `<span style="color:var(--muted);">📡 Sem rastreador 4G (GPS via Check-in)</span>`;
+                let trackerInfo = `<span style="color:var(--muted);">📡 Sem rastreador 4G (GPS via Check-in)</span>`;
+                if (v.tracker_imei) {
+                    if (!v.last_telemetry_at) {
+                        trackerInfo = `<span style="color:#38bdf8;font-weight:700;" title="IMEI: ${v.tracker_imei}">📡 Teltonika vinculado • Aguardando chip 4G</span>`;
+                    } else {
+                        const ageMin = Math.max(0, Math.round((Date.now() - new Date(v.last_telemetry_at).getTime()) / 60000));
+                        if (ageMin <= 120) {
+                            trackerInfo = `<span style="color:#34d399;font-weight:700;" title="IMEI: ${v.tracker_imei} • Último sinal: ${fmtDt(v.last_telemetry_at)}">📡 4G Online (${Math.round(v.last_speed_kmh || 0)} km/h)</span>`;
+                        } else {
+                            const staleTxt = ageMin >= 1440 ? `${Math.floor(ageMin / 1440)}d` : `${Math.floor(ageMin / 60)}h`;
+                            trackerInfo = `<span style="color:#fbbf24;font-weight:700;" title="IMEI: ${v.tracker_imei} • Último sinal: ${fmtDt(v.last_telemetry_at)}">📡 Sem sinal 4G há ${staleTxt}</span>`;
+                        }
+                    }
+                }
 
                 return `
                     <div class="vehicle-card st-${v.status}">

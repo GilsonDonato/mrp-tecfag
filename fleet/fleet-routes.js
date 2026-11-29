@@ -3061,6 +3061,12 @@ module.exports = function registerFleetModule({
         if (action === 'CLEAR') {
             await fRun("DELETE FROM fleet_telemetry_points WHERE source = 'SIMULACAO_TESTE'");
             await fRun("DELETE FROM fleet_alerts WHERE description LIKE '%[SIMULAÇÃO]%'");
+            await fRun(`
+                UPDATE fleet_vehicles
+                SET last_telemetry_at = NULL, last_speed_kmh = 0, last_ignition = 0
+                WHERE last_telemetry_at IS NOT NULL
+                  AND id NOT IN (SELECT DISTINCT vehicle_id FROM fleet_telemetry_points WHERE source LIKE 'TRACKER_%')
+            `);
             return res.json({ success: true, message: 'Dados de simulação removidos com sucesso.' });
         }
 
