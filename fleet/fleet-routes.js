@@ -1069,10 +1069,10 @@ module.exports = function registerFleetModule({
             }
 
             const defaultSettings = {
-                yard_name: 'Pátio Matriz Tecfag',
-                yard_lat: '',
-                yard_lng: '',
-                yard_radius_meters: '200',
+                yard_name: 'Pátio Matriz Tecfag - R. Léo Greatti Neto, 1-130',
+                yard_lat: '-22.294450',
+                yard_lng: '-49.108550',
+                yard_radius_meters: '220',
                 default_speed_limit_kmh: '110',
                 photo_retention_days: '45',
                 webhook_secret: crypto.randomBytes(12).toString('hex')
