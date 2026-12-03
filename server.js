@@ -16134,47 +16134,121 @@ app.patch('/api/supply-chain/orders/:id/fob', authenticateToken, restrictToSuppl
 // GET /api/supply-chain/sku-matrix - Matriz de busca instantânea de máquinas em estoque/trânsito
 app.get('/api/supply-chain/sku-matrix', authenticateToken, restrictToSupplyChain, async (req, res) => {
     const q = (req.query.q || '').trim().toUpperCase();
+    const includeDelivered = req.query.include_delivered === '1' || req.query.include_delivered === 'true';
 
     try {
+        // Mapa consolidado de baixas / nacionalizações já registradas por item no EADI
+        const clearanceRows = await dbAll(`
+            SELECT ci.order_item_id, SUM(ci.qty_cleared) as total_cleared
+            FROM stock_eadi_clearance_items ci
+            JOIN stock_eadi_clearances c ON ci.clearance_id = c.id
+            GROUP BY ci.order_item_id
+        `);
+        const clearedMap = {};
+        clearanceRows.forEach(r => {
+            clearedMap[r.order_item_id] = r.total_cleared || 0;
+        });
+
         let sql = `
             SELECT 
+                soi.id as item_id,
                 soi.sku,
+                soi.tecfag_sku,
                 soi.description,
+                soi.notes as item_notes,
                 soi.qty_ordered,
                 soi.qty_shipped,
+                soi.qty_eadi_admitted,
                 soi.unit_price_fob,
+                soi.project_code as item_project_code,
+                soi.client_name as item_client_name,
                 so.id as order_id,
                 so.po_number,
                 so.supplier_id,
                 so.supplier_name,
                 so.invoice_number,
                 so.stage,
+                so.customs_regime,
                 so.container_id,
                 so.vessel_name,
                 so.etd_date,
                 so.eta_port_date,
                 so.eta_warehouse_date,
+                so.eadi_entry_date,
                 so.actual_arrival_date,
-                so.currency
+                so.currency,
+                so.transport_mode,
+                so.project_code as order_project_code,
+                so.client_name as order_client_name
             FROM stock_order_items soi
             JOIN stock_orders so ON soi.order_id = so.id
             WHERE so.stage != 'CANCELADO'
         `;
         const params = [];
 
-        if (q) {
-            sql += ` AND (soi.sku LIKE ? OR soi.description LIKE ? OR so.po_number LIKE ? OR so.container_id LIKE ? OR so.supplier_name LIKE ? OR so.invoice_number LIKE ?)`;
-            const wildcard = `%${q}%`;
-            params.push(wildcard, wildcard, wildcard, wildcard, wildcard, wildcard);
+        if (!includeDelivered) {
+            sql += ` AND so.stage != 'DOCA_GALPAO'`;
         }
 
-        sql += ` ORDER BY so.eta_warehouse_date ASC, soi.sku ASC`;
+        if (q) {
+            sql += ` AND (
+                UPPER(soi.sku) LIKE ?
+                OR UPPER(COALESCE(soi.tecfag_sku, '')) LIKE ?
+                OR UPPER(COALESCE(soi.description, '')) LIKE ?
+                OR UPPER(COALESCE(so.po_number, '')) LIKE ?
+                OR UPPER(COALESCE(so.container_id, '')) LIKE ?
+                OR UPPER(COALESCE(so.supplier_name, '')) LIKE ?
+                OR UPPER(COALESCE(so.invoice_number, '')) LIKE ?
+            )`;
+            const wildcard = `%${q}%`;
+            params.push(wildcard, wildcard, wildcard, wildcard, wildcard, wildcard, wildcard);
+        }
+
+        sql += ` ORDER BY soi.sku ASC, so.id ASC`;
         const rows = await dbAll(sql, params);
 
-        // Agrupamento inteligente por SKU
+        const resolveIncomingEtaWh = (row) => {
+            if (row.eta_warehouse_date) return { date: row.eta_warehouse_date, estimated: false };
+            const isCourier = (row.transport_mode || '').toUpperCase() === 'COURIER';
+            if (row.eta_port_date) {
+                const d = new Date(row.eta_port_date + 'T00:00:00Z');
+                if (!isNaN(d.getTime())) {
+                    d.setUTCDate(d.getUTCDate() + (isCourier ? 2 : 15));
+                    return { date: d.toISOString().split('T')[0], estimated: true };
+                }
+            }
+            if (row.etd_date) {
+                const d = new Date(row.etd_date + 'T00:00:00Z');
+                if (!isNaN(d.getTime())) {
+                    d.setUTCDate(d.getUTCDate() + (isCourier ? 5 : 50));
+                    return { date: d.toISOString().split('T')[0], estimated: true };
+                }
+            }
+            return { date: null, estimated: false };
+        };
+
+        // Agrupamento inteligente por SKU considerando saldo líquido real
         const matrixMap = {};
         for (const row of rows) {
-            const skuKey = row.sku.toUpperCase();
+            const skuKey = (row.sku || '').trim().toUpperCase();
+            if (!skuKey) continue;
+
+            const baseQty = row.qty_shipped > 0 ? row.qty_shipped : row.qty_ordered;
+            let effectiveQty = baseQty;
+            let qtyAdmitted = null;
+            let qtyCleared = 0;
+
+            if (row.stage === 'ENTREPOSTADO_EADI') {
+                qtyAdmitted = row.qty_eadi_admitted > 0 ? row.qty_eadi_admitted : baseQty;
+                qtyCleared = clearedMap[row.item_id] || 0;
+                effectiveQty = Math.max(0, qtyAdmitted - qtyCleared);
+            }
+
+            // Ignora itens cujo saldo disponível já foi 100% nacionalizado/zerado
+            if (effectiveQty <= 0) {
+                continue;
+            }
+
             if (!matrixMap[skuKey]) {
                 matrixMap[skuKey] = {
                     sku: skuKey,
@@ -16183,35 +16257,53 @@ app.get('/api/supply-chain/sku-matrix', authenticateToken, restrictToSupplyChain
                     qty_in_fabrication: 0,
                     qty_on_sea: 0,
                     qty_at_port: 0,
+                    qty_in_eadi: 0,
                     qty_in_warehouse: 0,
                     earliest_eta_warehouse: null,
                     batches: []
                 };
             }
 
-            const effectiveQty = row.qty_shipped > 0 ? row.qty_shipped : row.qty_ordered;
-            matrixMap[skuKey].total_pipeline_qty += effectiveQty;
-            if (matrixMap[skuKey].qty_in_eadi === undefined) matrixMap[skuKey].qty_in_eadi = 0;
+            const isIncomingTransit = (
+                row.stage === 'PO_EMITIDA' ||
+                row.stage === 'EM_FABRICACAO' ||
+                row.stage === 'PACKING_LIST_EMBARQUE' ||
+                row.stage === 'NO_NAVIO' ||
+                row.stage === 'NO_PORTO_DESEMBARACO'
+            );
 
             if (row.stage === 'PO_EMITIDA' || row.stage === 'EM_FABRICACAO' || row.stage === 'PACKING_LIST_EMBARQUE') {
                 matrixMap[skuKey].qty_in_fabrication += effectiveQty;
+                matrixMap[skuKey].total_pipeline_qty += effectiveQty;
             } else if (row.stage === 'NO_NAVIO') {
                 matrixMap[skuKey].qty_on_sea += effectiveQty;
+                matrixMap[skuKey].total_pipeline_qty += effectiveQty;
             } else if (row.stage === 'NO_PORTO_DESEMBARACO') {
                 matrixMap[skuKey].qty_at_port += effectiveQty;
+                matrixMap[skuKey].total_pipeline_qty += effectiveQty;
             } else if (row.stage === 'ENTREPOSTADO_EADI') {
                 matrixMap[skuKey].qty_in_eadi += effectiveQty;
+                matrixMap[skuKey].total_pipeline_qty += effectiveQty;
             } else if (row.stage === 'DOCA_GALPAO') {
                 matrixMap[skuKey].qty_in_warehouse += effectiveQty;
             }
 
-            if (row.stage !== 'DOCA_GALPAO' && row.eta_warehouse_date) {
-                if (!matrixMap[skuKey].earliest_eta_warehouse || row.eta_warehouse_date < matrixMap[skuKey].earliest_eta_warehouse) {
-                    matrixMap[skuKey].earliest_eta_warehouse = row.eta_warehouse_date;
+            const resolvedEta = isIncomingTransit
+                ? resolveIncomingEtaWh(row)
+                : { date: row.eta_warehouse_date || null, estimated: false };
+
+            // Próxima Doca considera apenas embarques ativos que ainda vão chegar (Fábrica, Navio, Porto)
+            if (isIncomingTransit && resolvedEta.date) {
+                if (!matrixMap[skuKey].earliest_eta_warehouse || resolvedEta.date < matrixMap[skuKey].earliest_eta_warehouse) {
+                    matrixMap[skuKey].earliest_eta_warehouse = resolvedEta.date;
                 }
             }
 
+            const allocProjectCode = row.item_project_code || row.order_project_code || null;
+            const allocClientName = row.item_client_name || row.order_client_name || null;
+
             matrixMap[skuKey].batches.push({
+                item_id: row.item_id,
                 order_id: row.order_id,
                 po_number: row.po_number,
                 supplier_id: row.supplier_id,
@@ -16219,17 +16311,67 @@ app.get('/api/supply-chain/sku-matrix', authenticateToken, restrictToSupplyChain
                 invoice_number: row.invoice_number,
                 stage: row.stage,
                 qty: effectiveQty,
+                qty_original: baseQty,
+                qty_admitted: qtyAdmitted,
+                qty_cleared: qtyCleared,
+                item_description: row.description || '',
+                item_notes: row.item_notes || '',
+                project_code: allocProjectCode,
+                client_name: allocClientName,
                 unit_price_fob: row.unit_price_fob,
                 currency: row.currency,
                 container_id: row.container_id || 'A Definir',
                 vessel_name: row.vessel_name || 'A Definir',
                 eta_port_date: row.eta_port_date,
-                eta_warehouse_date: row.eta_warehouse_date,
+                eta_warehouse_date: resolvedEta.date,
+                eta_is_estimated: resolvedEta.estimated,
+                eadi_entry_date: row.eadi_entry_date,
                 actual_arrival_date: row.actual_arrival_date
             });
         }
 
+        // Ordenar lotes dentro de cada SKU por prioridade operacional:
+        // 1º EADI Bauru (FIFO por data de entrada), 2º Cargas em trânsito (menor ETA Doca primeiro, sem data por último), 3º Entregues na Doca
+        const stagePriority = {
+            'ENTREPOSTADO_EADI': 1,
+            'NO_PORTO_DESEMBARACO': 2,
+            'NO_NAVIO': 3,
+            'PACKING_LIST_EMBARQUE': 4,
+            'EM_FABRICACAO': 5,
+            'PO_EMITIDA': 6,
+            'DOCA_GALPAO': 7
+        };
+
         const skuList = Object.values(matrixMap);
+        skuList.forEach(skuItem => {
+            skuItem.batches.sort((a, b) => {
+                const isEadiA = a.stage === 'ENTREPOSTADO_EADI';
+                const isEadiB = b.stage === 'ENTREPOSTADO_EADI';
+                if (isEadiA && !isEadiB) return -1;
+                if (!isEadiA && isEadiB) return 1;
+                if (isEadiA && isEadiB) {
+                    const ea = a.eadi_entry_date || '9999-12-31';
+                    const eb = b.eadi_entry_date || '9999-12-31';
+                    return ea.localeCompare(eb);
+                }
+
+                const isDocaA = a.stage === 'DOCA_GALPAO';
+                const isDocaB = b.stage === 'DOCA_GALPAO';
+                if (isDocaA !== isDocaB) return isDocaA ? 1 : -1;
+                if (isDocaA && isDocaB) {
+                    const da = a.actual_arrival_date || '';
+                    const db = b.actual_arrival_date || '';
+                    return db.localeCompare(da);
+                }
+
+                const etaA = a.eta_warehouse_date || '9999-12-31';
+                const etaB = b.eta_warehouse_date || '9999-12-31';
+                if (etaA !== etaB) return etaA.localeCompare(etaB);
+
+                return (stagePriority[a.stage] || 99) - (stagePriority[b.stage] || 99);
+            });
+        });
+
         res.json({
             count: skuList.length,
             matrix: skuList

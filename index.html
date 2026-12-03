@@ -3787,6 +3787,10 @@
                         <div style="flex: 1; min-width: 260px; position: relative;">
                             <input type="text" id="sc-sku-search-input" oninput="debounceSkuMatrixSearch()" class="form-control" placeholder="🔍 Digite o modelo (ex: FR-770), Fornecedor Internacional, Invoice ou PO..." style="width: 100%; padding: 12px 14px; font-size: 0.95rem; border-radius: 8px;">
                         </div>
+                        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: #94a3b8; cursor: pointer; user-select: none; padding: 10px 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;" title="Por padrão exibe apenas máquinas com saldo disponível no EADI ou em trânsito/produção. Marque para consultar também lotes já encerrados na Doca.">
+                            <input type="checkbox" id="sc-sku-include-delivered" onchange="loadSkuMatrix()" style="accent-color: #10b981; cursor: pointer;">
+                            <span>Incluir já entregues na Doca</span>
+                        </label>
                         <button type="button" class="btn" onclick="loadSkuMatrix()" style="background: #0ea5e9; color: white; padding: 12px 20px; font-weight: 700; border-radius: 8px;">
                             Buscar
                         </button>
@@ -35270,6 +35274,7 @@ function renderKanban() {
 
         async function loadSkuMatrix() {
             const query = (document.getElementById('sc-sku-search-input')?.value || '').trim();
+            const includeDelivered = !!document.getElementById('sc-sku-include-delivered')?.checked;
             const container = document.getElementById('sc-sku-matrix-results');
             if (!container) return;
 
@@ -35279,7 +35284,8 @@ function renderKanban() {
                 const token = localStorage.getItem('tecfag_session_token');
                 const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
 
-                const res = await fetch(`/api/supply-chain/sku-matrix?q=${encodeURIComponent(query)}`, { headers });
+                const url = `/api/supply-chain/sku-matrix?q=${encodeURIComponent(query)}${includeDelivered ? '&include_delivered=1' : ''}`;
+                const res = await fetch(url, { headers });
                 if (!res.ok) {
                     container.innerHTML = '<div style="text-align: center; color: #ef4444; padding: 20px;">Erro ao carregar matriz de SKUs.</div>';
                     return;
@@ -35292,14 +35298,21 @@ function renderKanban() {
                     container.innerHTML = `
                         <div style="text-align: center; padding: 40px 20px; background: var(--bg-card); border-radius: 8px; border: 1px solid var(--border-color);">
                             <div style="font-size: 2rem; margin-bottom: 8px;">📦</div>
-                            <div style="font-weight: 700; color: #cbd5e1; font-size: 0.95rem;">Nenhuma máquina encontrada para "${query || 'esta busca'}"</div>
-                            <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 4px;">Verifique o modelo digitado ou cadastre novas ordens de importação.</div>
+                            <div style="font-weight: 700; color: #cbd5e1; font-size: 0.95rem;">Nenhuma máquina com saldo disponível encontrada para "${escapeProjectHtml(query || 'esta busca')}"</div>
+                            <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 4px;">Itens 100% nacionalizados no EADI ou já encerrados na Doca não inflam esta listagem.</div>
                         </div>
                     `;
                     return;
                 }
 
                 container.innerHTML = '';
+
+                const extractSpecHighlight = (desc, notes) => {
+                    const full = `${desc || ''} ${notes || ''}`.trim();
+                    if (!full) return null;
+                    const m = full.match(/(\d{3}\s*V(?:\s*\/\s*\d+\s*H[zZ])?(?:[\s,\-]*\d\s*P(?:H)?|\s*(?:mono|tri)[a-záéíóúâêôãõç]*)?)/i);
+                    return m ? m[1].trim() : null;
+                };
 
                 matrix.forEach(item => {
                     const card = document.createElement('div');
@@ -35311,7 +35324,12 @@ function renderKanban() {
                         box-shadow: 0 4px 12px rgba(0,0,0,0.15);
                     `;
 
-                    const earliestEtaStr = item.earliest_eta_warehouse ? new Date(item.earliest_eta_warehouse + 'T00:00:00').toLocaleDateString('pt-BR') : 'Sem previsão';
+                    let earliestEtaStr = 'Sem previsão';
+                    if (item.earliest_eta_warehouse) {
+                        earliestEtaStr = new Date(item.earliest_eta_warehouse + 'T00:00:00').toLocaleDateString('pt-BR');
+                    } else if ((item.qty_in_eadi || 0) > 0) {
+                        earliestEtaStr = 'Já no EADI';
+                    }
 
                     // Linhas dos Lotes / Containers
                     let batchesHtml = '';
@@ -35323,23 +35341,65 @@ function renderKanban() {
                             'NO_NAVIO': '<span style="background: rgba(168, 85, 247, 0.15); color: #a855f7; padding: 2px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: bold;">Trânsito Marítimo</span>',
                             'NO_PORTO_DESEMBARACO': '<span style="background: rgba(234, 179, 8, 0.15); color: #eab308; padding: 2px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: bold;">No Porto / D.I.</span>',
                             'ENTREPOSTADO_EADI': '<span style="background: rgba(245, 158, 11, 0.2); color: #f59e0b; padding: 2px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: bold; border: 1px solid rgba(245, 158, 11, 0.4);">📦 Porto Seco (EADI Bauru)</span>',
-                            'DOCA_GALPAO': '<span style="background: rgba(16, 185, 129, 0.15); color: #10b981; padding: 2px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: bold;">Doca / Estoque</span>'
+                            'DOCA_GALPAO': '<span style="background: rgba(16, 185, 129, 0.15); color: #10b981; padding: 2px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: bold;">Doca / Entregue</span>'
                         };
 
-                        const etaBatch = b.eta_warehouse_date ? new Date(b.eta_warehouse_date + 'T00:00:00').toLocaleDateString('pt-BR') : '-';
+                        // Especificação / Tensão e Destino (Estoque Livre vs Projeto)
+                        const specTag = extractSpecHighlight(b.item_description, b.item_notes);
+                        const specBadgeHtml = specTag
+                            ? `<span style="background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3); padding: 1px 6px; border-radius: 4px; font-size: 0.66rem; font-weight: 700;">⚡ ${escapeProjectHtml(specTag)}</span>`
+                            : '';
+
+                        const allocBadgeHtml = b.project_code
+                            ? `<span style="background: rgba(168, 85, 247, 0.16); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.38); padding: 1px 6px; border-radius: 4px; font-size: 0.66rem; font-weight: 700;" title="Item reservado para projeto ${escapeProjectHtml(b.project_code)}">🎯 ${escapeProjectHtml(b.client_name || b.project_code)}</span>`
+                            : `<span style="background: rgba(16, 185, 129, 0.1); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.25); padding: 1px 6px; border-radius: 4px; font-size: 0.65rem; font-weight: 600;">📦 Estoque Livre</span>`;
+
+                        const rawDesc = (b.item_description || '').trim();
+                        const descSnippetHtml = rawDesc
+                            ? `<div style="font-size: 0.69rem; color: #94a3b8; margin-top: 3px; max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeProjectHtml(rawDesc)}">${escapeProjectHtml(rawDesc)}</div>`
+                            : '';
+
+                        // Coluna de Quantidade (com transparência de baixas parciais do EADI)
+                        let qtyCellHtml = `<span style="font-weight: 800; color: #38bdf8; font-size: 0.84rem;">${b.qty} un.</span>`;
+                        if (b.stage === 'ENTREPOSTADO_EADI' && b.qty_cleared > 0) {
+                            qtyCellHtml += `<div style="font-size: 0.64rem; color: #f59e0b; font-weight: 600; margin-top: 1px;" title="Admitido no EADI: ${b.qty_admitted} un. | Já nacionalizado: ${b.qty_cleared} un. | Saldo disponível: ${b.qty} un.">de ${b.qty_admitted} (${b.qty_cleared} já nac.)</div>`;
+                        }
+
+                        // Coluna de Previsão / Disponibilidade
+                        let etaCellHtml = '-';
+                        if (b.stage === 'ENTREPOSTADO_EADI') {
+                            const entStr = b.eadi_entry_date ? new Date(b.eadi_entry_date + 'T00:00:00').toLocaleDateString('pt-BR') : null;
+                            etaCellHtml = `
+                                <span style="color: #fbbf24; font-weight: 700;">⚡ Pronta Nac.</span>
+                                ${entStr ? `<div style="font-size: 0.64rem; color: #94a3b8; font-weight: normal;">Entrada: ${entStr}</div>` : ''}
+                            `;
+                        } else if (b.stage === 'DOCA_GALPAO') {
+                            const arrStr = b.actual_arrival_date ? new Date(b.actual_arrival_date + 'T00:00:00').toLocaleDateString('pt-BR') : '-';
+                            etaCellHtml = `<span style="color: #10b981; font-weight: 700;">✅ ${arrStr}</span>`;
+                        } else if (b.eta_warehouse_date) {
+                            const etaBatch = new Date(b.eta_warehouse_date + 'T00:00:00').toLocaleDateString('pt-BR');
+                            etaCellHtml = `<span style="color: #4ade80; font-weight: 700;">${etaBatch}</span>${b.eta_is_estimated ? ' <span style="font-size: 0.64rem; color: #94a3b8; font-weight: normal;">(est.)</span>' : ''}`;
+                        }
 
                         batchesHtml += `
                             <tr style="border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.78rem;">
-                                <td style="padding: 6px 8px; font-weight: bold; color: #f8fafc;">
-                                    ${b.po_number}
-                                    ${b.invoice_number ? `<div style="font-size: 0.68rem; color: #38bdf8; font-weight: normal;">📄 Inv: ${b.invoice_number}</div>` : ''}
+                                <td style="padding: 7px 8px; font-weight: bold; color: #f8fafc;">
+                                    ${escapeProjectHtml(b.po_number || '')}
+                                    ${b.invoice_number ? `<div style="font-size: 0.68rem; color: #38bdf8; font-weight: normal;">📄 Inv: ${escapeProjectHtml(b.invoice_number)}</div>` : ''}
                                 </td>
-                                <td style="padding: 6px 8px; color: #94a3b8;">${b.supplier_name}</td>
-                                <td style="padding: 6px 8px;">${stageBadges[b.stage] || b.stage}</td>
-                                <td style="padding: 6px 8px; text-align: center; font-weight: bold; color: #38bdf8;">${b.qty} un.</td>
-                                <td style="padding: 6px 8px; color: #cbd5e1;">${b.vessel_name || '-'} ${b.container_id ? '(' + b.container_id + ')' : ''}</td>
-                                <td style="padding: 6px 8px; font-weight: bold; color: #4ade80;">${etaBatch}</td>
-                                <td style="padding: 6px 8px; text-align: right;">
+                                <td style="padding: 7px 8px;">
+                                    <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+                                        ${specBadgeHtml}
+                                        ${allocBadgeHtml}
+                                    </div>
+                                    ${descSnippetHtml}
+                                </td>
+                                <td style="padding: 7px 8px; color: #94a3b8;">${escapeProjectHtml(b.supplier_name || '-')}</td>
+                                <td style="padding: 7px 8px;">${stageBadges[b.stage] || b.stage}</td>
+                                <td style="padding: 7px 8px; text-align: center;">${qtyCellHtml}</td>
+                                <td style="padding: 7px 8px; color: #cbd5e1;">${escapeProjectHtml(b.vessel_name || '-')} ${b.container_id ? '(' + escapeProjectHtml(b.container_id) + ')' : ''}</td>
+                                <td style="padding: 7px 8px;">${etaCellHtml}</td>
+                                <td style="padding: 7px 8px; text-align: right;">
                                     <button type="button" class="btn btn-secondary" onclick="openSupplyDetailsModal(${b.order_id})" style="padding: 3px 8px; font-size: 0.7rem;">
                                         Ver PO
                                     </button>
@@ -35348,19 +35408,25 @@ function renderKanban() {
                         `;
                     });
 
+                    const deliveredPillHtml = includeDelivered && (item.qty_in_warehouse || 0) > 0
+                        ? `<div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); padding: 4px 8px; border-radius: 6px;">
+                               <span style="color: #10b981;">✅ Entregue Doca:</span> <strong>${item.qty_in_warehouse} un</strong>
+                           </div>`
+                        : '';
+
                     card.innerHTML = `
                         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
                             <div>
                                 <div style="display: flex; align-items: center; gap: 10px;">
-                                    <span style="font-size: 1.15rem; font-weight: 800; color: #38bdf8;">${item.sku}</span>
+                                    <span style="font-size: 1.15rem; font-weight: 800; color: #38bdf8;">${escapeProjectHtml(item.sku)}</span>
                                     <span style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 0.72rem; padding: 2px 8px; border-radius: 12px; font-weight: bold;">
                                         Total no Pipeline: ${item.total_pipeline_qty} un.
                                     </span>
                                 </div>
-                                <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 2px;">${item.description || item.sku}</div>
+                                <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 2px;">${escapeProjectHtml(item.description || item.sku)}</div>
                             </div>
 
-                            <div style="display: flex; gap: 12px; font-size: 0.75rem;">
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.75rem;">
                                 <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.2); padding: 4px 8px; border-radius: 6px;">
                                     <span style="color: #f59e0b;">🏭 Fábrica:</span> <strong>${item.qty_in_fabrication} un</strong>
                                 </div>
@@ -35370,10 +35436,11 @@ function renderKanban() {
                                 <div style="background: rgba(234, 179, 8, 0.1); border: 1px solid rgba(234, 179, 8, 0.2); padding: 4px 8px; border-radius: 6px;">
                                     <span style="color: #eab308;">🛃 No Porto:</span> <strong>${item.qty_at_port} un</strong>
                                 </div>
-                                <div style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); padding: 4px 8px; border-radius: 6px;" title="Disponível no Porto Seco EADI Bauru (Pronta Nacionalização em 2 a 4 dias)">
+                                <div style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.35); padding: 4px 8px; border-radius: 6px;" title="Saldo líquido disponível no Porto Seco EADI Bauru (já descontando unidades nacionalizadas)">
                                     <span style="color: #f59e0b;">📦 No EADI:</span> <strong>${item.qty_in_eadi || 0} un</strong>
                                 </div>
-                                <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); padding: 4px 8px; border-radius: 6px;">
+                                ${deliveredPillHtml}
+                                <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); padding: 4px 8px; border-radius: 6px;" title="Previsão do próximo embarque em trânsito a chegar na Doca Tecfag">
                                     <span style="color: #10b981;">📅 Próxima Doca:</span> <strong>${earliestEtaStr}</strong>
                                 </div>
                             </div>
@@ -35384,11 +35451,12 @@ function renderKanban() {
                                 <thead>
                                     <tr style="color: var(--text-secondary); border-bottom: 1px solid var(--border-color); font-size: 0.72rem; text-align: left;">
                                         <th style="padding: 6px 8px;">Ordem / PO</th>
+                                        <th style="padding: 6px 8px;">Especificação / Destino</th>
                                         <th style="padding: 6px 8px;">Fornecedor</th>
                                         <th style="padding: 6px 8px;">Fase Atual</th>
-                                        <th style="padding: 6px 8px; text-align: center;">Quantidade</th>
+                                        <th style="padding: 6px 8px; text-align: center;">Saldo Disp.</th>
                                         <th style="padding: 6px 8px;">Navio / Container</th>
-                                        <th style="padding: 6px 8px;">Previsão Doca</th>
+                                        <th style="padding: 6px 8px;">Previsão / Status</th>
                                         <th style="padding: 6px 8px; text-align: right;">Ação</th>
                                     </tr>
                                 </thead>
