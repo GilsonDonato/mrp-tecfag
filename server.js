@@ -13691,6 +13691,23 @@ app.get('/api/supply-chain/orders', authenticateToken, restrictToSupplyChain, as
             o.eadi_cleared = o.items.reduce((sum, it) => sum + (it.qty_cleared || 0), 0);
             o.eadi_balance = Math.max(0, o.eadi_admitted - o.eadi_cleared);
 
+            // Calcular saldo FOB líquido restante no EADI sem alterar total_fob_value original da ordem
+            const allItemsZeroPrice = o.items.length > 0 && o.items.every(it => !(parseFloat(it.unit_price_fob) > 0) && !(parseFloat(it.total_price_fob) > 0));
+            let eadiFobSum = 0;
+            if (allItemsZeroPrice && (parseFloat(o.total_fob_value) > 0) && o.eadi_admitted > 0) {
+                eadiFobSum = (o.eadi_balance / o.eadi_admitted) * parseFloat(o.total_fob_value);
+            } else {
+                for (const it of o.items) {
+                    let unitFob = parseFloat(it.unit_price_fob) || 0;
+                    if (unitFob <= 0 && parseFloat(it.total_price_fob) > 0) {
+                        const baseQty = it.qty_ordered > 0 ? it.qty_ordered : 1;
+                        unitFob = parseFloat(it.total_price_fob) / baseQty;
+                    }
+                    eadiFobSum += (it.qty_eadi_balance || 0) * unitFob;
+                }
+            }
+            o.eadi_fob_balance = Math.round(eadiFobSum * 100) / 100;
+
             if (o.eadi_entry_date) {
                 const entryDate = new Date(o.eadi_entry_date + 'T00:00:00');
                 o.days_in_eadi = Math.max(0, Math.floor((now - entryDate) / (1000 * 60 * 60 * 24)));
@@ -13808,6 +13825,7 @@ app.get('/api/supply-chain/orders', authenticateToken, restrictToSupplyChain, as
                     eadi_admitted: 1,
                     eadi_cleared: 0,
                     eadi_balance: 1,
+                    eadi_fob_balance: fobVal,
                     days_in_eadi: daysInEadi
                 });
             }
@@ -15084,6 +15102,7 @@ app.get('/api/supply-chain/eadi/inventory', authenticateToken, restrictToSupplyC
                 soi.qty_shipped,
                 soi.qty_eadi_admitted,
                 soi.unit_price_fob,
+                soi.total_price_fob,
                 so.po_number,
                 so.supplier_id,
                 so.supplier_name,
@@ -15092,10 +15111,11 @@ app.get('/api/supply-chain/eadi/inventory', authenticateToken, restrictToSupplyC
                 so.eadi_entry_date,
                 so.eadi_da_number,
                 so.stage,
-                so.currency
+                so.currency,
+                so.total_fob_value as order_total_fob
             FROM stock_order_items soi
             JOIN stock_orders so ON soi.order_id = so.id
-            WHERE so.stage = 'ENTREPOSTADO_EADI' OR so.customs_regime = 'EADI_BAURU'
+            WHERE so.stage = 'ENTREPOSTADO_EADI'
             ORDER BY so.eadi_entry_date ASC, soi.sku ASC
         `);
 
@@ -15106,6 +15126,19 @@ app.get('/api/supply-chain/eadi/inventory', authenticateToken, restrictToSupplyC
         `);
         const clearedMap = {};
         clearances.forEach(c => clearedMap[c.order_item_id] = c.total_cleared || 0);
+
+        // Pré-calcular total admitido por ordem para fallback proporcional caso todos os itens estejam com unit_price_fob = 0
+        const orderStatsMap = {};
+        for (const r of rows) {
+            const adm = r.qty_eadi_admitted > 0 ? r.qty_eadi_admitted : (r.qty_shipped > 0 ? r.qty_shipped : r.qty_ordered);
+            if (!orderStatsMap[r.order_id]) {
+                orderStatsMap[r.order_id] = { totalAdmitted: 0, anyItemHasPrice: false };
+            }
+            orderStatsMap[r.order_id].totalAdmitted += adm;
+            if ((parseFloat(r.unit_price_fob) > 0) || (parseFloat(r.total_price_fob) > 0)) {
+                orderStatsMap[r.order_id].anyItemHasPrice = true;
+            }
+        }
 
         const now = new Date();
         const inventory = [];
@@ -15120,6 +15153,13 @@ app.get('/api/supply-chain/eadi/inventory', authenticateToken, restrictToSupplyC
             const cleared = clearedMap[r.order_item_id] || 0;
             const balance = Math.max(0, admitted - cleared);
 
+            let unitFob = parseFloat(r.unit_price_fob) || 0;
+            if (unitFob <= 0 && parseFloat(r.total_price_fob) > 0) {
+                unitFob = parseFloat(r.total_price_fob) / (r.qty_ordered > 0 ? r.qty_ordered : (admitted || 1));
+            } else if (unitFob <= 0 && orderStatsMap[r.order_id] && !orderStatsMap[r.order_id].anyItemHasPrice && parseFloat(r.order_total_fob) > 0 && orderStatsMap[r.order_id].totalAdmitted > 0) {
+                unitFob = parseFloat(r.order_total_fob) / orderStatsMap[r.order_id].totalAdmitted;
+            }
+
             if (balance > 0) {
                 let daysInEadi = 0;
                 if (r.eadi_entry_date) {
@@ -15131,7 +15171,7 @@ app.get('/api/supply-chain/eadi/inventory', authenticateToken, restrictToSupplyC
                 else if (daysInEadi >= 180) nearExpiryCount++;
 
                 totalMachines += balance;
-                totalFob += balance * (r.unit_price_fob || 0);
+                totalFob += balance * unitFob;
                 if (r.container_id || r.po_number) containersSet.add(r.container_id || r.po_number);
 
                 inventory.push({
@@ -15150,8 +15190,8 @@ app.get('/api/supply-chain/eadi/inventory', authenticateToken, restrictToSupplyC
                     qty_admitted: admitted,
                     qty_cleared: cleared,
                     qty_balance: balance,
-                    unit_price_fob: r.unit_price_fob || 0,
-                    total_fob_balance: balance * (r.unit_price_fob || 0),
+                    unit_price_fob: unitFob,
+                    total_fob_balance: balance * unitFob,
                     currency: r.currency || 'USD'
                 });
             }
@@ -15175,37 +15215,95 @@ app.get('/api/supply-chain/eadi/inventory', authenticateToken, restrictToSupplyC
 // GET /api/supply-chain/eadi/supplier-balances - Saldo líquido consolidado por Fornecedor Internacional no EADI
 app.get('/api/supply-chain/eadi/supplier-balances', authenticateToken, restrictToSupplyChain, async (req, res) => {
     try {
-        const rows = await dbAll(`
-            SELECT 
-                soi.id as order_item_id,
-                soi.order_id,
-                soi.sku,
-                soi.description,
-                soi.qty_ordered,
-                soi.qty_shipped,
-                soi.qty_eadi_admitted,
-                soi.unit_price_fob,
-                so.po_number,
-                so.supplier_id,
-                so.supplier_name,
-                so.invoice_number,
-                so.container_id,
-                so.eadi_entry_date,
-                so.stage,
-                so.currency
-            FROM stock_order_items soi
-            JOIN stock_orders so ON soi.order_id = so.id
-            WHERE so.stage = 'ENTREPOSTADO_EADI' OR so.customs_regime = 'EADI_BAURU'
-            ORDER BY so.supplier_name ASC, so.invoice_number ASC
-        `);
+        const includeZero = req.query.include_zero === '1' || req.query.include_zero === 'true';
+        const whereClause = includeZero
+            ? `(so.stage = 'ENTREPOSTADO_EADI' OR so.customs_regime = 'EADI_BAURU') AND so.stage != 'CANCELADO'`
+            : `so.stage = 'ENTREPOSTADO_EADI'`;
 
-        const clearances = await dbAll(`
-            SELECT ci.order_item_id, SUM(ci.qty_cleared) as total_cleared
-            FROM stock_eadi_clearance_items ci
-            GROUP BY ci.order_item_id
-        `);
+        const [rows, clearances, officialSuppliers] = await Promise.all([
+            dbAll(`
+                SELECT 
+                    soi.id as order_item_id,
+                    soi.order_id,
+                    soi.sku,
+                    soi.description,
+                    soi.qty_ordered,
+                    soi.qty_shipped,
+                    soi.qty_eadi_admitted,
+                    soi.unit_price_fob,
+                    soi.total_price_fob,
+                    so.po_number,
+                    so.supplier_id,
+                    so.supplier_name,
+                    so.invoice_number,
+                    so.container_id,
+                    so.eadi_entry_date,
+                    so.stage,
+                    so.currency,
+                    so.total_fob_value as order_total_fob
+                FROM stock_order_items soi
+                JOIN stock_orders so ON soi.order_id = so.id
+                WHERE ${whereClause}
+                ORDER BY so.supplier_name ASC, so.invoice_number ASC
+            `),
+            dbAll(`
+                SELECT ci.order_item_id, SUM(ci.qty_cleared) as total_cleared
+                FROM stock_eadi_clearance_items ci
+                GROUP BY ci.order_item_id
+            `),
+            dbAll(`SELECT id, name, currency FROM stock_suppliers`)
+        ]);
+
         const clearedMap = {};
         clearances.forEach(c => clearedMap[c.order_item_id] = c.total_cleared || 0);
+
+        const normFull = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const normCore = (s) => String(s || '').toLowerCase()
+            .replace(/\b(co|ltd|limited|group|inc|corp|corporation)\b/gi, '')
+            .replace(/[^a-z0-9]/g, '');
+
+        const officialById = {};
+        const officialByFull = {};
+        const officialByCore = {};
+        (officialSuppliers || []).forEach(s => {
+            officialById[s.id] = s;
+            const nf = normFull(s.name);
+            const nc = normCore(s.name);
+            if (nf) officialByFull[nf] = s;
+            if (nc && nc.length >= 5) officialByCore[nc] = s;
+        });
+
+        const resolveCanonicalSupplier = (suppId, suppName) => {
+            if (suppId && officialById[suppId]) {
+                const s = officialById[suppId];
+                return { key: `ID_${s.id}`, id: s.id, name: s.name };
+            }
+            const nf = normFull(suppName);
+            if (nf && officialByFull[nf]) {
+                const s = officialByFull[nf];
+                return { key: `ID_${s.id}`, id: s.id, name: s.name };
+            }
+            const nc = normCore(suppName);
+            if (nc && nc.length >= 5 && officialByCore[nc]) {
+                const s = officialByCore[nc];
+                return { key: `ID_${s.id}`, id: s.id, name: s.name };
+            }
+            const cleanDisplay = (suppName || '').trim() || 'Fornecedor Não Identificado';
+            return { key: `NAME_${nf || 'unknown'}`, id: suppId || null, name: cleanDisplay };
+        };
+
+        // Pré-calcular total admitido por ordem para fallback proporcional caso todos os itens estejam com unit_price_fob = 0
+        const orderStatsMap = {};
+        for (const r of rows) {
+            const adm = r.qty_eadi_admitted > 0 ? r.qty_eadi_admitted : (r.qty_shipped > 0 ? r.qty_shipped : r.qty_ordered);
+            if (!orderStatsMap[r.order_id]) {
+                orderStatsMap[r.order_id] = { totalAdmitted: 0, anyItemHasPrice: false };
+            }
+            orderStatsMap[r.order_id].totalAdmitted += adm;
+            if ((parseFloat(r.unit_price_fob) > 0) || (parseFloat(r.total_price_fob) > 0)) {
+                orderStatsMap[r.order_id].anyItemHasPrice = true;
+            }
+        }
 
         const supplierMap = {};
 
@@ -15213,16 +15311,23 @@ app.get('/api/supply-chain/eadi/supplier-balances', authenticateToken, restrictT
             const admitted = r.qty_eadi_admitted > 0 ? r.qty_eadi_admitted : (r.qty_shipped > 0 ? r.qty_shipped : r.qty_ordered);
             const cleared = clearedMap[r.order_item_id] || 0;
             const balance = Math.max(0, admitted - cleared);
-            const unitFob = parseFloat(r.unit_price_fob) || 0;
+
+            let unitFob = parseFloat(r.unit_price_fob) || 0;
+            if (unitFob <= 0 && parseFloat(r.total_price_fob) > 0) {
+                unitFob = parseFloat(r.total_price_fob) / (r.qty_ordered > 0 ? r.qty_ordered : (admitted || 1));
+            } else if (unitFob <= 0 && orderStatsMap[r.order_id] && !orderStatsMap[r.order_id].anyItemHasPrice && parseFloat(r.order_total_fob) > 0 && orderStatsMap[r.order_id].totalAdmitted > 0) {
+                unitFob = parseFloat(r.order_total_fob) / orderStatsMap[r.order_id].totalAdmitted;
+            }
+
             const itemFobAdmitted = admitted * unitFob;
             const itemFobCleared = cleared * unitFob;
             const itemFobBalance = balance * unitFob;
 
-            const suppKey = r.supplier_name || 'Fornecedor Não Identificado';
-            if (!supplierMap[suppKey]) {
-                supplierMap[suppKey] = {
-                    supplier_id: r.supplier_id,
-                    supplier_name: suppKey,
+            const canonSupp = resolveCanonicalSupplier(r.supplier_id, r.supplier_name);
+            if (!supplierMap[canonSupp.key]) {
+                supplierMap[canonSupp.key] = {
+                    supplier_id: canonSupp.id,
+                    supplier_name: canonSupp.name,
                     currency: r.currency || 'USD',
                     total_machines_admitted: 0,
                     total_machines_cleared: 0,
@@ -15234,15 +15339,8 @@ app.get('/api/supply-chain/eadi/supplier-balances', authenticateToken, restrictT
                 };
             }
 
-            const supp = supplierMap[suppKey];
-            supp.total_machines_admitted += admitted;
-            supp.total_machines_cleared += cleared;
-            supp.total_machines_balance += balance;
-            supp.total_fob_admitted += itemFobAdmitted;
-            supp.total_fob_cleared += itemFobCleared;
-            supp.net_balance_fob += itemFobBalance;
-
-            const invKey = r.invoice_number || r.po_number || `ORD-${r.order_id}`;
+            const supp = supplierMap[canonSupp.key];
+            const invKey = `ORD_${r.order_id}`;
             if (!supp.invoices[invKey]) {
                 supp.invoices[invKey] = {
                     order_id: r.order_id,
@@ -15250,6 +15348,7 @@ app.get('/api/supply-chain/eadi/supplier-balances', authenticateToken, restrictT
                     invoice_number: r.invoice_number,
                     container_id: r.container_id,
                     eadi_entry_date: r.eadi_entry_date,
+                    stage: r.stage,
                     machines_admitted: 0,
                     machines_cleared: 0,
                     machines_balance: 0,
@@ -15281,12 +15380,31 @@ app.get('/api/supply-chain/eadi/supplier-balances', authenticateToken, restrictT
             }
         }
 
-        // Converter invoices object para array ordenado
-        const suppliersList = Object.values(supplierMap).map(s => {
-            s.invoicesList = Object.values(s.invoices);
-            s.invoicesCount = s.invoicesList.length;
-            return s;
-        });
+        // Consolidar lista de fornecedores filtrando invoices/fornecedores já zerados por padrão
+        const suppliersList = [];
+        for (const s of Object.values(supplierMap)) {
+            let invList = Object.values(s.invoices);
+            if (!includeZero) {
+                invList = invList.filter(inv => inv.machines_balance > 0 || inv.net_balance_fob > 0.005);
+            }
+            if (!includeZero && invList.length === 0) {
+                continue;
+            }
+
+            s.invoicesList = invList;
+            s.invoicesCount = invList.length;
+            s.total_machines_admitted = invList.reduce((acc, i) => acc + i.machines_admitted, 0);
+            s.total_machines_cleared = invList.reduce((acc, i) => acc + i.machines_cleared, 0);
+            s.total_machines_balance = invList.reduce((acc, i) => acc + i.machines_balance, 0);
+            s.total_fob_admitted = invList.reduce((acc, i) => acc + i.fob_admitted, 0);
+            s.total_fob_cleared = invList.reduce((acc, i) => acc + i.fob_cleared, 0);
+            s.net_balance_fob = invList.reduce((acc, i) => acc + i.net_balance_fob, 0);
+            delete s.invoices;
+
+            if (includeZero || s.total_machines_balance > 0 || s.net_balance_fob > 0.005) {
+                suppliersList.push(s);
+            }
+        }
 
         // Ordenar por maior saldo líquido
         suppliersList.sort((a, b) => b.net_balance_fob - a.net_balance_fob);
@@ -15313,13 +15431,16 @@ app.get('/api/supply-chain/eadi/supplier-balances', authenticateToken, restrictT
 // GET /api/supply-chain/eadi/containers - Lista containers com mercadorias e saldos disponíveis no EADI Bauru
 app.get('/api/supply-chain/eadi/containers', authenticateToken, restrictToSupplyChain, async (req, res) => {
     try {
+        const whereStage = req.query.all === 'true'
+            ? `(stage = 'ENTREPOSTADO_EADI' OR customs_regime = 'EADI_BAURU') AND stage != 'CANCELADO'`
+            : `stage = 'ENTREPOSTADO_EADI'`;
         const orders = await dbAll(`
             SELECT id, po_number, container_id, supplier_id, supplier_name,
                    invoice_number, invoice_date, currency, stage, customs_regime,
                    eadi_da_number, dta_number, bl_number, origin_port, destination_port,
                    eadi_entry_date, notes
             FROM stock_orders
-            WHERE stage = 'ENTREPOSTADO_EADI' OR customs_regime = 'EADI_BAURU'
+            WHERE ${whereStage}
             ORDER BY eadi_entry_date DESC, id DESC
         `);
 
@@ -16063,12 +16184,23 @@ app.patch('/api/supply-chain/orders/:id/fob', authenticateToken, restrictToSuppl
         await dbRun('UPDATE stock_orders SET total_fob_value = ?, updated_at = ? WHERE id = ?', [newTotalFob, now, order.id]);
 
         // 2. Se a ordem tiver apenas 1 item em stock_order_items, sincronizar o item unitário/total para manter integridade
+        //    Se tiver múltiplos itens e TODOS estiverem com unit_price_fob = 0, ratear proporcionalmente pelas quantidades
         const items = await dbAll('SELECT * FROM stock_order_items WHERE order_id = ?', [order.id]);
         if (items && items.length === 1) {
             const singleItem = items[0];
             const qty = singleItem.qty_ordered > 0 ? singleItem.qty_ordered : 1;
             const newUnitPrice = Math.round((newTotalFob / qty) * 100) / 100;
             await dbRun('UPDATE stock_order_items SET unit_price_fob = ?, total_price_fob = ? WHERE id = ?', [newUnitPrice, newTotalFob, singleItem.id]);
+        } else if (items && items.length > 1 && items.every(it => !(parseFloat(it.unit_price_fob) > 0))) {
+            const totalQty = items.reduce((s, it) => s + (it.qty_ordered > 0 ? it.qty_ordered : 1), 0);
+            if (totalQty > 0) {
+                for (const it of items) {
+                    const q = it.qty_ordered > 0 ? it.qty_ordered : 1;
+                    const uPrice = Math.round((newTotalFob / totalQty) * 100) / 100;
+                    const tPrice = Math.round((uPrice * q) * 100) / 100;
+                    await dbRun('UPDATE stock_order_items SET unit_price_fob = ?, total_price_fob = ? WHERE id = ?', [uPrice, tPrice, it.id]);
+                }
+            }
         }
 
         // 3. Se solicitado, recalcular apenas parcelas PENDENTES (nunca alterar parcelas PAGAS ou com SWIFT)

@@ -8307,11 +8307,17 @@
                 </div>
             </div>
 
-            <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-top: 1px solid var(--border-color); background: rgba(15, 23, 42, 0.9);">
-                <button type="button" class="btn btn-secondary" onclick="printEadiSupplierBalancesReport()" style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem;">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-                    <span>Imprimir / Gerar PDF</span>
-                </button>
+            <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--border-color); background: rgba(15, 23, 42, 0.9);">
+                <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-secondary" onclick="printEadiSupplierBalancesReport()" style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem;">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                        <span>Imprimir / Gerar PDF</span>
+                    </button>
+                    <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: #94a3b8; cursor: pointer; user-select: none;" title="Por padrão oculta fornecedores e containers já 100% nacionalizados ($ 0,00). Marque para visualizar histórico encerrado.">
+                        <input type="checkbox" id="sc-supp-bal-include-zero" onchange="openEadiSupplierBalancesModal()" style="accent-color: #f59e0b; cursor: pointer;">
+                        <span>Exibir fornecedores já zerados ($ 0,00)</span>
+                    </label>
+                </div>
                 <button type="button" class="btn btn-secondary" onclick="closeEadiSupplierBalancesModal()">Fechar</button>
             </div>
         </div>
@@ -32364,7 +32370,14 @@ function renderKanban() {
                 }
 
                 // Datas formatadas e Cores do Semáforo
-                const totalFobStr = (order.currency || 'USD') + ' ' + (order.total_fob_value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                const isEadiStageCard = (stage === 'ENTREPOSTADO_EADI');
+                const cardDisplayFobValue = (isEadiStageCard && order.eadi_fob_balance !== undefined)
+                    ? order.eadi_fob_balance
+                    : (order.total_fob_value || 0);
+                const totalFobStr = (isEadiStageCard ? 'Saldo: ' : '') + (order.currency || 'USD') + ' ' + cardDisplayFobValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                const totalFobTitle = isEadiStageCard
+                    ? `Saldo FOB líquido restante no EADI (Fatura original: ${(order.currency || 'USD')} ${(order.total_fob_value || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`
+                    : 'Valor Total FOB da Ordem';
                 let etaColor = '#cbd5e1';
                 if (delayInfo.macroDiffDays !== null && delayInfo.macroDiffDays < 0) etaColor = '#f87171';
 
@@ -32548,7 +32561,7 @@ function renderKanban() {
                     ${proformaMilestonesHtml}
 
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 0.72rem; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 6px; margin-top: 2px;">
-                        <span style="color: #4ade80; font-weight: 700;">${totalFobStr}</span>
+                        <span style="color: #4ade80; font-weight: 700;" title="${totalFobTitle}">${totalFobStr}</span>
                         <div style="display: inline-flex; align-items: center; gap: 4px;">
                             <span style="color: #94a3b8; font-size: 0.68rem;">${dateLabel}</span>
                             <strong style="color: ${dateColor}; font-size: 0.72rem;">${delayInfo.etaDisplayDateStr}</strong>
@@ -36947,6 +36960,7 @@ function renderKanban() {
             modal.style.display = 'flex';
             modal.classList.add('active');
 
+            const includeZero = !!document.getElementById('sc-supp-bal-include-zero')?.checked;
             const tbody = document.getElementById('sc-supp-bal-tbody');
             const tfoot = document.getElementById('sc-supp-bal-tfoot');
             if (tbody) {
@@ -36958,7 +36972,8 @@ function renderKanban() {
                 const token = localStorage.getItem('tecfag_session_token');
                 const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
 
-                const res = await fetch('/api/supply-chain/eadi/supplier-balances', { headers });
+                const url = `/api/supply-chain/eadi/supplier-balances${includeZero ? '?include_zero=1' : ''}`;
+                const res = await fetch(url, { headers });
                 if (!res.ok) throw new Error('Falha ao carregar saldos por fornecedor');
 
                 const data = await res.json();
@@ -37153,8 +37168,8 @@ function renderKanban() {
             const emitDate = new Date().toLocaleString('pt-BR');
             const currentUser = (typeof activeUser !== 'undefined' && activeUser && activeUser.username) ? activeUser.username : (localStorage.getItem('tecfag_username') || 'Usuário');
 
-            let supplierRowsHtml = '';
-            suppliers.forEach((s, idx) => {
+            let supplierBlocksHtml = '';
+            suppliers.forEach((s) => {
                 const netFormatted = (s.net_balance_fob || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 const origFormatted = (s.total_fob_admitted || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 const clearedFormatted = (s.total_fob_cleared || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -37166,61 +37181,60 @@ function renderKanban() {
                     const invCleared = (inv.fob_cleared || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     invoicesSubTable += `
                         <tr style="border-bottom: 1px solid #e2e8f0; font-size: 11px;">
-                            <td style="padding: 5px 8px; font-weight: bold; color: #0284c7;">${inv.invoice_number || 'S/N'}</td>
-                            <td style="padding: 5px 8px; color: #334155;">${inv.po_number}</td>
-                            <td style="padding: 5px 8px; color: #475569;">${inv.container_id || 'S/N'}</td>
-                            <td style="padding: 5px 8px; text-align: center; font-weight: bold;">${inv.machines_balance} un.</td>
-                            <td style="padding: 5px 8px; text-align: right; color: #64748b;">$ ${invOrig}</td>
-                            <td style="padding: 5px 8px; text-align: right; color: #64748b;">$ ${invCleared}</td>
-                            <td style="padding: 5px 8px; text-align: right; font-weight: bold; color: #0f172a;">$ ${invNet}</td>
+                            <td style="padding: 6px 8px; font-weight: bold; color: #0284c7;">${escapeProjectHtml(inv.invoice_number || 'S/N')}</td>
+                            <td style="padding: 6px 8px; color: #334155;">${escapeProjectHtml(inv.po_number || '-')}</td>
+                            <td style="padding: 6px 8px; color: #475569;">${escapeProjectHtml(inv.container_id || 'S/N')}</td>
+                            <td style="padding: 6px 8px; text-align: center; font-weight: bold; color: #0f172a;">${inv.machines_balance} un.</td>
+                            <td style="padding: 6px 8px; text-align: right; color: #64748b;">$ ${invOrig}</td>
+                            <td style="padding: 6px 8px; text-align: right; color: #0284c7;">$ ${invCleared}</td>
+                            <td style="padding: 6px 8px; text-align: right; font-weight: 800; color: #0f172a;">$ ${invNet}</td>
                         </tr>
                     `;
                 });
 
-                supplierRowsHtml += `
-                    <tr style="background: ${idx % 2 === 0 ? '#f8fafc' : '#ffffff'}; border-top: 2px solid #cbd5e1; font-size: 12px;">
-                        <td style="padding: 10px 8px; font-weight: bold; color: #0f172a;">
-                            🏭 ${s.supplier_name}
-                        </td>
-                        <td style="padding: 10px 8px; text-align: center; font-weight: bold; color: #0284c7;">
-                            ${s.invoicesCount} ${s.invoicesCount === 1 ? 'inv.' : 'invs.'}
-                        </td>
-                        <td style="padding: 10px 8px; text-align: center; font-weight: bold; color: #334155;">
-                            ${s.total_machines_balance} un.
-                        </td>
-                        <td style="padding: 10px 8px; text-align: right; color: #475569;">
-                            $ ${origFormatted}
-                        </td>
-                        <td style="padding: 10px 8px; text-align: right; color: #0284c7;">
-                            $ ${clearedFormatted}
-                        </td>
-                        <td style="padding: 10px 8px; text-align: right; font-weight: 800; font-size: 13px; color: #b45309; background: #fef3c7;">
-                            $ ${netFormatted} USD
-                        </td>
-                    </tr>
-                    <tr>
-                        <td colspan="6" style="padding: 4px 8px 12px 24px; background: #ffffff;">
-                            <div style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">
-                                Detalhamento das Invoices no EADI de ${s.supplier_name}:
+                supplierBlocksHtml += `
+                    <div style="border: 1.5px solid #94a3b8; border-radius: 8px; overflow: hidden; margin-bottom: 16px; page-break-inside: avoid; break-inside: avoid; background: #ffffff;">
+                        <!-- Cabeçalho do Fornecedor -->
+                        <div style="background: #0f172a; color: #ffffff; padding: 9px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                            <div style="font-size: 13px; font-weight: 800;">
+                                🏭 ${escapeProjectHtml(s.supplier_name)}
                             </div>
-                            <table style="width: 100%; border-collapse: collapse; border: 1px solid #e2e8f0; background: #f8fafc;">
-                                <thead>
-                                    <tr style="background: #e2e8f0; font-size: 10px; text-transform: uppercase; color: #475569;">
-                                        <th style="padding: 4px 8px; text-align: left;">Invoice</th>
-                                        <th style="padding: 4px 8px; text-align: left;">PO</th>
-                                        <th style="padding: 4px 8px; text-align: left;">Container</th>
-                                        <th style="padding: 4px 8px; text-align: center;">Máquinas</th>
-                                        <th style="padding: 4px 8px; text-align: right;">Total Fatura</th>
-                                        <th style="padding: 4px 8px; text-align: right;">Já Nacionalizado</th>
-                                        <th style="padding: 4px 8px; text-align: right;">Saldo Líquido EADI</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${invoicesSubTable}
-                                </tbody>
-                            </table>
-                        </td>
-                    </tr>
+                            <div style="font-size: 11px; color: #cbd5e1; font-weight: 600;">
+                                ${s.invoicesCount} ${s.invoicesCount === 1 ? 'invoice ativa' : 'invoices ativas'} • <strong>${s.total_machines_balance} un.</strong> no EADI
+                            </div>
+                        </div>
+
+                        <!-- Tabela de Invoices do Fornecedor -->
+                        <table style="width: 100%; border-collapse: collapse; background: #ffffff;">
+                            <thead>
+                                <tr style="background: #f1f5f9; font-size: 10px; text-transform: uppercase; color: #475569; border-bottom: 1px solid #cbd5e1;">
+                                    <th style="padding: 6px 8px; text-align: left;">Invoice</th>
+                                    <th style="padding: 6px 8px; text-align: left;">PO</th>
+                                    <th style="padding: 6px 8px; text-align: left;">Container</th>
+                                    <th style="padding: 6px 8px; text-align: center;">Máquinas</th>
+                                    <th style="padding: 6px 8px; text-align: right;">Total Fatura</th>
+                                    <th style="padding: 6px 8px; text-align: right;">Já Nacionalizado</th>
+                                    <th style="padding: 6px 8px; text-align: right;">Saldo Líquido EADI</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${invoicesSubTable}
+                            </tbody>
+                            <tfoot>
+                                <tr style="background: #fef3c7; border-top: 2px solid #f59e0b; font-size: 11.5px; font-weight: 800; color: #0f172a;">
+                                    <td colspan="3" style="padding: 8px; color: #92400e; text-transform: uppercase;">
+                                        Subtotal Saldo Líquido — ${escapeProjectHtml(s.supplier_name)}
+                                    </td>
+                                    <td style="padding: 8px; text-align: center; color: #78350f;">${s.total_machines_balance} un.</td>
+                                    <td style="padding: 8px; text-align: right; color: #475569;">$ ${origFormatted}</td>
+                                    <td style="padding: 8px; text-align: right; color: #0284c7;">$ ${clearedFormatted}</td>
+                                    <td style="padding: 8px; text-align: right; font-size: 13px; font-weight: 900; color: #b45309;">
+                                        $ ${netFormatted} ${escapeProjectHtml(s.currency || 'USD')}
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
                 `;
             });
 
@@ -37261,7 +37275,7 @@ function renderKanban() {
         <div>
             <div style="font-size: 20px; font-weight: 900; color: #0f172a; letter-spacing: -0.5px;">TECFAG MÁQUINAS</div>
             <div style="font-size: 14px; font-weight: 700; color: #d97706; margin-top: 2px;">POSIÇÃO FINANCEIRA DE SALDO LÍQUIDO POR FORNECEDOR (EADI BAURU)</div>
-            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Regime Especial de Entreposto Aduaneiro • Cargas com Impostos Suspensos</div>
+            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Regime Especial de Entreposto Aduaneiro • Cargas Ativas com Impostos Suspensos</div>
         </div>
         <div style="text-align: right; font-size: 11px; color: #64748b; line-height: 1.4;">
             <div><strong>Emissão:</strong> ${emitDate}</div>
@@ -37278,45 +37292,33 @@ function renderKanban() {
         </div>
 
         <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px;">
-            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #475569;">Valor Faturado Original (FOB)</div>
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #475569;">Valor Faturado das Cargas Ativas</div>
             <div style="font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 2px;">$ ${grandOrig}</div>
             <div style="font-size: 11px; color: #64748b; margin-top: 2px;">${grandSuppliers} fornecedores • ${grandInvoices} invoices</div>
         </div>
 
         <div style="background: #f0f9ff; border: 1px solid #7dd3fc; border-radius: 8px; padding: 10px 14px;">
-            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #0369a1;">Já Nacionalizado / Baixado</div>
+            <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; color: #0369a1;">Já Nacionalizado (Destas Cargas)</div>
             <div style="font-size: 18px; font-weight: 800; color: #0284c7; margin-top: 2px;">$ ${grandCleared}</div>
-            <div style="font-size: 11px; color: #0369a1; margin-top: 2px;">${pctCleared}% do valor total já liberado</div>
+            <div style="font-size: 11px; color: #0369a1; margin-top: 2px;">${pctCleared}% do lote já liberado</div>
         </div>
     </div>
 
-    <!-- Tabela Principal -->
-    <table style="width: 100%; border-collapse: collapse; font-size: 11px; border: 1px solid #cbd5e1; margin-bottom: 16px;">
-        <thead>
-            <tr style="background: #0f172a; color: #ffffff; font-size: 11px; text-transform: uppercase;">
-                <th style="padding: 8px; text-align: left;">Fornecedor Internacional</th>
-                <th style="padding: 8px; text-align: center;">Invoices</th>
-                <th style="padding: 8px; text-align: center;">Máquinas Armazém</th>
-                <th style="padding: 8px; text-align: right;">Total Faturado (FOB)</th>
-                <th style="padding: 8px; text-align: right;">Já Nacionalizado</th>
-                <th style="padding: 8px; text-align: right; background: #d97706; color: #ffffff;">Saldo Líquido EADI (USD)</th>
-            </tr>
-        </thead>
-        <tbody>
-            ${supplierRowsHtml}
-        </tbody>
-        <tfoot>
-            <tr style="background: #e2e8f0; font-weight: 900; font-size: 12px; border-top: 3px solid #0f172a;">
-                <td style="padding: 10px 8px;">TOTAL GERAL CONSOLIDADO</td>
-                <td style="padding: 10px 8px; text-align: center;">${grandInvoices} inv.</td>
-                <td style="padding: 10px 8px; text-align: center; color: #b45309;">${grandMachines} un.</td>
-                <td style="padding: 10px 8px; text-align: right;">$ ${grandOrig}</td>
-                <td style="padding: 10px 8px; text-align: right; color: #0284c7;">$ ${grandCleared}</td>
-                <td style="padding: 10px 8px; text-align: right; font-size: 14px; color: #b45309; background: #fef3c7;">
-                    $ ${grandNet} USD
-                </td>
-            </tr>
-        </tfoot>
+    <!-- Blocos Individuais por Fornecedor -->
+    ${supplierBlocksHtml}
+
+    <!-- Totalizador Geral Consolidado -->
+    <table style="width: 100%; border-collapse: collapse; font-size: 12px; border: 2px solid #0f172a; border-radius: 8px; overflow: hidden; margin-bottom: 16px; page-break-inside: avoid;">
+        <tr style="background: #0f172a; color: #ffffff; font-weight: 900;">
+            <td style="padding: 12px 10px;">TOTAL GERAL CONSOLIDADO NO EADI BAURU</td>
+            <td style="padding: 12px 10px; text-align: center;">${grandSuppliers} forn. • ${grandInvoices} inv.</td>
+            <td style="padding: 12px 10px; text-align: center; color: #fbbf24;">${grandMachines} un.</td>
+            <td style="padding: 12px 10px; text-align: right; color: #cbd5e1;">Faturado: $ ${grandOrig}</td>
+            <td style="padding: 12px 10px; text-align: right; color: #7dd3fc;">Já Nac.: $ ${grandCleared}</td>
+            <td style="padding: 12px 12px; text-align: right; font-size: 15px; color: #b45309; background: #fef3c7;">
+                $ ${grandNet} USD
+            </td>
+        </tr>
     </table>
 
     <!-- Rodapé -->
@@ -37398,9 +37400,8 @@ function renderKanban() {
                 // Fallback para ler de supplyChainState.orders se já carregados no Kanban
                 if (!loaded && typeof supplyChainState !== 'undefined' && Array.isArray(supplyChainState.orders) && supplyChainState.orders.length > 0) {
                     const eadiOrders = supplyChainState.orders.filter(o => 
-                        o.stage === 'ENTREPOSTADO_EADI' || 
-                        o.customs_regime === 'EADI_BAURU' || 
-                        (o.eadi_balance && o.eadi_balance > 0)
+                        o.stage === 'ENTREPOSTADO_EADI' &&
+                        (o.eadi_balance === undefined || o.eadi_balance > 0)
                     );
                     if (eadiOrders.length > 0) {
                         eadiExportContainers = eadiOrders.map(o => {
