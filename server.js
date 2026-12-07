@@ -781,10 +781,15 @@ db.run("UPDATE projects SET import_stage = NULL WHERE (fase IS NULL OR fase <= 2
     });
 }
 
-// Limpeza segura e reversão de cards reabertos indevidamente por rotina de auto-cura ampla
+// Limpeza segura e reversão de cards reabertos indevidamente por rotina de auto-cura ampla (executada apenas 1 vez via system_migrations)
 async function cleanupErroneousRecreatedOrders() {
     try {
-        console.log('[CLEANUP] Iniciando limpeza segura de ordens reabertas indevidamente...');
+        const alreadyMigrated = await dbGet("SELECT name FROM system_migrations WHERE name = 'legacy_cleanup_orders_v1'");
+        if (alreadyMigrated) {
+            return;
+        }
+
+        console.log('[CLEANUP] Executando verificação única de migração legada (legacy_cleanup_orders_v1)...');
 
         const poNumbers = [
             'PO-PRJ002', 'PO-PRJ008', 'PO-PRJ023', 'PO-PRJ025', 'PO-PRJ26', 'PO-PRJ026',
@@ -798,7 +803,7 @@ async function cleanupErroneousRecreatedOrders() {
             await dbRun('DELETE FROM stock_orders WHERE po_number = ?', [po]);
         }
 
-        // Projetos cancelados anteriormente: restaurar fase 8 e motivoPerda
+        // Projetos cancelados anteriormente: garantir fase 8 e motivoPerda
         const cancelledProjects = [
             'PRJTEC000000002', 'PRJTEC000000023', 'PRJTEC000000025', 'PRJTEC000000026',
             'PRJTEC000000027', 'PRJTEC000000028', 'PRJTEC000000032', 'PRJTEC000000033',
@@ -807,7 +812,7 @@ async function cleanupErroneousRecreatedOrders() {
         ];
         for (const code of cancelledProjects) {
             const p = await dbGet('SELECT * FROM projects WHERE code = ?', [code]);
-            if (p) {
+            if (p && p.fase !== 8) {
                 let chk = {};
                 try { chk = p.checklist ? JSON.parse(p.checklist) : {}; } catch(e){}
                 chk.import_order_deleted = true;
@@ -824,11 +829,11 @@ async function cleanupErroneousRecreatedOrders() {
             }
         }
 
-        // Projetos finalizados/entregues anteriormente: restaurar fase 8 sem import_stage
+        // Projetos finalizados/entregues anteriormente: garantir fase 8 sem import_stage
         const finalizedProjects = ['PRJTEC000000008', 'PRJTEC000000051', 'PRJTEC000000055'];
         for (const code of finalizedProjects) {
             const p = await dbGet('SELECT * FROM projects WHERE code = ?', [code]);
-            if (p) {
+            if (p && p.fase !== 8) {
                 let chk = {};
                 try { chk = p.checklist ? JSON.parse(p.checklist) : {}; } catch(e){}
                 chk.import_order_deleted = true;
@@ -844,31 +849,27 @@ async function cleanupErroneousRecreatedOrders() {
             }
         }
 
-        // Projetos com importação desvinculada pelo admin: restaurar fase 2 (Pedido Fechado)
-        const unlinkedProjects = [
-            'PRJTEC000000057'
-        ];
-        for (const code of unlinkedProjects) {
-            const p = await dbGet('SELECT * FROM projects WHERE code = ?', [code]);
-            if (p) {
-                let chk = {};
-                try { chk = p.checklist ? JSON.parse(p.checklist) : {}; } catch(e){}
-                chk.import_order_deleted = true;
-                chk.import_order_unlinked = true;
-                await dbRun(`
-                    UPDATE projects SET 
-                        fase = 2, 
-                        import_stage = NULL, 
-                        checklist = ?,
-                        lastUpdate = ?
-                    WHERE code = ?
-                `, [JSON.stringify(chk), new Date().toISOString(), code]);
+        // PRJTEC000000057 (IbaMed): NUNCA sobrescrever a fase atual; se os checkboxes já indicarem fase mais avançada que 2, restaurar a fase canônica real
+        const prj57 = await dbGet("SELECT * FROM projects WHERE code = 'PRJTEC000000057'");
+        if (prj57) {
+            const activeOrd57 = await dbGet("SELECT id, stage FROM stock_orders WHERE project_code = 'PRJTEC000000057' OR po_number LIKE 'PO-PRJ057%' OR po_number LIKE 'PO-PRJ57%'");
+            let chk57 = safeJsonParse(prj57.checklist, {});
+            if (activeOrd57) {
+                delete chk57.import_order_deleted;
+                delete chk57.import_order_unlinked;
+            }
+            const canonFase57 = computeCanonicalProjectPhase({ ...prj57, checklist: chk57 });
+            if (canonFase57 !== prj57.fase || activeOrd57) {
+                await dbRun(
+                    'UPDATE projects SET fase = ?, import_stage = COALESCE(?, import_stage), checklist = ? WHERE code = ?',
+                    [canonFase57, activeOrd57 ? activeOrd57.stage : null, JSON.stringify(chk57), 'PRJTEC000000057']
+                );
             }
         }
 
-        // Ajuste dos dados corretos da Proforma Invoice da TRUE BRANDS (PO-PRJ066)
-        const order66 = await dbGet("SELECT id FROM stock_orders WHERE po_number = 'PO-PRJ066'");
-        if (order66) {
+        // PO-PRJ066 (TRUE BRANDS): só preencher dados da SW20261116 caso ainda não esteja configurada
+        const order66 = await dbGet("SELECT * FROM stock_orders WHERE po_number = 'PO-PRJ066'");
+        if (order66 && order66.invoice_number !== 'SW20261116') {
             await dbRun(`UPDATE stock_orders SET
                 supplier_id = 9,
                 supplier_name = 'Guangdong Shengwei Machinery Technology Co., Ltd.',
@@ -902,19 +903,19 @@ async function cleanupErroneousRecreatedOrders() {
             WHERE code = 'PRJTEC000000066'`);
         }
 
-        // Restauração e sincronização garantida do card da CLEAN UP (PRJTEC000000056)
+        // PRJTEC000000056 / PO-PRJ056 (CLEAN UP): criar ordem apenas se não existir, NUNCA forçar regressão de stage ou fase se já existir
         const prj56 = await dbGet("SELECT * FROM projects WHERE code = 'PRJTEC000000056'");
         if (prj56) {
-            let chk56 = safeJsonParse(prj56.checklist, {});
-            delete chk56.import_order_deleted;
-            delete chk56.import_order_unlinked;
-            await dbRun(
-                "UPDATE projects SET checklist = ?, import_stage = 'EM_FABRICACAO', fase = 4, has_import_order = 1 WHERE code = 'PRJTEC000000056'",
-                [JSON.stringify(chk56)]
-            );
-
-            const existingOrder56 = await dbGet("SELECT id FROM stock_orders WHERE project_code = 'PRJTEC000000056' OR po_number = 'PO-PRJ056'");
+            const existingOrder56 = await dbGet("SELECT id, stage FROM stock_orders WHERE project_code = 'PRJTEC000000056' OR po_number = 'PO-PRJ056'");
             if (!existingOrder56) {
+                let chk56 = safeJsonParse(prj56.checklist, {});
+                delete chk56.import_order_deleted;
+                delete chk56.import_order_unlinked;
+                await dbRun(
+                    "UPDATE projects SET checklist = ?, import_stage = COALESCE(import_stage, 'EM_FABRICACAO'), has_import_order = 1 WHERE code = 'PRJTEC000000056'",
+                    [JSON.stringify(chk56)]
+                );
+
                 const now56 = new Date().toISOString();
                 const insertRes56 = await dbRun(
                     `INSERT INTO stock_orders (
@@ -948,22 +949,12 @@ async function cleanupErroneousRecreatedOrders() {
                         prj56.client
                     ]
                 );
-                console.log('[CLEANUP] ✅ Card de Comex restaurado com sucesso para CLEAN UP (PO-PRJ056).');
-            } else {
-                await dbRun(
-                    "UPDATE stock_orders SET stage = 'EM_FABRICACAO', supplier_name = ?, invoice_number = ?, total_fob_value = ? WHERE id = ?",
-                    [
-                        prj56.import_supplier || 'Brother Machinery Group Co., Ltd.',
-                        prj56.import_invoice_number || 'BIT26-1014W',
-                        prj56.import_total_fob_value || 4850.00,
-                        existingOrder56.id
-                    ]
-                );
-                console.log('[CLEANUP] ✅ Card de Comex atualizado com sucesso para CLEAN UP (PO-PRJ056).');
+                console.log('[CLEANUP] ✅ Card de Comex criado para CLEAN UP (PO-PRJ056).');
             }
         }
 
-        console.log('[CLEANUP] ✅ Limpeza e ajuste da invoice concluídos com sucesso.');
+        await dbRun("INSERT OR IGNORE INTO system_migrations (name, applied_at) VALUES ('legacy_cleanup_orders_v1', ?)", [new Date().toISOString()]);
+        console.log('[CLEANUP] ✅ Migração legada legacy_cleanup_orders_v1 concluída e travada definitivamente.');
     } catch (err) {
         console.error('[CLEANUP ERROR]:', err);
     }
