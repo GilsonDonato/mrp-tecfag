@@ -474,11 +474,16 @@
 
                 <div class="form-group">
                     <label>Motivo da Viagem *</label>
-                    <select id="res-purpose" class="input" required></select>
+                    <select id="res-purpose" class="input" onchange="toggleResOsField()" required></select>
+                </div>
+
+                <div class="form-group" id="res-os-wrap" style="display:none;background:rgba(245,158,11,0.12);border:1.5px solid rgba(245,158,11,0.45);border-radius:11px;padding:11px 12px;">
+                    <label style="color:#fde68a;">🧾 Nº da O.S. (6 dígitos numéricos) *</label>
+                    <input type="text" id="res-os" class="input" inputmode="numeric" maxlength="6" placeholder="Ex: 014820 (somente 6 números)" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)" style="font-weight:900;letter-spacing:2px;font-size:1.02rem;">
                 </div>
 
                 <div class="form-group">
-                    <label>Cliente / Cidade / Destino *</label>
+                    <label id="res-dest-label">Cliente / Cidade / Destino *</label>
                     <input type="text" id="res-destination" class="input" placeholder="Ex: Visita Cliente Laticínios - Marília/SP" required>
                 </div>
 
@@ -524,7 +529,8 @@
 
         const PURPOSE_LABELS = {
             VISITA_COMERCIAL: '💼 Visita Comercial / Cliente',
-            INSTALACAO_SAT: '🔧 Instalação / Assistência / SAT',
+            INSTALACAO_TECNICA: '🔧 Instalação / Entrega Técnica',
+            ASSISTENCIA_SAT: '🛠️ Assistência Técnica / SAT',
             COMPRAS_RUA: '🛒 Compras / Coleta Local',
             PORTO_EADI: '🚢 Porto Seco / EADI / Logística',
             ENTREGA_COLETA: '📦 Entrega / Expedição',
@@ -532,6 +538,40 @@
             MANUTENCAO: '🛠️ Oficina / Lavagem / Pneus',
             OUTRO: '📍 Outro Deslocamento'
         };
+
+        function isTechPurpose(val) {
+            return ['INSTALACAO_TECNICA', 'ASSISTENCIA_SAT', 'INSTALACAO_SAT'].includes(String(val || '').toUpperCase());
+        }
+
+        function toggleResOsField() {
+            const purpEl = document.getElementById('res-purpose');
+            const wrap = document.getElementById('res-os-wrap');
+            const inp = document.getElementById('res-os');
+            const destLbl = document.getElementById('res-dest-label');
+            const destInp = document.getElementById('res-destination');
+            if (!purpEl || !wrap || !inp) return;
+            const tech = isTechPurpose(purpEl.value);
+            wrap.style.display = tech ? 'block' : 'none';
+            inp.required = tech;
+            if (!tech) inp.value = '';
+            if (destLbl) destLbl.textContent = tech ? 'Nome do Cliente + Cidade *' : 'Cliente / Cidade / Destino *';
+            if (destInp) destInp.placeholder = tech ? 'Ex: Frigorífico Silva - Assis/SP' : 'Ex: Visita Cliente Laticínios - Marília/SP';
+        }
+
+        function toggleCheckoutOsField() {
+            const purpEl = document.getElementById('co-purpose');
+            const wrap = document.getElementById('co-os-wrap');
+            const inp = document.getElementById('co-os');
+            const destLbl = document.getElementById('co-dest-label');
+            const destInp = document.getElementById('co-destination');
+            if (!purpEl || !wrap || !inp) return;
+            const tech = isTechPurpose(purpEl.value);
+            wrap.style.display = tech ? 'block' : 'none';
+            inp.required = tech;
+            if (!tech) inp.value = '';
+            if (destLbl) destLbl.textContent = tech ? 'Nome do Cliente + Cidade *' : 'Destino / Cliente / Cidade *';
+            if (destInp) destInp.placeholder = tech ? 'Ex: Frigorífico Silva - Assis/SP' : 'Ex: Cliente Laticínios Vale Real - Bauru/SP';
+        }
 
         function showToast(msg, isError = false) {
             const el = document.getElementById('toast');
@@ -812,9 +852,9 @@
                 if (v.status === 'NO_PATIO') {
                     statusPill = `<span class="status-pill pill-patio">🟢 Disponível no Pátio</span>`;
                 } else if (v.status === 'EM_USO') {
-                    statusPill = `<span class="status-pill pill-uso">🔵 Com ${v.current_driver_name || v.current_driver_username}</span>`;
+                    statusPill = `<span class="status-pill pill-uso">🔵 Com ${v.current_driver_name || v.current_driver_username}${v.active_os_number ? ` • O.S. ${v.active_os_number}` : ''}</span>`;
                 } else if (v.status === 'PERNOITE_CASA') {
-                    statusPill = `<span class="status-pill pill-pernoite">🌙 Pernoite (${v.current_driver_name || v.current_driver_username})</span>`;
+                    statusPill = `<span class="status-pill pill-pernoite">🌙 Pernoite (${v.current_driver_name || v.current_driver_username}${v.active_os_number ? ` • O.S. ${v.active_os_number}` : ''})</span>`;
                 } else {
                     statusPill = `<span class="status-pill pill-manut">🛠️ Em Manutenção</span>`;
                 }
@@ -957,18 +997,20 @@
             let reservationBannerHtml = '';
             let prefillPurpose = '';
             let prefillDest = '';
+            let prefillOs = '';
             let prefillProj = '';
 
             if (alertRes) {
                 if (isMyReservation(alertRes) && alertRes.status === 'APPROVED') {
-                    prefillPurpose = alertRes.purpose_type || '';
+                    prefillPurpose = alertRes.purpose_type === 'INSTALACAO_SAT' ? 'ASSISTENCIA_SAT' : (alertRes.purpose_type || '');
                     prefillDest = alertRes.destination || '';
+                    prefillOs = alertRes.os_number || '';
                     prefillProj = alertRes.project_code || '';
                     reservationBannerHtml = `
                         <div style="background:rgba(16,185,129,0.16);border:1.5px solid #10b981;border-radius:12px;padding:13px;margin-bottom:14px;color:#d1fae5;font-size:0.8rem;line-height:1.45;">
                             ✅ <strong>RESERVADO E APROVADO PARA VOCÊ!</strong><br>
                             📅 <strong>Período:</strong> ${formatDateTimeShort(alertRes.start_at)} até ${formatDateTimeShort(alertRes.end_at)}<br>
-                            📍 <strong>Destino já preenchido abaixo:</strong> ${alertRes.destination}
+                            ${alertRes.os_number ? `🧾 <strong>O.S.:</strong> <code style="color:#fde68a;font-weight:900;">${alertRes.os_number}</code> • ` : ''}📍 <strong>Destino já preenchido abaixo:</strong> ${alertRes.destination}
                         </div>
                     `;
                 } else if (!isMyReservation(alertRes)) {
@@ -987,7 +1029,7 @@
                                 📅 <strong>Período:</strong> ${formatDateTimeShort(alertRes.start_at)} até ${formatDateTimeShort(alertRes.end_at)}
                             </div>
                             <div style="font-size:0.8rem;">
-                                📍 <strong>Visita / Destino:</strong> ${alertRes.destination}
+                                ${alertRes.os_number ? `🧾 <strong>O.S. ${alertRes.os_number}</strong> • ` : ''}📍 <strong>Cliente / Destino:</strong> ${alertRes.destination}
                             </div>
                             <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(248,113,113,0.4);font-size:0.76rem;color:#fecaca;font-weight:800;">
                                 ⚠️ Retire apenas em caso de corrida rápida e devolva no pátio antes do horário agendado acima!
@@ -1039,14 +1081,19 @@
 
                     <div class="form-group">
                         <label>Motivo da Saída *</label>
-                        <select id="co-purpose" class="input" required>
+                        <select id="co-purpose" class="input" onchange="toggleCheckoutOsField()" required>
                             ${Object.entries(PURPOSE_LABELS).map(([k, lbl]) => `<option value="${k}" ${prefillPurpose === k ? 'selected' : ''}>${lbl}</option>`).join('')}
                         </select>
                     </div>
 
+                    <div class="form-group" id="co-os-wrap" style="display:${isTechPurpose(prefillPurpose) ? 'block' : 'none'};background:rgba(245,158,11,0.12);border:1.5px solid rgba(245,158,11,0.45);border-radius:11px;padding:11px 12px;">
+                        <label style="color:#fde68a;">🧾 Nº da O.S. (6 dígitos numéricos) *</label>
+                        <input type="text" id="co-os" class="input" inputmode="numeric" maxlength="6" value="${prefillOs.replace(/"/g, '&quot;')}" ${isTechPurpose(prefillPurpose) ? 'required' : ''} placeholder="Ex: 014820 (somente 6 números)" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)" style="font-weight:900;letter-spacing:2px;font-size:1.02rem;">
+                    </div>
+
                     <div class="form-group">
-                        <label>Destino / Cliente / Cidade *</label>
-                        <input type="text" id="co-destination" class="input" value="${prefillDest.replace(/"/g, '&quot;')}" placeholder="Ex: Cliente Laticínios Vale Real - Bauru/SP" required>
+                        <label id="co-dest-label">${isTechPurpose(prefillPurpose) ? 'Nome do Cliente + Cidade *' : 'Destino / Cliente / Cidade *'}</label>
+                        <input type="text" id="co-destination" class="input" value="${prefillDest.replace(/"/g, '&quot;')}" placeholder="${isTechPurpose(prefillPurpose) ? 'Ex: Frigorífico Silva - Assis/SP' : 'Ex: Cliente Laticínios Vale Real - Bauru/SP'}" required>
                     </div>
 
                     <div class="form-group">
@@ -1442,6 +1489,14 @@
 
         async function submitCheckout(e) {
             e.preventDefault();
+            const purpVal = document.getElementById('co-purpose').value;
+            const osInp = document.getElementById('co-os');
+            const osVal = osInp ? osInp.value.replace(/\D/g, '') : '';
+            if (isTechPurpose(purpVal) && !/^\d{6}$/.test(osVal)) {
+                showToast('Informe o Nº da O.S. com exatamente 6 dígitos numéricos (ex: 014820).', true);
+                if (osInp) osInp.focus();
+                return;
+            }
             if (!compressedPhotos.photo_panel || !compressedPhotos.photo_front || !compressedPhotos.photo_rear) {
                 showToast('Tire as 3 fotos obrigatórias (Painel, Frente/Lateral e Traseira/Lateral).', true);
                 return;
@@ -1462,8 +1517,9 @@
                 fd.append('start_km', document.getElementById('co-start-km').value);
                 fd.append('start_fuel_level', document.getElementById('co-fuel-val').value);
                 fd.append('start_cleanliness', document.getElementById('co-clean-val').value);
-                fd.append('purpose_type', document.getElementById('co-purpose').value);
+                fd.append('purpose_type', purpVal);
                 fd.append('destination', document.getElementById('co-destination').value.trim());
+                if (isTechPurpose(purpVal) && osVal) fd.append('os_number', osVal);
                 fd.append('project_code', document.getElementById('co-project').value.trim());
                 fd.append('start_checklist_json', JSON.stringify({
                     doc: document.getElementById('chk-doc').checked,
@@ -1651,6 +1707,7 @@
                 purpSel.innerHTML = Object.entries(PURPOSE_LABELS)
                     .map(([k, lbl]) => `<option value="${k}">${lbl}</option>`).join('');
             }
+            toggleResOsField();
             const startInp = document.getElementById('res-start-at');
             const endInp = document.getElementById('res-end-at');
             if (startInp && !startInp.value) {
@@ -1708,7 +1765,7 @@
                         </div>
                         <div style="font-size:0.8rem;color:#e2e8f0;line-height:1.45;">
                             <div>📅 <strong>Saída:</strong> ${formatDateTimeShort(r.start_at)} • <strong>Retorno:</strong> ${formatDateTimeShort(r.end_at)}</div>
-                            <div>📍 <strong>Destino:</strong> ${r.destination} ${r.project_code ? `<code>[${r.project_code}]</code>` : ''}</div>
+                            <div>${r.os_number ? `<span style="background:rgba(245,158,11,0.2);border:1px solid #f59e0b;color:#fde68a;padding:1px 6px;border-radius:5px;font-weight:900;margin-right:5px;">🧾 O.S. ${r.os_number}</span>` : ''}📍 <strong>Cliente/Destino:</strong> ${r.destination} ${r.project_code ? `<code>[${r.project_code}]</code>` : ''}</div>
                             ${r.notes ? `<div style="color:var(--muted);">📝 Obs: ${r.notes}</div>` : ''}
                             ${r.manager_notes ? `<div style="margin-top:4px;color:#38bdf8;font-weight:700;">💬 Retorno da Gestão: ${r.manager_notes}</div>` : ''}
                         </div>
@@ -1734,7 +1791,7 @@
                             ${renderResStatusBadge(r.status)}
                         </div>
                         <div style="font-size:0.78rem;color:#cbd5e1;line-height:1.4;">
-                            👤 <strong>${r.driver_name}</strong><br>
+                            👤 <strong>${r.driver_name}</strong> ${r.os_number ? `<span style="background:rgba(245,158,11,0.18);border:1px solid #f59e0b;color:#fde68a;padding:1px 6px;border-radius:5px;font-weight:900;font-size:0.7rem;margin-left:4px;">🧾 O.S. ${r.os_number}</span>` : ''}<br>
                             📅 ${formatDateTimeShort(r.start_at)} até ${formatDateTimeShort(r.end_at)} • 📍 ${r.destination}
                         </div>
                     </div>
@@ -1744,6 +1801,15 @@
 
         async function submitDriverReservation(e) {
             e.preventDefault();
+            const purpVal = document.getElementById('res-purpose').value;
+            const osInp = document.getElementById('res-os');
+            const osVal = osInp ? osInp.value.replace(/\D/g, '') : '';
+            if (isTechPurpose(purpVal) && !/^\d{6}$/.test(osVal)) {
+                showToast('Informe o Nº da O.S. com exatamente 6 dígitos numéricos (ex: 014820).', true);
+                if (osInp) osInp.focus();
+                return;
+            }
+
             const btn = document.getElementById('btn-submit-res');
             btn.disabled = true;
             btn.textContent = '📨 Enviando solicitação...';
@@ -1758,8 +1824,9 @@
                     method: 'POST',
                     body: JSON.stringify({
                         vehicle_id: parseInt(document.getElementById('res-veh-id').value),
-                        purpose_type: document.getElementById('res-purpose').value,
+                        purpose_type: purpVal,
                         destination: document.getElementById('res-destination').value.trim(),
+                        os_number: isTechPurpose(purpVal) ? osVal : null,
                         project_code: document.getElementById('res-project').value.trim(),
                         notes: document.getElementById('res-notes').value.trim(),
                         start_at: startIso,
@@ -1768,6 +1835,7 @@
                 });
                 showToast(res.message || 'Solicitação de reserva enviada!');
                 document.getElementById('res-destination').value = '';
+                if (osInp) osInp.value = '';
                 document.getElementById('res-project').value = '';
                 document.getElementById('res-notes').value = '';
                 await loadAppContext();

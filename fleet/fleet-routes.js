@@ -360,6 +360,7 @@ module.exports = function registerFleetModule({
                 driver_role TEXT,
                 purpose_type TEXT NOT NULL,
                 destination TEXT NOT NULL,
+                os_number TEXT,
                 project_code TEXT,
                 status TEXT DEFAULT 'OPEN',
                 checkout_at TEXT NOT NULL,
@@ -522,6 +523,7 @@ module.exports = function registerFleetModule({
                 driver_name TEXT NOT NULL,
                 purpose_type TEXT NOT NULL,
                 destination TEXT NOT NULL,
+                os_number TEXT,
                 project_code TEXT,
                 start_at TEXT NOT NULL,
                 end_at TEXT NOT NULL,
@@ -537,6 +539,8 @@ module.exports = function registerFleetModule({
             )`);
             fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_res_veh_time ON fleet_reservations(vehicle_id, status, start_at, end_at)`);
             fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_res_status ON fleet_reservations(status, start_at)`);
+            fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN os_number TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN os_number TEXT", () => {});
 
             fleetDb.run(`CREATE TABLE IF NOT EXISTS fleet_settings (
                 key TEXT PRIMARY KEY,
@@ -1453,6 +1457,27 @@ module.exports = function registerFleetModule({
         return vehicles;
     }
 
+    const TECHNICAL_PURPOSES = new Set(['INSTALACAO_TECNICA', 'ASSISTENCIA_SAT', 'INSTALACAO_SAT']);
+    function isTechnicalPurpose(purpose) {
+        return TECHNICAL_PURPOSES.has(String(purpose || '').toUpperCase().trim());
+    }
+    function normalizeAndValidateOsNumber(rawOs, purpose) {
+        const cleaned = String(rawOs || '').trim();
+        const digits = cleaned.replace(/\D/g, '');
+        const isTech = isTechnicalPurpose(purpose);
+        if (isTech) {
+            if (!/^\d{6}$/.test(cleaned) || digits.length !== 6) {
+                return { error: 'Para Instalação ou Assistência Técnica, informe obrigatoriamente o Nº da O.S. com exatamente 6 dígitos numéricos (ex: 014820).' };
+            }
+            return { osNumber: digits };
+        }
+        if (!cleaned) return { osNumber: null };
+        if (!/^\d{6}$/.test(cleaned) || digits.length !== 6) {
+            return { error: 'O Nº da O.S. deve conter exatamente 6 dígitos numéricos (ex: 014820).' };
+        }
+        return { osNumber: digits };
+    }
+
     // 2. Listar os 6 veículos com detalhes da viagem ativa + reservas próximas (para celular /motorista e painel /frota)
     router.get('/vehicles', authenticateFleet, asyncSafe(async (req, res) => {
         const vehicles = await fAll(
@@ -1460,6 +1485,7 @@ module.exports = function registerFleetModule({
                     t.checkout_at AS active_checkout_at,
                     t.purpose_type AS active_purpose_type,
                     t.destination AS active_destination,
+                    t.os_number AS active_os_number,
                     t.project_code AS active_project_code,
                     t.start_km AS active_start_km,
                     t.overnight_at AS active_overnight_at,
@@ -1579,7 +1605,7 @@ module.exports = function registerFleetModule({
         }
 
         const {
-            vehicle_id, driver_real_name, purpose_type, destination, project_code,
+            vehicle_id, driver_real_name, purpose_type, destination, os_number, project_code,
             start_km, start_fuel_level, start_cleanliness, start_checklist_json,
             start_damage_reported, start_damage_notes, lat, lng
         } = req.body;
@@ -1613,7 +1639,12 @@ module.exports = function registerFleetModule({
         }
         if (!destination || !String(destination).trim()) {
             cleanupUploadedFiles(req.files);
-            return res.status(400).json({ error: 'Informe o destino ou cliente da viagem.' });
+            return res.status(400).json({ error: 'Informe o cliente e cidade / destino da viagem.' });
+        }
+        const osCheck = normalizeAndValidateOsNumber(os_number, purpose_type);
+        if (osCheck.error) {
+            cleanupUploadedFiles(req.files);
+            return res.status(400).json({ error: osCheck.error });
         }
 
         const uname = String(req.user.username || '').toLowerCase().trim();
@@ -1690,15 +1721,15 @@ module.exports = function registerFleetModule({
             `INSERT INTO fleet_trips (
                 vehicle_id, plate, vehicle_name, driver_username, driver_name, driver_role,
                 driver_cpf, driver_cnh,
-                purpose_type, destination, project_code, status,
+                purpose_type, destination, os_number, project_code, status,
                 checkout_at, start_km, start_fuel_level, start_cleanliness, start_checklist_json,
                 start_damage_reported, start_damage_notes, start_photos_json, start_lat, start_lng,
                 has_damage
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 veh.id, veh.plate, veh.name, req.user.username, finalDriverName, req.user.role,
                 drv ? drv.cpf : null, drv ? drv.cnh_number : null,
-                purpose_type || 'VISITA_COMERCIAL', String(destination).trim(), project_code ? String(project_code).trim() : null,
+                purpose_type || 'VISITA_COMERCIAL', String(destination).trim(), osCheck.osNumber, project_code ? String(project_code).trim() : null,
                 now, kmNum, isNaN(fuelLvl) ? 100 : fuelLvl, start_cleanliness || 'LIMPO', start_checklist_json || '{}',
                 hasDamage, start_damage_notes ? String(start_damage_notes).trim() : null, JSON.stringify(photos), parsedLat, parsedLng,
                 hasDamage
@@ -2157,6 +2188,51 @@ module.exports = function registerFleetModule({
         });
     }));
 
+    // 8C. Atualizar Motivo, Nº da O.S. (6 dígitos), Cliente/Destino e Projeto MRP de uma viagem (em andamento ou concluída)
+    router.put('/trips/:id/service-info', authenticateFleet, requireFleetManager, asyncSafe(async (req, res) => {
+        const trip = await fGet('SELECT * FROM fleet_trips WHERE id = ?', [req.params.id]);
+        if (!trip) return res.status(404).json({ error: 'Viagem não encontrada.' });
+
+        const nextPurpose = String(req.body.purpose_type || trip.purpose_type || 'VISITA_COMERCIAL').trim();
+        const nextDest = String(req.body.destination !== undefined ? req.body.destination : (trip.destination || '')).trim();
+        const nextProj = req.body.project_code !== undefined
+            ? (String(req.body.project_code || '').trim() || null)
+            : trip.project_code;
+
+        if (!nextDest) {
+            return res.status(400).json({ error: 'Informe o nome do Cliente / Cidade / Destino.' });
+        }
+
+        const osCheck = normalizeAndValidateOsNumber(
+            req.body.os_number !== undefined ? req.body.os_number : trip.os_number,
+            nextPurpose
+        );
+        if (osCheck.error) {
+            return res.status(400).json({ error: osCheck.error });
+        }
+
+        const auditTag = `[O.S./Cliente atualizado por ${req.user.username}: ${osCheck.osNumber ? 'O.S. ' + osCheck.osNumber + ' • ' : ''}${nextDest}]`;
+        const mergedNotes = trip.manager_notes ? `${trip.manager_notes} | ${auditTag}` : auditTag;
+
+        await fRun(
+            `UPDATE fleet_trips SET
+                purpose_type = ?,
+                destination = ?,
+                os_number = ?,
+                project_code = ?,
+                manager_notes = ?
+             WHERE id = ?`,
+            [nextPurpose, nextDest, osCheck.osNumber, nextProj, mergedNotes, trip.id]
+        );
+
+        const updated = await fGet('SELECT * FROM fleet_trips WHERE id = ?', [trip.id]);
+        res.json({
+            success: true,
+            trip: updated,
+            message: 'Dados de O.S. e Cliente atualizados com sucesso!'
+        });
+    }));
+
     // 9. Registrar Abastecimento + cálculo automático de média km/L
     router.post('/fuel', authenticateFleet, fleetUpload.single('receipt_photo'), asyncSafe(async (req, res) => {
         const disk = checkDiskSafetyBreaker();
@@ -2237,6 +2313,7 @@ module.exports = function registerFleetModule({
                     t.checkout_at AS active_checkout_at,
                     t.purpose_type AS active_purpose_type,
                     t.destination AS active_destination,
+                    t.os_number AS active_os_number,
                     t.project_code AS active_project_code,
                     t.start_km AS active_start_km,
                     t.start_photos_json AS active_start_photos_json,
@@ -2360,7 +2437,7 @@ module.exports = function registerFleetModule({
     router.post('/reservations', authenticateFleet, asyncSafe(async (req, res) => {
         const {
             vehicle_id, driver_id, driver_real_name, purpose_type, destination,
-            project_code, start_at, end_at, notes
+            os_number, project_code, start_at, end_at, notes
         } = req.body;
 
         const veh = await fGet('SELECT * FROM fleet_vehicles WHERE id = ? AND active = 1', [vehicle_id]);
@@ -2381,6 +2458,10 @@ module.exports = function registerFleetModule({
         }
         if (!destination || !String(destination).trim()) {
             return res.status(400).json({ error: 'Informe o cliente ou destino da visita agendada.' });
+        }
+        const osCheck = normalizeAndValidateOsNumber(os_number, purpose_type);
+        if (osCheck.error) {
+            return res.status(400).json({ error: osCheck.error });
         }
 
         const isResMgr = canManageVehiclesAndReservations(req.user);
@@ -2430,7 +2511,7 @@ module.exports = function registerFleetModule({
         const r = await fRun(
             `INSERT INTO fleet_reservations (
                 vehicle_id, plate, vehicle_name, driver_id, driver_username, driver_name,
-                purpose_type, destination, project_code, start_at, end_at, notes,
+                purpose_type, destination, os_number, project_code, start_at, end_at, notes,
                 status, reviewed_by, reviewed_at, created_at, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
@@ -2439,6 +2520,7 @@ module.exports = function registerFleetModule({
                 finalDriverUsername, finalDriverName,
                 purpose_type || 'VISITA_COMERCIAL',
                 String(destination).trim(),
+                osCheck.osNumber,
                 project_code ? String(project_code).trim() : null,
                 startIso, endIso,
                 notes ? String(notes).trim() : null,
@@ -2515,6 +2597,43 @@ module.exports = function registerFleetModule({
 
         const updated = await fGet('SELECT * FROM fleet_reservations WHERE id = ?', [resRow.id]);
         res.json({ success: true, reservation: updated });
+    }));
+
+    router.put('/reservations/:id/service-info', authenticateFleet, requireVehicleReservationManager, asyncSafe(async (req, res) => {
+        const resRow = await fGet('SELECT * FROM fleet_reservations WHERE id = ?', [req.params.id]);
+        if (!resRow) return res.status(404).json({ error: 'Reserva não encontrada.' });
+
+        const nextPurpose = String(req.body.purpose_type || resRow.purpose_type || 'VISITA_COMERCIAL').trim();
+        const nextDest = String(req.body.destination !== undefined ? req.body.destination : (resRow.destination || '')).trim();
+        const nextProj = req.body.project_code !== undefined
+            ? (String(req.body.project_code || '').trim() || null)
+            : resRow.project_code;
+
+        if (!nextDest) {
+            return res.status(400).json({ error: 'Informe o nome do Cliente / Cidade / Destino.' });
+        }
+
+        const osCheck = normalizeAndValidateOsNumber(
+            req.body.os_number !== undefined ? req.body.os_number : resRow.os_number,
+            nextPurpose
+        );
+        if (osCheck.error) {
+            return res.status(400).json({ error: osCheck.error });
+        }
+
+        await fRun(
+            `UPDATE fleet_reservations SET
+                purpose_type = ?,
+                destination = ?,
+                os_number = ?,
+                project_code = ?,
+                updated_at = ?
+             WHERE id = ?`,
+            [nextPurpose, nextDest, osCheck.osNumber, nextProj, new Date().toISOString(), resRow.id]
+        );
+
+        const updated = await fGet('SELECT * FROM fleet_reservations WHERE id = ?', [resRow.id]);
+        res.json({ success: true, reservation: updated, message: 'Dados de O.S. e Cliente da reserva atualizados!' });
     }));
 
     router.post('/reservations/:id/cancel', authenticateFleet, asyncSafe(async (req, res) => {
@@ -2653,9 +2772,9 @@ module.exports = function registerFleetModule({
             clauses.push('(has_damage = 1 OR keep_forever = 1)');
         }
         if (driver && driver.trim()) {
-            clauses.push('(LOWER(driver_name) LIKE ? OR LOWER(driver_username) LIKE ? OR LOWER(destination) LIKE ?)');
+            clauses.push("(LOWER(driver_name) LIKE ? OR LOWER(driver_username) LIKE ? OR LOWER(destination) LIKE ? OR COALESCE(os_number, '') LIKE ?)");
             const term = `%${driver.trim().toLowerCase()}%`;
-            params.push(term, term, term);
+            params.push(term, term, term, term);
         }
         if (project_code && project_code.trim()) {
             clauses.push('LOWER(project_code) LIKE ?');
@@ -2859,7 +2978,7 @@ module.exports = function registerFleetModule({
                 [parseInt(vehicle_id), startDay, endDay]
             );
             matchingTrips = await fAll(
-                `SELECT id, driver_name, purpose_type, destination, checkout_at, checkin_at, start_km, end_km, distance_km, max_speed_kmh
+                `SELECT id, driver_name, purpose_type, destination, os_number, checkout_at, checkin_at, start_km, end_km, distance_km, max_speed_kmh
                  FROM fleet_trips
                  WHERE vehicle_id = ? AND checkout_at <= ? AND (checkin_at IS NULL OR checkin_at >= ?)
                  ORDER BY checkout_at ASC`,

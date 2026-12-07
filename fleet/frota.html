@@ -500,8 +500,8 @@
                         </select>
                     </div>
                     <div style="flex:1;min-width:200px;">
-                        <label class="lbl">Motorista ou Destino</label>
-                        <input type="text" id="flt-trip-driver" class="input" placeholder="Buscar por nome, login ou cliente..." oninput="loadFilteredTrips()">
+                        <label class="lbl">Motorista, Cliente ou Nº da O.S.</label>
+                        <input type="text" id="flt-trip-driver" class="input" placeholder="Buscar por motorista, cliente ou nº da O.S. (6 dígitos)..." oninput="loadFilteredTrips()">
                     </div>
                     <div>
                         <label class="lbl">Status</label>
@@ -740,9 +740,10 @@
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                     <div>
                         <label class="lbl">Motivo *</label>
-                        <select id="mres-purpose" class="input">
+                        <select id="mres-purpose" class="input" onchange="toggleMgrResOsField()">
                             <option value="VISITA_COMERCIAL">💼 Visita Comercial / Cliente</option>
-                            <option value="INSTALACAO_SAT">🔧 Instalação / Assistência / SAT</option>
+                            <option value="INSTALACAO_TECNICA">🔧 Instalação / Entrega Técnica</option>
+                            <option value="ASSISTENCIA_SAT">🛠️ Assistência Técnica / SAT</option>
                             <option value="COMPRAS_RUA">🛒 Compras / Coleta Local</option>
                             <option value="PORTO_EADI">🚢 Porto Seco / EADI / Logística</option>
                             <option value="ENTREGA_COLETA">📦 Entrega / Expedição</option>
@@ -755,8 +756,12 @@
                         <input type="text" id="mres-project" class="input" placeholder="Ex: PRJTEC000000056">
                     </div>
                 </div>
+                <div id="mres-os-wrap" style="display:none;background:rgba(245,158,11,0.12);border:1.5px solid rgba(245,158,11,0.45);border-radius:10px;padding:10px 12px;">
+                    <label class="lbl" style="color:#fde68a;">🧾 Nº da O.S. (6 dígitos numéricos — Obrigatório p/ Atendimento Técnico) *</label>
+                    <input type="text" id="mres-os" class="input" inputmode="numeric" maxlength="6" placeholder="Ex: 014820 (somente 6 números)" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)" style="font-weight:900;letter-spacing:2px;font-size:1rem;">
+                </div>
                 <div>
-                    <label class="lbl">Cliente / Cidade / Destino *</label>
+                    <label class="lbl" id="mres-dest-label">Cliente / Cidade / Destino *</label>
                     <input type="text" id="mres-dest" class="input" required placeholder="Ex: Visita Cliente - Campinas/SP">
                 </div>
                 <div>
@@ -766,6 +771,50 @@
                 <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
                     <button type="button" class="btn" onclick="document.getElementById('modal-manager-reservation').style.display='none'">Cancelar</button>
                     <button type="submit" class="btn btn-green">✅ Criar e Aprovar Reserva</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL RÁPIDO: EDITAR Nº DA O.S. (6 DÍGITOS) & CLIENTE / DESTINO -->
+    <div class="modal-overlay" id="modal-edit-service-info" onclick="if(event.target===this)this.style.display='none'">
+        <div class="modal" style="max-width:520px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <h3 style="font-size:1.03rem;font-weight:900;color:#fde68a;" id="esi-modal-title">🧾 Atualizar Nº da O.S. & Cliente</h3>
+                <button type="button" class="btn" onclick="document.getElementById('modal-edit-service-info').style.display='none'">✕</button>
+            </div>
+            <form onsubmit="saveEditServiceInfo(event)" style="display:flex;flex-direction:column;gap:12px;">
+                <input type="hidden" id="esi-kind">
+                <input type="hidden" id="esi-id">
+                <div>
+                    <label class="lbl">Motivo do Deslocamento *</label>
+                    <select id="esi-purpose" class="input" onchange="toggleEsiOsField()">
+                        <option value="VISITA_COMERCIAL">💼 Visita Comercial / Cliente</option>
+                        <option value="INSTALACAO_TECNICA">🔧 Instalação / Entrega Técnica</option>
+                        <option value="ASSISTENCIA_SAT">🛠️ Assistência Técnica / SAT</option>
+                        <option value="COMPRAS_RUA">🛒 Compras / Coleta Local</option>
+                        <option value="PORTO_EADI">🚢 Porto Seco / EADI / Logística</option>
+                        <option value="ENTREGA_COLETA">📦 Entrega / Expedição</option>
+                        <option value="RH_ADMIN">🏢 RH / Administrativo</option>
+                        <option value="MANUTENCAO">🛠️ Oficina / Manutenção</option>
+                        <option value="OUTRO">📍 Outro Deslocamento</option>
+                    </select>
+                </div>
+                <div id="esi-os-box" style="background:rgba(245,158,11,0.12);border:1.5px solid rgba(245,158,11,0.45);border-radius:10px;padding:10px 12px;">
+                    <label class="lbl" id="esi-os-label" style="color:#fde68a;">🧾 Nº da O.S. (6 dígitos numéricos) *</label>
+                    <input type="text" id="esi-os" class="input" inputmode="numeric" maxlength="6" placeholder="Ex: 014820" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)" style="font-weight:900;letter-spacing:2px;font-size:1rem;">
+                </div>
+                <div>
+                    <label class="lbl" id="esi-dest-label">Nome do Cliente + Cidade / Destino *</label>
+                    <input type="text" id="esi-dest" class="input" required placeholder="Ex: Frigorífico Silva - Assis/SP">
+                </div>
+                <div>
+                    <label class="lbl">Projeto MRP (Opcional)</label>
+                    <input type="text" id="esi-project" class="input" placeholder="Ex: PRJTEC000000056">
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+                    <button type="button" class="btn" onclick="document.getElementById('modal-edit-service-info').style.display='none'">Cancelar</button>
+                    <button type="submit" class="btn btn-amber">💾 Salvar O.S. & Cliente</button>
                 </div>
             </form>
         </div>
@@ -1057,15 +1106,26 @@
         let mapLayerGroup = null;
 
         const PURPOSE_NAMES = {
-            VISITA_COMERCIAL: 'Visita Comercial',
-            INSTALACAO_SAT: 'Instalação / SAT',
-            COMPRAS_RUA: 'Compras / Coleta',
-            PORTO_EADI: 'Porto / EADI',
-            ENTREGA_COLETA: 'Entrega / Expedição',
-            RH_ADMIN: 'RH / Administrativo',
-            MANUTENCAO: 'Oficina / Manutenção',
-            OUTRO: 'Outro'
+            VISITA_COMERCIAL: '💼 Visita Comercial',
+            INSTALACAO_TECNICA: '🔧 Instalação / Entrega Técnica',
+            ASSISTENCIA_SAT: '🛠️ Assistência Técnica / SAT',
+            INSTALACAO_SAT: '🔧 Instalação / Assistência / SAT',
+            COMPRAS_RUA: '🛒 Compras / Coleta',
+            PORTO_EADI: '🚢 Porto / EADI',
+            ENTREGA_COLETA: '📦 Entrega / Expedição',
+            RH_ADMIN: '🏢 RH / Administrativo',
+            MANUTENCAO: '🛠️ Oficina / Manutenção',
+            OUTRO: '📍 Outro'
         };
+
+        function isTechPurpose(val) {
+            return ['INSTALACAO_TECNICA', 'ASSISTENCIA_SAT', 'INSTALACAO_SAT'].includes(String(val || '').toUpperCase());
+        }
+
+        function renderOsPill(osNum) {
+            if (!osNum) return '';
+            return `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(245,158,11,0.22);border:1.5px solid #f59e0b;color:#fde68a;padding:2px 8px;border-radius:6px;font-size:0.75rem;font-weight:900;letter-spacing:0.6px;">🧾 O.S. ${osNum}</span>`;
+        }
 
         function getToken() {
             return localStorage.getItem('tecfag_session_token');
@@ -1320,20 +1380,33 @@
                     possessionHtml = `<div style="font-size:0.8rem;color:var(--muted);">Disponível para retirada via QR Code no pátio.</div>`;
                 } else if (v.status === 'EM_USO') {
                     badgeHtml = `<span class="badge b-blue">🔵 Em Uso • há ${elapsedSince(v.active_checkout_at)}</span>`;
+                    const purpTitle = PURPOSE_NAMES[v.active_purpose_type] || v.active_purpose_type || '';
                     possessionHtml = `
-                        <div style="background:rgba(14,165,233,0.09);border:1px solid rgba(14,165,233,0.3);border-radius:10px;padding:10px 12px;font-size:0.8rem;line-height:1.45;">
-                            <div>👤 <strong>Condutor:</strong> <span style="color:#38bdf8;font-weight:800;">${v.current_driver_name}</span></div>
-                            <div>📍 <strong>Destino:</strong> ${v.active_destination || '-'} ${v.active_project_code ? `<code style="color:#c4b5fd;">[${v.active_project_code}]</code>` : ''}</div>
+                        <div style="background:rgba(14,165,233,0.09);border:1px solid rgba(14,165,233,0.32);border-radius:10px;padding:10px 12px;font-size:0.8rem;line-height:1.5;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <div>👤 <strong>Condutor:</strong> <span style="color:#38bdf8;font-weight:800;">${v.current_driver_name}</span></div>
+                                ${v.current_trip_id ? `<button type="button" class="btn" style="padding:2px 8px;font-size:0.69rem;color:#fde68a;border-color:rgba(245,158,11,0.4);" onclick="openEditServiceInfoModal('TRIP', ${v.current_trip_id})">✏️ O.S. / Cliente</button>` : ''}
+                            </div>
+                            <div style="margin:4px 0 3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                ${v.active_os_number ? renderOsPill(v.active_os_number) : ''}
+                                ${purpTitle ? `<span style="font-size:0.72rem;color:#94a3b8;font-weight:700;">${purpTitle}</span>` : ''}
+                            </div>
+                            <div>🏢 <strong>Cliente / Destino:</strong> <span style="color:#f8fafc;font-weight:800;">${v.active_destination || '-'}</span> ${v.active_project_code ? `<code style="color:#c4b5fd;">[${v.active_project_code}]</code>` : ''}</div>
                             <div>🕒 <strong>Saída:</strong> ${fmtDt(v.active_checkout_at)} (${(v.active_start_km || 0).toLocaleString('pt-BR')} km)</div>
                         </div>
                     `;
                 } else if (v.status === 'PERNOITE_CASA') {
                     badgeHtml = `<span class="badge b-purple">🌙 Em Pernoite na Casa do Funcionário</span>`;
+                    const purpTitle = PURPOSE_NAMES[v.active_purpose_type] || v.active_purpose_type || '';
                     possessionHtml = `
-                        <div style="background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.35);border-radius:10px;padding:10px 12px;font-size:0.8rem;line-height:1.45;">
-                            <div>👤 <strong>Responsável:</strong> <span style="color:#c4b5fd;font-weight:800;">${v.current_driver_name}</span></div>
+                        <div style="background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.35);border-radius:10px;padding:10px 12px;font-size:0.8rem;line-height:1.5;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <div>👤 <strong>Responsável:</strong> <span style="color:#c4b5fd;font-weight:800;">${v.current_driver_name}</span></div>
+                                ${v.current_trip_id ? `<button type="button" class="btn" style="padding:2px 8px;font-size:0.69rem;color:#fde68a;border-color:rgba(245,158,11,0.4);" onclick="openEditServiceInfoModal('TRIP', ${v.current_trip_id})">✏️ O.S. / Cliente</button>` : ''}
+                            </div>
+                            ${(v.active_os_number || purpTitle) ? `<div style="margin:4px 0 3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${v.active_os_number ? renderOsPill(v.active_os_number) : ''} ${purpTitle ? `<span style="font-size:0.72rem;color:#cbd5e1;font-weight:700;">${purpTitle}</span>` : ''}</div>` : ''}
                             <div>🏠 <strong>Parada Noturna:</strong> ${fmtDt(v.active_overnight_at)} com <strong>${(v.active_overnight_km || 0).toLocaleString('pt-BR')} km</strong></div>
-                            <div>📍 <strong>Último Destino:</strong> ${v.active_destination || '-'}</div>
+                            <div>🏢 <strong>Cliente / Destino:</strong> <span style="color:#f8fafc;font-weight:800;">${v.active_destination || '-'}</span> ${v.active_project_code ? `<code style="color:#c4b5fd;">[${v.active_project_code}]</code>` : ''}</div>
                         </div>
                     `;
                 } else {
@@ -1346,10 +1419,10 @@
                 if (nextRes) {
                     const isAppr = nextRes.status === 'APPROVED';
                     resCardInfo = `
-                        <div style="background:${isAppr ? 'rgba(239,68,68,0.11)' : 'rgba(245,158,11,0.12)'};border:1px solid ${isAppr ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)'};border-radius:9px;padding:8px 10px;font-size:0.76rem;line-height:1.4;">
+                        <div style="background:${isAppr ? 'rgba(239,68,68,0.11)' : 'rgba(245,158,11,0.12)'};border:1px solid ${isAppr ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)'};border-radius:9px;padding:8px 10px;font-size:0.76rem;line-height:1.45;">
                             <strong style="color:${isAppr ? '#fca5a5' : '#fde68a'};">${isAppr ? '📅 Reserva Aprovada:' : '⏳ Reserva Pendente:'}</strong>
-                            <strong>${nextRes.driver_name}</strong><br>
-                            <span>${fmtDt(nextRes.start_at)} até ${fmtDt(nextRes.end_at)} • ${nextRes.destination}</span>
+                            <strong>${nextRes.driver_name}</strong> ${nextRes.os_number ? renderOsPill(nextRes.os_number) : ''}<br>
+                            <span>${fmtDt(nextRes.start_at)} até ${fmtDt(nextRes.end_at)} • <strong>${nextRes.destination}</strong></span>
                         </div>
                     `;
                 }
@@ -1677,7 +1750,10 @@
                         <td><strong>${t.vehicle_name}</strong><br><code style="color:#38bdf8;">${t.plate}</code></td>
                         <td><strong>${t.driver_name}</strong><br><span style="font-size:0.72rem;color:var(--muted);">${t.driver_username}</span></td>
                         <td>
-                            <span style="font-size:0.72rem;color:var(--muted);font-weight:700;">${PURPOSE_NAMES[t.purpose_type] || t.purpose_type}</span><br>
+                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
+                                <span style="font-size:0.72rem;color:var(--muted);font-weight:700;">${PURPOSE_NAMES[t.purpose_type] || t.purpose_type}</span>
+                                ${t.os_number ? renderOsPill(t.os_number) : ''}
+                            </div>
                             <strong>${t.destination}</strong> ${t.project_code ? `<code style="color:#c4b5fd;">[${t.project_code}]</code>` : ''}
                         </td>
                         <td>${fmtDt(t.checkout_at)}<br><strong>${(t.start_km || 0).toLocaleString('pt-BR')} km</strong> (${t.start_fuel_level}%)</td>
@@ -1731,7 +1807,11 @@
                             <div><strong>Data/Hora:</strong> ${fmtDt(t.checkout_at)}</div>
                             <div><strong>KM Inicial:</strong> ${(t.start_km || 0).toLocaleString('pt-BR')} km • <strong>Combustível:</strong> ${t.start_fuel_level}%</div>
                             <div><strong>Limpeza na saída:</strong> ${t.start_cleanliness || 'LIMPO'}</div>
-                            <div><strong>Destino:</strong> ${t.destination} ${t.project_code ? `[${t.project_code}]` : ''}</div>
+                            <div><strong>Motivo:</strong> ${PURPOSE_NAMES[t.purpose_type] || t.purpose_type} ${t.os_number ? renderOsPill(t.os_number) : ''}</div>
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                <span><strong>Cliente / Destino:</strong> ${t.destination} ${t.project_code ? `[${t.project_code}]` : ''}</span>
+                                <button type="button" class="btn" style="padding:2px 8px;font-size:0.7rem;color:#fde68a;border-color:rgba(245,158,11,0.45);" onclick="openEditServiceInfoModal('TRIP', ${t.id})">✏️ Editar O.S. / Cliente</button>
+                            </div>
                             ${t.start_damage_reported ? `<div style="color:#fbbf24;margin-top:4px;"><strong>⚠️ Avaria prévia apontada:</strong> ${t.start_damage_notes || 'Sim'}</div>` : ''}
                         </div>
                         <div class="photo-thumbs">
@@ -1836,9 +1916,9 @@
 
         function exportTripsCsv() {
             if (!filteredTripsCache.length) return alert('Nenhuma viagem na lista para exportar.');
-            const headers = ['ID', 'Placa', 'Veiculo', 'Motorista', 'Motivo', 'Destino', 'Projeto', 'Saida', 'KM_Inicial', 'Pernoite_KM', 'Devolucao', 'KM_Final', 'KM_Rodado', 'Vel_Max', 'Avaria'];
+            const headers = ['ID', 'Placa', 'Veiculo', 'Motorista', 'Motivo', 'OS_Numero', 'Cliente_Destino', 'Projeto', 'Saida', 'KM_Inicial', 'Pernoite_KM', 'Devolucao', 'KM_Final', 'KM_Rodado', 'Vel_Max', 'Avaria'];
             const rows = filteredTripsCache.map(t => [
-                t.id, t.plate, `"${t.vehicle_name}"`, `"${t.driver_name}"`, t.purpose_type, `"${(t.destination || '').replace(/"/g, '""')}"`,
+                t.id, t.plate, `"${t.vehicle_name}"`, `"${t.driver_name}"`, t.purpose_type, t.os_number || '', `"${(t.destination || '').replace(/"/g, '""')}"`,
                 t.project_code || '', t.checkout_at || '', t.start_km || 0, t.overnight_km || '', t.checkin_at || '', t.end_km || '', t.distance_km ?? '', t.max_speed_kmh || 0, t.has_damage ? 'SIM' : 'NAO'
             ].join(';'));
             const blob = new Blob(['\uFEFF' + headers.join(';') + '\n' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -2213,7 +2293,10 @@
                                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
                                     <div>
                                         <div style="font-size:0.96rem;font-weight:900;color:#fff;">👤 ${r.driver_name}</div>
-                                        <div style="font-size:0.78rem;color:#38bdf8;font-weight:700;margin-top:2px;">📍 ${r.destination} ${r.project_code ? `• <code>[${r.project_code}]</code>` : ''}</div>
+                                        <div style="font-size:0.78rem;color:#38bdf8;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                            ${r.os_number ? renderOsPill(r.os_number) : ''}
+                                            <span>🏢 ${r.destination} ${r.project_code ? `• <code>[${r.project_code}]</code>` : ''}</span>
+                                        </div>
                                     </div>
                                     <span class="badge b-amber">⏳ Pendente</span>
                                 </div>
@@ -2270,7 +2353,11 @@
                         <div style="color:var(--muted);font-size:0.76rem;"><strong>Retorno:</strong> ${fmtDt(r.end_at)}</div>
                     </td>
                     <td>
-                        <div><strong>${r.destination}</strong> ${r.project_code ? `<code>[${r.project_code}]</code>` : ''}</div>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;">
+                            ${r.os_number ? renderOsPill(r.os_number) : ''}
+                            <strong>${r.destination}</strong> ${r.project_code ? `<code>[${r.project_code}]</code>` : ''}
+                            ${canAppr ? `<button type="button" class="btn" style="padding:2px 7px;font-size:0.68rem;color:#fde68a;border-color:rgba(245,158,11,0.38);" onclick="openEditServiceInfoModal('RES', ${r.id})" title="Editar O.S. / Cliente">✏️ O.S.</button>` : ''}
+                        </div>
                         <div style="font-size:0.74rem;color:var(--muted);">${PURPOSE_NAMES[r.purpose_type] || r.purpose_type}</div>
                         ${r.notes ? `<div style="font-size:0.72rem;color:#fde68a;">📝 ${r.notes}</div>` : ''}
                         ${r.manager_notes ? `<div style="font-size:0.72rem;color:#38bdf8;">💬 Gestão: ${r.manager_notes}</div>` : ''}
@@ -2318,6 +2405,21 @@
             return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
         }
 
+        function toggleMgrResOsField() {
+            const purpEl = document.getElementById('mres-purpose');
+            const wrap = document.getElementById('mres-os-wrap');
+            const inp = document.getElementById('mres-os');
+            const destLbl = document.getElementById('mres-dest-label');
+            const destInp = document.getElementById('mres-dest');
+            if (!purpEl || !wrap || !inp) return;
+            const tech = isTechPurpose(purpEl.value);
+            wrap.style.display = tech ? 'block' : 'none';
+            inp.required = tech;
+            if (!tech) inp.value = '';
+            if (destLbl) destLbl.textContent = tech ? 'Nome do Cliente + Cidade *' : 'Cliente / Cidade / Destino *';
+            if (destInp) destInp.placeholder = tech ? 'Ex: Frigorífico Silva - Assis/SP' : 'Ex: Visita Cliente - Campinas/SP';
+        }
+
         function openManagerReservationModal() {
             const drvSel = document.getElementById('mres-driver');
             if (drvSel) {
@@ -2337,13 +2439,23 @@
                 eInp.value = toLocalDtString(e);
             }
             document.getElementById('mres-dest').value = '';
+            document.getElementById('mres-os').value = '';
             document.getElementById('mres-project').value = '';
             document.getElementById('mres-notes').value = '';
+            toggleMgrResOsField();
             document.getElementById('modal-manager-reservation').style.display = 'flex';
         }
 
         async function saveManagerReservation(e) {
             e.preventDefault();
+            const purpVal = document.getElementById('mres-purpose').value;
+            const osInp = document.getElementById('mres-os');
+            const osVal = osInp ? osInp.value.replace(/\D/g, '') : '';
+            if (isTechPurpose(purpVal) && !/^\d{6}$/.test(osVal)) {
+                alert('Para Instalação ou Assistência Técnica, informe obrigatoriamente o Nº da O.S. com exatamente 6 dígitos numéricos (ex: 014820).');
+                if (osInp) osInp.focus();
+                return;
+            }
             try {
                 const sVal = document.getElementById('mres-start').value;
                 const eVal = document.getElementById('mres-end').value;
@@ -2352,7 +2464,8 @@
                     body: JSON.stringify({
                         vehicle_id: parseInt(document.getElementById('mres-veh').value),
                         driver_id: parseInt(document.getElementById('mres-driver').value),
-                        purpose_type: document.getElementById('mres-purpose').value,
+                        purpose_type: purpVal,
+                        os_number: isTechPurpose(purpVal) ? osVal : null,
                         project_code: document.getElementById('mres-project').value.trim(),
                         destination: document.getElementById('mres-dest').value.trim(),
                         notes: document.getElementById('mres-notes').value.trim(),
@@ -2362,6 +2475,116 @@
                 });
                 document.getElementById('modal-manager-reservation').style.display = 'none';
                 await refreshDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function toggleEsiOsField() {
+            const purpEl = document.getElementById('esi-purpose');
+            const osBox = document.getElementById('esi-os-box');
+            const osLbl = document.getElementById('esi-os-label');
+            const osInp = document.getElementById('esi-os');
+            const destLbl = document.getElementById('esi-dest-label');
+            if (!purpEl || !osBox || !osInp) return;
+            const tech = isTechPurpose(purpEl.value);
+            osInp.required = tech;
+            if (osLbl) {
+                osLbl.textContent = tech
+                    ? '🧾 Nº da O.S. (6 dígitos numéricos — Obrigatório) *'
+                    : '🧾 Nº da O.S. (6 dígitos numéricos — Opcional)';
+            }
+            osBox.style.borderColor = tech ? 'rgba(245,158,11,0.6)' : 'rgba(148,163,184,0.28)';
+            osBox.style.background = tech ? 'rgba(245,158,11,0.13)' : 'rgba(15,23,42,0.5)';
+            if (destLbl) {
+                destLbl.textContent = tech ? 'Nome do Cliente + Cidade *' : 'Cliente / Cidade / Destino *';
+            }
+        }
+
+        async function openEditServiceInfoModal(kind, id) {
+            document.getElementById('esi-kind').value = kind;
+            document.getElementById('esi-id').value = id;
+
+            let purp = 'VISITA_COMERCIAL';
+            let osNum = '';
+            let dest = '';
+            let proj = '';
+            let titleTxt = '🧾 Atualizar Nº da O.S. & Cliente';
+
+            if (kind === 'RES') {
+                const r = (dashState.reservations || []).find(x => x.id === id);
+                if (!r) return;
+                purp = r.purpose_type === 'INSTALACAO_SAT' ? 'ASSISTENCIA_SAT' : (r.purpose_type || 'VISITA_COMERCIAL');
+                osNum = r.os_number || '';
+                dest = r.destination || '';
+                proj = r.project_code || '';
+                titleTxt = `🧾 Reserva #${r.id} • ${r.driver_name} (${r.plate})`;
+            } else {
+                const data = await apiFetch(`/api/fleet/trips/${id}`);
+                const t = data.trip;
+                purp = t.purpose_type === 'INSTALACAO_SAT' ? 'ASSISTENCIA_SAT' : (t.purpose_type || 'VISITA_COMERCIAL');
+                osNum = t.os_number || '';
+                dest = t.destination || '';
+                proj = t.project_code || '';
+                titleTxt = `🧾 Viagem #${t.id} • ${t.driver_name} (${t.plate})`;
+            }
+
+            document.getElementById('esi-modal-title').textContent = titleTxt;
+            const purpSel = document.getElementById('esi-purpose');
+            if ([...purpSel.options].some(o => o.value === purp)) {
+                purpSel.value = purp;
+            } else {
+                purpSel.value = 'VISITA_COMERCIAL';
+            }
+            document.getElementById('esi-os').value = osNum;
+            document.getElementById('esi-dest').value = dest;
+            document.getElementById('esi-project').value = proj;
+            toggleEsiOsField();
+            document.getElementById('modal-edit-service-info').style.display = 'flex';
+        }
+
+        async function saveEditServiceInfo(e) {
+            e.preventDefault();
+            const kind = document.getElementById('esi-kind').value;
+            const id = document.getElementById('esi-id').value;
+            const purp = document.getElementById('esi-purpose').value;
+            const osInp = document.getElementById('esi-os');
+            const osVal = osInp.value.replace(/\D/g, '');
+            const dest = document.getElementById('esi-dest').value.trim();
+            const proj = document.getElementById('esi-project').value.trim();
+
+            if (isTechPurpose(purp) && !/^\d{6}$/.test(osVal)) {
+                alert('Para Instalação ou Assistência Técnica, informe obrigatoriamente o Nº da O.S. com exatamente 6 dígitos numéricos (ex: 014820).');
+                osInp.focus();
+                return;
+            }
+            if (osVal && !/^\d{6}$/.test(osVal)) {
+                alert('O Nº da O.S. deve conter exatamente 6 dígitos numéricos (ex: 014820).');
+                osInp.focus();
+                return;
+            }
+
+            try {
+                const endpoint = kind === 'RES'
+                    ? `/api/fleet/reservations/${id}/service-info`
+                    : `/api/fleet/trips/${id}/service-info`;
+                await apiFetch(endpoint, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        purpose_type: purp,
+                        os_number: osVal || null,
+                        destination: dest,
+                        project_code: proj || null
+                    })
+                });
+                document.getElementById('modal-edit-service-info').style.display = 'none';
+                await refreshDashboard();
+                if (document.getElementById('tab-trips').classList.contains('active')) {
+                    await loadFilteredTrips();
+                }
+                if (kind === 'TRIP' && document.getElementById('modal-trip-compare').style.display === 'flex') {
+                    await openTripCompareModal(id);
+                }
             } catch (err) {
                 alert(err.message);
             }
