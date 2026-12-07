@@ -879,15 +879,20 @@ async function cleanupErroneousRecreatedOrders() {
                 payment_terms_desc = '30% (USD3060.00) as deposit and 70% balance (USD7140.00) before delivery.'
             WHERE id = ?`, [order66.id]);
 
-            await dbRun('DELETE FROM stock_order_items WHERE order_id = ?', [order66.id]);
-            await dbRun(`INSERT INTO stock_order_items (
-                order_id, sku, description, qty_ordered, qty_shipped, qty_backorder, unit_price_fob, total_price_fob, status, created_at, project_code, client_name
-            ) VALUES (?, ?, ?, 3, 0, 0, 3400.00, 10200.00, 'PENDING', ?, 'PRJTEC000000066', 'TRUE BRANDS DISTRIBUIDORA DE PRODUTOS SAUDAVEIS S.A.')`, [
-                order66.id,
-                'PAMQGPAU050',
-                'SW-1328 Horizotal auger powder 3 side sealing packing machine (AFPP1328 + NR12)',
-                new Date().toISOString()
-            ]);
+            const existing66Items = await dbAll('SELECT id, sku FROM stock_order_items WHERE order_id = ?', [order66.id]);
+            const has66Clearances = await dbGet('SELECT COUNT(*) as cnt FROM stock_eadi_clearances WHERE order_id = ?', [order66.id]);
+            const alreadyHas66Item = existing66Items && existing66Items.length === 1 && existing66Items[0].sku === 'PAMQGPAU050';
+            if (!alreadyHas66Item && (!has66Clearances || has66Clearances.cnt === 0)) {
+                await dbRun('DELETE FROM stock_order_items WHERE order_id = ?', [order66.id]);
+                await dbRun(`INSERT INTO stock_order_items (
+                    order_id, sku, description, qty_ordered, qty_shipped, qty_backorder, unit_price_fob, total_price_fob, status, created_at, project_code, client_name
+                ) VALUES (?, ?, ?, 3, 0, 0, 3400.00, 10200.00, 'PENDING', ?, 'PRJTEC000000066', 'TRUE BRANDS DISTRIBUIDORA DE PRODUTOS SAUDAVEIS S.A.')`, [
+                    order66.id,
+                    'PAMQGPAU050',
+                    'SW-1328 Horizotal auger powder 3 side sealing packing machine (AFPP1328 + NR12)',
+                    new Date().toISOString()
+                ]);
+            }
 
             await dbRun(`UPDATE projects SET
                 supplier = 'Guangdong Shengwei Machinery Technology Co., Ltd.',
@@ -1794,6 +1799,7 @@ function seedDefaultStockSuppliers() {
         });
     });
 
+    setTimeout(autoRelinkOrphanedEadiClearanceItems, 2000);
     setTimeout(autoFixBrotherMachineryOrders, 3000);
     setTimeout(autoFixInvoiceBIT26_0404W, 4000);
     setTimeout(autoHealCustomPaymentInstallments, 4500);
@@ -1801,6 +1807,172 @@ function seedDefaultStockSuppliers() {
     setTimeout(autoFixInvoiceBIT26_0606W, 6000);
     setTimeout(autoFixInvoiceBIT26_0616W, 8000);
     setTimeout(autoFixInvoiceHL26CP009098, 10000);
+    setTimeout(autoRelinkOrphanedEadiClearanceItems, 11500);
+}
+
+// Verifica se uma ordem já possui seus itens sincronizados ou baixas EADI registradas, impedindo recriação destrutiva de IDs
+async function shouldSkipLegacyItemRewrite(orderId, expectedCount) {
+    const existingItems = await dbAll('SELECT id FROM stock_order_items WHERE order_id = ?', [orderId]);
+    if (existingItems && existingItems.length === expectedCount) {
+        return true;
+    }
+    const clearances = await dbGet('SELECT COUNT(*) as cnt FROM stock_eadi_clearances WHERE order_id = ?', [orderId]);
+    if (clearances && clearances.cnt > 0) {
+        return true;
+    }
+    return false;
+}
+
+// Rotina idempotente de auto-cura: reconecta baixas de D.I./DUIMP do EADI cujos order_item_id ficaram órfãos após recriação legada de itens
+async function autoRelinkOrphanedEadiClearanceItems() {
+    try {
+        // 1. Limpar eventuais cabeçalhos vazios de stock_eadi_clearances que não possuam nenhum item vinculado
+        const emptyHeaders = await dbAll(`
+            SELECT c.id, c.di_number, c.order_id
+            FROM stock_eadi_clearances c
+            LEFT JOIN stock_eadi_clearance_items ci ON ci.clearance_id = c.id
+            GROUP BY c.id
+            HAVING COUNT(ci.id) = 0
+        `);
+        for (const eh of (emptyHeaders || [])) {
+            await dbRun('DELETE FROM stock_eadi_clearances WHERE id = ?', [eh.id]);
+            console.log(`[EADI AUTO-HEAL] Cabeçalho vazio de D.I. "${eh.di_number}" (ID #${eh.id}, Ordem #${eh.order_id}) removido.`);
+        }
+
+        // 2. Localizar itens de baixa (stock_eadi_clearance_items) cujo order_item_id não existe mais em stock_order_items da mesma ordem
+        const orphanedRows = await dbAll(`
+            SELECT 
+                ci.id as ci_id,
+                ci.clearance_id,
+                ci.order_item_id as old_order_item_id,
+                ci.sku,
+                ci.qty_cleared,
+                ci.unit_price_fob,
+                c.order_id,
+                c.di_number
+            FROM stock_eadi_clearance_items ci
+            JOIN stock_eadi_clearances c ON ci.clearance_id = c.id
+            LEFT JOIN stock_order_items oi ON ci.order_item_id = oi.id
+            WHERE oi.id IS NULL OR oi.order_id != c.order_id
+            ORDER BY c.order_id ASC, ci.qty_cleared DESC, ci.id ASC
+        `);
+
+        if (!orphanedRows || orphanedRows.length === 0) {
+            return;
+        }
+
+        const normExact = (s) => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
+        const normAlnum = (s) => String(s || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+        const byOrder = {};
+        for (const row of orphanedRows) {
+            if (!byOrder[row.order_id]) byOrder[row.order_id] = [];
+            byOrder[row.order_id].push(row);
+        }
+
+        let totalRelinked = 0;
+
+        for (const orderIdStr of Object.keys(byOrder)) {
+            const orderId = parseInt(orderIdStr, 10);
+            const orderItems = await dbAll('SELECT * FROM stock_order_items WHERE order_id = ? ORDER BY id ASC', [orderId]);
+            if (!orderItems || orderItems.length === 0) continue;
+
+            // Somar baixas já válidas por item para respeitar capacidade admitida de linhas com mesmo SKU (ex: DGF-H300 9 un vs 1 un)
+            const validClearances = await dbAll(`
+                SELECT ci.order_item_id, SUM(ci.qty_cleared) as valid_cleared
+                FROM stock_eadi_clearance_items ci
+                JOIN stock_eadi_clearances c ON ci.clearance_id = c.id
+                JOIN stock_order_items oi ON ci.order_item_id = oi.id AND oi.order_id = c.order_id
+                WHERE c.order_id = ?
+                GROUP BY ci.order_item_id
+            `, [orderId]);
+
+            const assignedCleared = {};
+            const capacity = {};
+            for (const it of orderItems) {
+                assignedCleared[it.id] = 0;
+                capacity[it.id] = it.qty_eadi_admitted > 0
+                    ? it.qty_eadi_admitted
+                    : (it.qty_shipped > 0 ? it.qty_shipped : it.qty_ordered);
+            }
+            for (const vc of (validClearances || [])) {
+                assignedCleared[vc.order_item_id] = vc.valid_cleared || 0;
+            }
+
+            const orphans = byOrder[orderId];
+            for (const ci of orphans) {
+                const targetExact = normExact(ci.sku);
+                const targetAlnum = normAlnum(ci.sku);
+                const qtyNeeded = parseInt(ci.qty_cleared, 10) || 1;
+                const ciPrice = parseFloat(ci.unit_price_fob) || 0;
+
+                let candidates = orderItems.filter(it => normExact(it.sku) === targetExact);
+                if (candidates.length === 0 && targetAlnum) {
+                    candidates = orderItems.filter(it => normAlnum(it.sku) === targetAlnum);
+                }
+                if (candidates.length === 0 && targetAlnum) {
+                    candidates = orderItems.filter(it => {
+                        const itAlnum = normAlnum(it.sku);
+                        return itAlnum && (itAlnum.includes(targetAlnum) || targetAlnum.includes(itAlnum));
+                    });
+                }
+                if (candidates.length === 0) continue;
+
+                // Priorizar linha com capacidade disponível suficiente (preferindo encaixe exato da quantidade)
+                const fitting = candidates.filter(it => (capacity[it.id] - (assignedCleared[it.id] || 0)) >= qtyNeeded);
+                let chosen = null;
+
+                if (fitting.length > 0) {
+                    fitting.sort((a, b) => {
+                        const remA = capacity[a.id] - (assignedCleared[a.id] || 0);
+                        const remB = capacity[b.id] - (assignedCleared[b.id] || 0);
+                        const exactA = remA === qtyNeeded ? 0 : 1;
+                        const exactB = remB === qtyNeeded ? 0 : 1;
+                        if (exactA !== exactB) return exactA - exactB;
+                        if (ciPrice > 0) {
+                            const pDiffA = Math.abs((parseFloat(a.unit_price_fob) || 0) - ciPrice);
+                            const pDiffB = Math.abs((parseFloat(b.unit_price_fob) || 0) - ciPrice);
+                            if (Math.abs(pDiffA - pDiffB) > 0.01) return pDiffA - pDiffB;
+                        }
+                        return remA - remB;
+                    });
+                    chosen = fitting[0];
+                } else {
+                    // Fallback: escolher o candidato com maior saldo disponível restante
+                    candidates.sort((a, b) => {
+                        const remA = capacity[a.id] - (assignedCleared[a.id] || 0);
+                        const remB = capacity[b.id] - (assignedCleared[b.id] || 0);
+                        return remB - remA;
+                    });
+                    chosen = candidates[0];
+                }
+
+                if (chosen) {
+                    await dbRun('UPDATE stock_eadi_clearance_items SET order_item_id = ? WHERE id = ?', [chosen.id, ci.ci_id]);
+                    assignedCleared[chosen.id] = (assignedCleared[chosen.id] || 0) + qtyNeeded;
+                    totalRelinked++;
+                }
+            }
+
+            // Garantir qty_eadi_admitted preenchido caso a ordem esteja no EADI
+            const ord = await dbGet('SELECT po_number, stage FROM stock_orders WHERE id = ?', [orderId]);
+            if (ord && ord.stage === 'ENTREPOSTADO_EADI') {
+                for (const it of orderItems) {
+                    if (!it.qty_eadi_admitted || it.qty_eadi_admitted <= 0) {
+                        const adm = it.qty_shipped > 0 ? it.qty_shipped : it.qty_ordered;
+                        await dbRun('UPDATE stock_order_items SET qty_eadi_admitted = ? WHERE id = ?', [adm, it.id]);
+                    }
+                }
+            }
+            console.log(`[EADI AUTO-HEAL] ✅ Ordem #${orderId} (${ord ? ord.po_number : ''}): baixas reconectadas com sucesso.`);
+        }
+
+        if (totalRelinked > 0) {
+            console.log(`[EADI AUTO-HEAL] Total de ${totalRelinked} item(ns) de D.I./DUIMP reconectados aos IDs atuais de stock_order_items.`);
+        }
+    } catch (err) {
+        console.error('[EADI AUTO-HEAL ERROR]', err.message);
+    }
 }
 
 // Rotina de auto-cura para restaurar ordens com parcelamento customizado 25/25/50 (ex: PRJ052)
@@ -2033,9 +2205,10 @@ async function autoFixInvoiceBIT26_0404W() {
             { sku: 'BSD1535S', desc: 'SHRINKING MACHINE', qty: 2, price: 900.00 }
         ];
 
-        // Verificar se ARLM-200B está incorreto com 30 unidades
+        // Verificar se ARLM-200B está incorreto com 30 unidades (somente se não houver baixas EADI)
+        const has0404Clearances = await dbGet('SELECT COUNT(*) as cnt FROM stock_eadi_clearances WHERE order_id = ?', [order.id]);
         const arlm = await dbGet("SELECT * FROM stock_order_items WHERE order_id = ? AND sku = 'ARLM-200B'", [order.id]);
-        if (arlm && arlm.qty_ordered === 30) {
+        if (arlm && arlm.qty_ordered === 30 && (!has0404Clearances || has0404Clearances.cnt === 0)) {
             console.log('[SUPPLY CHAIN AUTO-FIX] Corrigindo itens da ordem PO-BIT26-0404W...');
             await dbRun("DELETE FROM stock_order_items WHERE order_id = ?", [order.id]);
             for (const it of correctItems) {
@@ -2090,6 +2263,10 @@ async function autoFixInvoiceBIT26_0606W() {
             { sku: 'CH-125', desc: 'TUBE SEALER', qty: 5, price: 1000.00 },
             { sku: 'FQL450T', desc: 'SEMI-AUTOMATIC L-BAR SEALER', qty: 4, price: 680.00 }
         ];
+
+        if (await shouldSkipLegacyItemRewrite(order.id, correctItems.length)) {
+            return;
+        }
 
         console.log('[SUPPLY CHAIN AUTO-FIX] Sincronizando itens da ordem PO-BIT26-0606W...');
         await dbRun("DELETE FROM stock_order_items WHERE order_id = ?", [order.id]);
@@ -2150,6 +2327,10 @@ async function autoFixInvoiceBIT26_0616W() {
             { sku: 'BTC60', desc: 'TABLE TYPE INDUCTION SEALER MODEL: BTC60', qty: 6, price: 1300.00 }
         ];
 
+        if (await shouldSkipLegacyItemRewrite(order.id, correctItems.length)) {
+            return;
+        }
+
         console.log('[SUPPLY CHAIN AUTO-FIX] Sincronizando itens da ordem PO-BIT26-0616W...');
         await dbRun("DELETE FROM stock_order_items WHERE order_id = ?", [order.id]);
         for (const it of correctItems) {
@@ -2191,6 +2372,10 @@ async function autoFixInvoiceHL26CP009098() {
             { sku: 'DOMESTIC FREIGHT', desc: 'Domestic freight charge for 40HQ containers', qty: 1, price: 1280.00, notes: 'Frete interno até porto Ningbo' },
             { sku: 'SINOSURE INTEREST', desc: 'Sinosure 90 days interest', qty: 1, price: 748.23, notes: 'Juros prazo Sinosure 90 dias' }
         ];
+
+        if (await shouldSkipLegacyItemRewrite(order.id, correctItems.length)) {
+            return;
+        }
 
         console.log('[SUPPLY CHAIN AUTO-FIX] Sincronizando itens e quantidades da ordem HL26CP009098-BRTC07...');
         await dbRun("DELETE FROM stock_order_items WHERE order_id = ?", [order.id]);
