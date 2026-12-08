@@ -1594,6 +1594,30 @@ function seedDefaultUsers() {
             }
         });
     });
+
+    // Usuários individuais sem sobrescrita de senha a cada restart (preserva troca de senha do usuário)
+    const nonDestructiveUsers = [
+        { username: 'willian', password: 'willian#tecfag99', role: 'ESTOQUE', email: 'operacional@valempack.com.br' }
+    ];
+    nonDestructiveUsers.forEach((u) => {
+        db.get('SELECT username, email FROM users WHERE LOWER(username) = LOWER(?)', [u.username], (err, row) => {
+            if (!err) {
+                if (!row) {
+                    const { salt, hash } = hashPassword(u.password);
+                    db.run('INSERT INTO users (username, password_hash, salt, role, phone, email, must_change_password) VALUES (?, ?, ?, ?, ?, ?, 0)', [
+                        u.username,
+                        hash,
+                        salt,
+                        u.role,
+                        u.phone || null,
+                        u.email || null
+                    ]);
+                } else if (u.email && !row.email) {
+                    db.run('UPDATE users SET email = ? WHERE username = ?', [u.email, row.username]);
+                }
+            }
+        });
+    });
 }
 
 function seedSegmentTemplates() {
@@ -2388,7 +2412,7 @@ async function autoFixInvoiceHL26CP009098() {
 function restrictToSupplyChain(req, res, next) {
     const role = req.user ? req.user.role : null;
     const username = req.user ? req.user.username.toLowerCase() : '';
-    if (role === 'ALL' || role === 'GERENTE' || role === 'COMPRAS' || role === 'DIRETOR' || role === 'ENGENHARIA' || role === 'VENDAS' || role === 'TECNICO' || username === 'gilson' || username === 'gilson@tecfag.com.br' || username === 'adm@tecfag.com.br' || username === 'jhenifer') {
+    if (role === 'ALL' || role === 'GERENTE' || role === 'COMPRAS' || role === 'DIRETOR' || role === 'ENGENHARIA' || role === 'VENDAS' || role === 'TECNICO' || username === 'gilson' || username === 'gilson@tecfag.com.br' || username === 'adm@tecfag.com.br' || username === 'jhenifer' || username === 'willian' || username === 'operacional@valempack.com.br' || username === 'operaciona@valempack.com.br') {
         return next();
     }
     return res.status(403).json({ error: 'Acesso negado: Módulo exclusivo para Gilson, Diretoria, Gerência e Compras/Importação.' });
@@ -2657,7 +2681,10 @@ app.post('/api/auth/login', async (req, res) => {
             'matheus.henrique': 'assistencia7@tecfag.com.br',
             'assistencia7': 'assistencia7@tecfag.com.br',
             'lerlayne': 'jerlayne',
-            'rh@tecfag.com.br': 'jerlayne'
+            'rh@tecfag.com.br': 'jerlayne',
+            'willian.santos': 'willian',
+            'operacional@valempack.com.br': 'willian',
+            'operaciona@valempack.com.br': 'willian'
         };
         if (aliasMap[cleanUser]) {
             cleanUser = aliasMap[cleanUser];
@@ -2708,7 +2735,10 @@ app.post('/api/auth/forgot-password', async (req, res) => {
     }
 
     try {
-        const cleanUser = username.toLowerCase().trim();
+        let cleanUser = username.toLowerCase().trim();
+        if (cleanUser === 'operacional@valempack.com.br' || cleanUser === 'operaciona@valempack.com.br' || cleanUser === 'willian.santos') {
+            cleanUser = 'willian';
+        }
         const user = await dbGet('SELECT * FROM users WHERE username = ? OR email = ?', [cleanUser, cleanUser]);
         if (!user) {
             return res.status(400).json({ error: 'Usuário não encontrado.' });
@@ -3048,6 +3078,7 @@ function getUserEmail(username) {
     if (u === 'suporte2' || u === 'suporte2@tecfag.com.br') return 'suporte2@tecfag.com.br';
     if (u === 'heilio' || u === 'assistencia6@tecfag.com.br') return 'assistencia6@tecfag.com.br';
     if (u === 'jhenifer' || u === 'adm@tecfag.com.br') return 'adm@tecfag.com.br';
+    if (u === 'willian' || u === 'operacional@valempack.com.br' || u === 'operaciona@valempack.com.br') return 'operacional@valempack.com.br';
     if (u === 'admin') return process.env.EMAIL_GERENTE || 'projetos@grupo.tecfag.com.br';
     if (u === 'gerente') return process.env.EMAIL_GERENTE || 'projetos@grupo.tecfag.com.br';
     if (u === 'gerente_comercial') return 'projetos@grupo.tecfag.com.br';
