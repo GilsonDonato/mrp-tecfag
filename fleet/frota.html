@@ -667,17 +667,20 @@
 
         <!-- ABA 7: AGENDA & RESERVAS ANTECIPADAS DE VEÍCULOS -->
         <div id="tab-reservations" class="tab-pane">
-            <div class="card-panel" style="margin-bottom:18px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
-                    <div>
-                        <h3 style="font-size:1.05rem;font-weight:900;color:#fbbf24;">⏳ Solicitações Pendentes de Aprovação</h3>
-                        <p style="font-size:0.8rem;color:var(--muted);margin-top:3px;">
-                            Quando um motorista solicita reserva pelo celular para visita futura, você aprova (podendo inclusive remanejar o carro) ou recusa abaixo.
+            <div class="card-panel" style="margin-bottom:18px;border-color:rgba(16,185,129,0.38);">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+                    <div style="max-width:680px;">
+                        <h3 style="font-size:1.05rem;font-weight:900;color:#34d399;">📲 Autoatendimento de Reserva no Celular & Controle Master</h3>
+                        <p style="font-size:0.8rem;color:var(--muted);margin-top:4px;line-height:1.45;">
+                            Vendedores e técnicos reservam direto pelo celular em <strong style="color:#38bdf8;">/reservar</strong> (escolhendo um carro <strong style="color:#34d399;">🟢 Livre</strong> com CNH em dia, a reserva já entra <strong>Confirmada na hora</strong>). Abaixo você acompanha toda a agenda e pode <strong>🔄 Trocar o Carro</strong> (remanejar), editar a O.S./Cliente ou cancelar se necessário.
                         </p>
                     </div>
-                    <button type="button" id="btn-mgr-new-res" class="btn btn-green" onclick="openManagerReservationModal()">➕ Agendar Reserva Direta (Gestão)</button>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary" onclick="copySelfServiceReservationLink()">📋 Copiar Link p/ Celular dos Vendedores</button>
+                        <button type="button" id="btn-mgr-new-res" class="btn btn-green" onclick="openManagerReservationModal()">➕ Agendar Reserva pela Gestão</button>
+                    </div>
                 </div>
-                <div id="pending-reservations-cards"></div>
+                <div id="pending-reservations-cards" style="margin-top:12px;"></div>
             </div>
 
             <div class="card-panel">
@@ -815,6 +818,32 @@
                 <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
                     <button type="button" class="btn" onclick="document.getElementById('modal-edit-service-info').style.display='none'">Cancelar</button>
                     <button type="submit" class="btn btn-amber">💾 Salvar O.S. & Cliente</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL MASTER: REMANEJAR / TROCAR VEÍCULO DE UMA RESERVA -->
+    <div class="modal-overlay" id="modal-swap-res-vehicle" onclick="if(event.target===this)this.style.display='none'">
+        <div class="modal" style="max-width:500px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <h3 style="font-size:1.03rem;font-weight:900;color:#38bdf8;" id="swap-res-title">🔄 Remanejar Veículo da Reserva</h3>
+                <button type="button" class="btn" onclick="document.getElementById('modal-swap-res-vehicle').style.display='none'">✕</button>
+            </div>
+            <form onsubmit="saveSwapReservationVehicle(event)" style="display:flex;flex-direction:column;gap:12px;">
+                <input type="hidden" id="swap-res-id">
+                <div id="swap-res-summary" style="background:#0b0f19;border:1px solid var(--border);border-radius:9px;padding:10px 12px;font-size:0.8rem;color:#cbd5e1;line-height:1.45;"></div>
+                <div>
+                    <label class="lbl">Transferir para o Veículo *</label>
+                    <select id="swap-res-veh" class="input" required></select>
+                </div>
+                <div>
+                    <label class="lbl">Aviso p/ o Vendedor / Condutor (Opcional)</label>
+                    <input type="text" id="swap-res-note" class="input" placeholder="Ex: Remanejado p/ Kwid UPT3A27 pela gestão">
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+                    <button type="button" class="btn" onclick="document.getElementById('modal-swap-res-vehicle').style.display='none'">Cancelar</button>
+                    <button type="submit" class="btn btn-green">✅ Confirmar Troca de Veículo</button>
                 </div>
             </form>
         </div>
@@ -2280,10 +2309,13 @@
             const pendBox = document.getElementById('pending-reservations-cards');
             if (pendBox) {
                 if (!canAppr) {
-                    pendBox.innerHTML = `<div style="padding:14px;text-align:center;color:var(--muted);font-size:0.83rem;background:#0b0f19;border-radius:10px;border:1px dashed var(--border);">ℹ️ Aprovação e remanejamento de reservas sob responsabilidade de <strong>Patrícia / Diretoria</strong> (${pendings.length} pendente${pendings.length === 1 ? '' : 's'} no momento).</div>`;
+                    pendBox.style.display = 'block';
+                    pendBox.innerHTML = `<div style="padding:12px;text-align:center;color:var(--muted);font-size:0.81rem;background:#0b0f19;border-radius:10px;border:1px dashed var(--border);">ℹ️ Gestão e remanejamento de reservas sob responsabilidade de <strong>Patrícia / Diretoria</strong>.</div>`;
                 } else if (!pendings.length) {
-                    pendBox.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:0.84rem;background:#0b0f19;border-radius:10px;border:1px dashed var(--border);">✅ Nenhuma solicitação pendente de aprovação no momento.</div>`;
+                    pendBox.style.display = 'none';
+                    pendBox.innerHTML = '';
                 } else {
+                    pendBox.style.display = 'block';
                     pendBox.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(420px, 1fr));gap:14px;">` + pendings.map(r => {
                         const vehOptions = vehicles.map(v =>
                             `<option value="${v.id}" ${v.id === r.vehicle_id ? 'selected' : ''}>${v.name} (${v.plate})</option>`
@@ -2346,7 +2378,9 @@
                     </td>
                     <td>
                         <strong>${r.driver_name}</strong>
-                        ${r.reviewed_by ? `<br><span style="font-size:0.7rem;color:var(--muted);">Revisado por: ${r.reviewed_by}</span>` : ''}
+                        ${r.reviewed_by === 'AUTO_CELULAR'
+                            ? `<br><span style="font-size:0.69rem;color:#34d399;font-weight:800;">📱 Reservado pelo App</span>`
+                            : (r.reviewed_by ? `<br><span style="font-size:0.7rem;color:var(--muted);">Por: ${r.reviewed_by}</span>` : '')}
                     </td>
                     <td>
                         <div><strong>Saída:</strong> ${fmtDt(r.start_at)}</div>
@@ -2364,12 +2398,17 @@
                     </td>
                     <td>${renderMgrResBadge(r.status)}</td>
                     <td>
-                        ${canAppr && r.status === 'PENDING'
-                            ? `<button type="button" class="btn btn-green" style="padding:5px 10px;font-size:0.74rem;" onclick="decideReservation(${r.id}, 'APPROVE')">✅ Aprovar</button>`
-                            : ''}
-                        ${canAppr && ['PENDING', 'APPROVED'].includes(r.status)
-                            ? `<button type="button" class="btn btn-red" style="padding:5px 10px;font-size:0.74rem;" onclick="decideReservation(${r.id}, 'CANCEL')">🚫 Cancelar</button>`
-                            : '-'}
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            ${canAppr && r.status === 'PENDING'
+                                ? `<button type="button" class="btn btn-green" style="padding:5px 10px;font-size:0.74rem;" onclick="decideReservation(${r.id}, 'APPROVE')">✅ Aprovar</button>`
+                                : ''}
+                            ${canAppr && r.status === 'APPROVED'
+                                ? `<button type="button" class="btn" style="padding:5px 9px;font-size:0.73rem;color:#38bdf8;border-color:rgba(56,189,248,0.4);" onclick="openSwapReservationVehicleModal(${r.id})" title="Remanejar para outro veículo livre">🔄 Trocar Carro</button>`
+                                : ''}
+                            ${canAppr && ['PENDING', 'APPROVED'].includes(r.status)
+                                ? `<button type="button" class="btn btn-red" style="padding:5px 10px;font-size:0.74rem;" onclick="decideReservation(${r.id}, 'CANCEL')">🚫 Cancelar</button>`
+                                : (!canAppr || !['PENDING', 'APPROVED'].includes(r.status) ? '-' : '')}
+                        </div>
                     </td>
                 </tr>
             `).join('');
@@ -2394,6 +2433,66 @@
                         manager_notes: mgrNotes
                     })
                 });
+                await refreshDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function copySelfServiceReservationLink() {
+            const base = (dashState.publicCloudUrl || window.location.origin).replace(/\/$/, '');
+            const url = `${base}/reservar`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(() => {
+                    alert(`✅ Link copiado para enviar no WhatsApp dos vendedores:\n\n${url}`);
+                }).catch(() => prompt('Copie o link abaixo:', url));
+            } else {
+                prompt('Copie o link abaixo:', url);
+            }
+        }
+
+        function openSwapReservationVehicleModal(resId) {
+            const r = (dashState.reservations || []).find(x => x.id === resId);
+            if (!r) return;
+            document.getElementById('swap-res-id').value = r.id;
+            document.getElementById('swap-res-note').value = r.manager_notes || '';
+            document.getElementById('swap-res-summary').innerHTML = `
+                👤 <strong>Condutor:</strong> ${r.driver_name}<br>
+                📅 <strong>Período:</strong> ${fmtDt(r.start_at)} até ${fmtDt(r.end_at)}<br>
+                🏢 <strong>Cliente / Destino:</strong> ${r.destination} ${r.os_number ? `(O.S. ${r.os_number})` : ''}
+            `;
+            const allRes = dashState.reservations || [];
+            const sel = document.getElementById('swap-res-veh');
+            sel.innerHTML = (dashState.vehicles || []).map(v => {
+                const conflict = allRes.find(o =>
+                    o.id !== r.id &&
+                    o.vehicle_id === v.id &&
+                    o.status === 'APPROVED' &&
+                    !(o.end_at <= r.start_at || o.start_at >= r.end_at)
+                );
+                const statusTxt = v.id === r.vehicle_id
+                    ? '🔵 ATUAL'
+                    : (conflict ? `🔴 OCUPADO (${conflict.driver_name})` : '🟢 LIVRE');
+                return `<option value="${v.id}" ${v.id === r.vehicle_id ? 'selected' : ''} ${conflict ? 'disabled' : ''}>${statusTxt} — ${v.name} (${v.plate})</option>`;
+            }).join('');
+            document.getElementById('modal-swap-res-vehicle').style.display = 'flex';
+        }
+
+        async function saveSwapReservationVehicle(e) {
+            e.preventDefault();
+            const id = document.getElementById('swap-res-id').value;
+            const vehId = parseInt(document.getElementById('swap-res-veh').value);
+            const note = document.getElementById('swap-res-note').value.trim();
+            try {
+                await apiFetch(`/api/fleet/reservations/${id}/status`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        action: 'APPROVE',
+                        vehicle_id: vehId,
+                        manager_notes: note || 'Veículo remanejado pela Gestão de Frota'
+                    })
+                });
+                document.getElementById('modal-swap-res-vehicle').style.display = 'none';
                 await refreshDashboard();
             } catch (err) {
                 alert(err.message);

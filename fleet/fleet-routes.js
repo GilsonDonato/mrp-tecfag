@@ -1208,6 +1208,32 @@ module.exports = function registerFleetModule({
         res.sendFile(path.join(__dirname, 'motorista.html'));
     });
 
+    app.get('/reservar', (req, res) => {
+        if (process.env.FLEET_EXTERNAL_URL) {
+            const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+            return res.redirect(302, `${process.env.FLEET_EXTERNAL_URL.replace(/\/$/, '')}/reservar${qs}`);
+        }
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.sendFile(path.join(__dirname, 'motorista.html'));
+    });
+
+    app.get('/fleet-manifest.json', (req, res) => {
+        res.json({
+            name: 'Tecfag Frota & Reservas',
+            short_name: 'Frota Tecfag',
+            description: 'Reserva rápida de veículos e check-in QR Code - Grupo Tecfag',
+            start_url: '/reservar',
+            scope: '/',
+            display: 'standalone',
+            background_color: '#090d16',
+            theme_color: '#0ea5e9',
+            icons: [
+                { src: '/media/tecfag_emblem.png', sizes: '192x192', type: 'image/png' },
+                { src: '/media/tecfag_emblem.png', sizes: '512x512', type: 'image/png' }
+            ]
+        });
+    });
+
     app.get('/fleet-assets/qrcode.js', (req, res) => {
         res.sendFile(path.join(__dirname, 'qrcode.js'));
     });
@@ -2466,7 +2492,7 @@ module.exports = function registerFleetModule({
 
         const isResMgr = canManageVehiclesAndReservations(req.user);
         let targetDrv = req.fleetDriver || null;
-        if (isResMgr && driver_id) {
+        if ((isResMgr || !targetDrv) && driver_id) {
             const found = await fGet('SELECT * FROM fleet_drivers WHERE id = ?', [parseInt(driver_id)]);
             if (found) targetDrv = found;
         }
@@ -2495,7 +2521,7 @@ module.exports = function registerFleetModule({
         );
         if (conflictApproved) {
             return res.status(409).json({
-                error: `⚠️ Este veículo (${veh.name} - ${veh.plate}) já possui reserva APROVADA para ${conflictApproved.driver_name} de ${formatIsoBr(conflictApproved.start_at)} até ${formatIsoBr(conflictApproved.end_at)} (${conflictApproved.destination}). Escolha outro veículo ou outro horário.`
+                error: `⚠️ Este veículo (${veh.name} - ${veh.plate}) já possui reserva CONFIRMADA para ${conflictApproved.driver_name} de ${formatIsoBr(conflictApproved.start_at)} até ${formatIsoBr(conflictApproved.end_at)} (${conflictApproved.destination}). Escolha outro veículo livre ou altere o horário.`
             });
         }
 
@@ -2506,8 +2532,9 @@ module.exports = function registerFleetModule({
             ? (targetDrv.mrp_username || targetDrv.login_key)
             : req.user.username;
 
-        // Se o Gestor de Frota (Patrícia / Gilson / Diretoria) cadastrar, já nasce APROVADA; se o motorista solicitar, nasce PENDENTE!
-        const initialStatus = isResMgr ? 'APPROVED' : 'PENDING';
+        // Opção A: Sem conflito de horário e CNH válida = reserva já nasce CONFIRMADA/APROVADA na hora!
+        const initialStatus = 'APPROVED';
+        const reviewedByTag = isResMgr ? req.user.username : 'AUTO_CELULAR';
         const r = await fRun(
             `INSERT INTO fleet_reservations (
                 vehicle_id, plate, vehicle_name, driver_id, driver_username, driver_name,
@@ -2525,8 +2552,8 @@ module.exports = function registerFleetModule({
                 startIso, endIso,
                 notes ? String(notes).trim() : null,
                 initialStatus,
-                isResMgr ? req.user.username : null,
-                isResMgr ? nowIso : null,
+                reviewedByTag,
+                nowIso,
                 nowIso, nowIso
             ]
         );
@@ -2535,9 +2562,7 @@ module.exports = function registerFleetModule({
         res.json({
             success: true,
             reservation: created,
-            message: isResMgr
-                ? `✅ Reserva criada e já APROVADA para ${finalDriverName} (${veh.plate})!`
-                : `📨 Solicitação enviada! Sua reserva do ${veh.name} (${veh.plate}) está PENDENTE aguardando aprovação da Gestão.`
+            message: `✅ Reserva CONFIRMADA na hora! ${veh.name} (${veh.plate}) reservado para ${finalDriverName} (${formatIsoBr(startIso)} até ${formatIsoBr(endIso)}).`
         });
     }));
 

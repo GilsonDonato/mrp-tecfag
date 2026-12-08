@@ -6,8 +6,11 @@
     <meta name="theme-color" content="#0b0f19">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Frota Tecfag • Check-in do Motorista</title>
+    <meta name="apple-mobile-web-app-title" content="Frota Tecfag">
+    <title>Frota Tecfag • Reservas & Check-in</title>
     <link rel="icon" type="image/png" href="/media/tecfag_emblem.png">
+    <link rel="apple-touch-icon" href="/media/tecfag_emblem.png">
+    <link rel="manifest" href="/fleet-manifest.json">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -448,28 +451,42 @@
             <div id="selected-vehicle-body"></div>
         </div>
 
-        <!-- TELA 3: RESERVA ANTECIPADA DE VEÍCULO (SOLICITAR P/ GESTÃO) -->
+        <!-- TELA 3: RESERVA ANTECIPADA DE VEÍCULO (CONFIRMAÇÃO AUTOMÁTICA SE LIVRE) -->
         <div id="view-reservations" style="display:none;">
             <form class="panel-box" onsubmit="submitDriverReservation(event)">
-                <h3 style="font-size:1rem;font-weight:900;color:#38bdf8;margin-bottom:6px;">📅 Reservar Veículo Antecipadamente</h3>
-                <p style="font-size:0.77rem;color:var(--muted);margin-bottom:14px;line-height:1.45;">
-                    Tem visita a cliente ou atendimento agendado nos próximos dias? Envie sua solicitação abaixo — ela ficará <strong>Pendente</strong> até a Gestão aprovar no painel.
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
+                    <h3 style="font-size:1rem;font-weight:900;color:#34d399;">📅 Reservar Veículo pelo Celular</h3>
+                    <span style="background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-size:0.66rem;font-weight:900;padding:2px 7px;border-radius:6px;white-space:nowrap;">⚡ CONFIRMA NA HORA</span>
+                </div>
+                <p style="font-size:0.77rem;color:var(--muted);margin-bottom:13px;line-height:1.45;">
+                    Escolha o <strong>dia e horário</strong> abaixo para ver na hora quais carros estão <strong style="color:#34d399;">🟢 Livres</strong>. Selecionando um veículo livre, sua reserva já fica <strong>Confirmada automaticamente</strong>!
                 </p>
 
-                <div class="form-group">
-                    <label>Veículo Desejado *</label>
-                    <select id="res-veh-id" class="input" required></select>
+                <div id="res-driver-self-pill" style="display:none;background:rgba(14,165,233,0.11);border:1px solid rgba(14,165,233,0.35);border-radius:10px;padding:8px 11px;margin-bottom:12px;font-size:0.79rem;color:#bae6fd;font-weight:700;"></div>
+
+                <div class="form-group" id="res-driver-fallback-wrap" style="display:none;">
+                    <label>Quem vai dirigir o veículo? (Condutor com CNH) *</label>
+                    <select id="res-driver-id-fallback" class="input"></select>
                 </div>
 
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                     <div class="form-group">
                         <label>Saída Prevista *</label>
-                        <input type="datetime-local" id="res-start-at" class="input" style="padding:11px 10px;font-size:0.84rem;" required>
+                        <input type="datetime-local" id="res-start-at" class="input" style="padding:11px 10px;font-size:0.84rem;" onchange="refreshReservationVehicleAvailability()" required>
                     </div>
                     <div class="form-group">
                         <label>Retorno Previsto *</label>
-                        <input type="datetime-local" id="res-end-at" class="input" style="padding:11px 10px;font-size:0.84rem;" required>
+                        <input type="datetime-local" id="res-end-at" class="input" style="padding:11px 10px;font-size:0.84rem;" onchange="refreshReservationVehicleAvailability()" required>
                     </div>
+                </div>
+
+                <div class="form-group">
+                    <label style="display:flex;justify-content:space-between;align-items:center;">
+                        <span>Toque em um Veículo 🟢 Livre *</span>
+                        <span id="res-free-counter" style="color:#34d399;font-size:0.7rem;text-transform:none;"></span>
+                    </label>
+                    <input type="hidden" id="res-veh-id" required>
+                    <div id="res-veh-cards" style="display:flex;flex-direction:column;gap:8px;"></div>
                 </div>
 
                 <div class="form-group">
@@ -493,17 +510,21 @@
                 </div>
 
                 <div class="form-group">
-                    <label>Observação p/ a Gestão (Opcional)</label>
-                    <input type="text" id="res-notes" class="input" placeholder="Ex: Preciso sair às 06h30 levando ferramentas">
+                    <label>Observação (Opcional)</label>
+                    <input type="text" id="res-notes" class="input" placeholder="Ex: Saio às 06h30 levando amostras / ferramentas">
                 </div>
 
-                <button type="submit" class="btn-primary" id="btn-submit-res">
-                    📨 Solicitar Reserva p/ Aprovação da Gestão
+                <button type="submit" class="btn-primary green" id="btn-submit-res">
+                    ✅ Confirmar Minha Reserva Agora
                 </button>
             </form>
 
+            <div class="alert-box alert-blue" style="font-size:0.75rem;margin-bottom:14px;">
+                📲 <strong>Dica de Atalho:</strong> Abra o menu do navegador do celular e toque em <strong>"Adicionar à Tela Inicial"</strong> para deixar o ícone de Reservas da Tecfag sempre à mão!
+            </div>
+
             <div class="section-label">
-                <span>Minhas Solicitações</span>
+                <span>Minhas Reservas</span>
             </div>
             <div id="my-reservations-list" style="margin-bottom:18px;"></div>
 
@@ -522,8 +543,11 @@
         let vehiclesList = [];
         let reservationsList = [];
         let activeProjects = [];
+        let publicDriversListCache = [];
         let selectedVehicle = null;
-        let activeMainTab = 'PATIO'; // PATIO | RESERVAS
+        const _startInReservas = window.location.pathname.toLowerCase().includes('/reservar') ||
+            (new URLSearchParams(window.location.search).get('tab') || '').toLowerCase() === 'reservas';
+        let activeMainTab = _startInReservas ? 'RESERVAS' : 'PATIO'; // PATIO | RESERVAS
         let activeSubMode = 'CHECKIN'; // CHECKIN (devolução), OVERNIGHT (pernoite), FUEL (abastecimento)
         let compressedPhotos = {}; // slot -> Blob
 
@@ -811,6 +835,11 @@
                     `<option value="${p.code}">${p.client || ''} - ${p.project_name || p.sku || ''}</option>`
                 ).join('');
 
+                if (!currentUser.driverProfile && !publicDriversListCache.length) {
+                    const pd = await fetch('/api/fleet/public-drivers').then(r => r.json()).catch(() => ({ drivers: [] }));
+                    publicDriversListCache = pd.drivers || [];
+                }
+
                 initReservationFormDefaults();
                 updateDriverNavBadge();
 
@@ -829,8 +858,10 @@
                     if (target) openVehicleDetail(target.id);
                     else renderVehicleList();
                 } else if (activeMainTab === 'RESERVAS') {
+                    syncDriverNavStyles();
                     renderReservationsView();
                 } else {
+                    syncDriverNavStyles();
                     renderVehicleList();
                 }
             } catch (err) {
@@ -1682,9 +1713,10 @@
             activeMainTab = 'RESERVAS';
             selectedVehicle = null;
             syncDriverNavStyles();
-            renderReservationsView();
             const sel = document.getElementById('res-veh-id');
             if (sel) sel.value = String(vehId);
+            renderReservationsView();
+            refreshReservationVehicleAvailability();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -1693,15 +1725,104 @@
             return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
         }
 
-        function initReservationFormDefaults() {
-            const vehSel = document.getElementById('res-veh-id');
-            if (vehSel) {
-                const prev = vehSel.value;
-                vehSel.innerHTML = vehiclesList.map(v =>
-                    `<option value="${v.id}">${v.name} — Placa ${v.plate}</option>`
-                ).join('');
-                if (prev) vehSel.value = prev;
+        function selectReservationVehicle(vehId) {
+            const inp = document.getElementById('res-veh-id');
+            if (inp) inp.value = String(vehId);
+            refreshReservationVehicleAvailability();
+        }
+
+        function refreshReservationVehicleAvailability() {
+            const cardsEl = document.getElementById('res-veh-cards');
+            const hidInp = document.getElementById('res-veh-id');
+            const counterEl = document.getElementById('res-free-counter');
+            if (!cardsEl || !hidInp) return;
+
+            const rawStart = document.getElementById('res-start-at')?.value || '';
+            const rawEnd = document.getElementById('res-end-at')?.value || '';
+            const startIso = rawStart ? new Date(rawStart).toISOString() : '';
+            const endIso = rawEnd ? new Date(rawEnd).toISOString() : '';
+            const validWindow = startIso && endIso && endIso > startIso;
+
+            const availability = vehiclesList.map(v => {
+                let conflict = null;
+                if (validWindow) {
+                    conflict = reservationsList.find(r =>
+                        r.vehicle_id === v.id &&
+                        r.status === 'APPROVED' &&
+                        !(r.end_at <= startIso || r.start_at >= endIso)
+                    ) || null;
+                }
+                return { v, conflict };
+            });
+
+            const freeList = availability.filter(x => !x.conflict);
+            if (counterEl) {
+                counterEl.textContent = validWindow
+                    ? `${freeList.length} de ${vehiclesList.length} livres`
+                    : 'Defina saída e retorno';
+                counterEl.style.color = freeList.length > 0 ? '#34d399' : '#f87171';
             }
+
+            let curSelectedId = parseInt(hidInp.value) || 0;
+            const curItem = availability.find(x => x.v.id === curSelectedId);
+            if (!curItem || curItem.conflict) {
+                curSelectedId = freeList.length > 0 ? freeList[0].v.id : 0;
+                hidInp.value = curSelectedId ? String(curSelectedId) : '';
+            }
+
+            cardsEl.innerHTML = availability.map(({ v, conflict }) => {
+                if (conflict) {
+                    return `
+                        <div onclick="showToast('Este veículo já está reservado para ${conflict.driver_name.replace(/'/g, '')} neste horário. Toque em um carro 🟢 Livre!', true)"
+                             style="background:rgba(239,68,68,0.09);border:1.5px solid rgba(239,68,68,0.42);border-radius:11px;padding:10px 12px;opacity:0.88;cursor:not-allowed;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                            <div style="min-width:0;">
+                                <div style="font-size:0.88rem;font-weight:900;color:#fecaca;">${v.name} <span style="font-size:0.74rem;color:#fca5a5;">(${v.plate})</span></div>
+                                <div style="font-size:0.72rem;font-weight:900;color:#f87171;margin-top:2px;">🔴 JÁ RESERVADO • 👤 ${conflict.driver_name}</div>
+                                <div style="font-size:0.7rem;color:#cbd5e1;margin-top:1px;">🕒 ${formatDateTimeShort(conflict.start_at)} até ${formatDateTimeShort(conflict.end_at)} • 📍 ${conflict.destination}</div>
+                            </div>
+                        </div>
+                    `;
+                }
+                const isSel = v.id === curSelectedId;
+                const maintHint = v.status === 'MANUTENCAO'
+                    ? `<span style="color:#fbbf24;font-weight:800;margin-left:6px;">⚠️ Hoje em oficina</span>`
+                    : '';
+                return `
+                    <div onclick="selectReservationVehicle(${v.id})"
+                         style="background:${isSel ? 'rgba(16,185,129,0.16)' : '#0b0f19'};border:${isSel ? '2px solid #10b981' : '1.5px solid var(--border)'};border-radius:11px;padding:10px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;transition:0.15s;">
+                        <div>
+                            <div style="font-size:0.9rem;font-weight:900;color:#fff;">${isSel ? '✅ ' : ''}${v.name}</div>
+                            <div style="font-size:0.72rem;font-weight:800;color:${isSel ? '#6ee7b7' : '#34d399'};margin-top:2px;">
+                                ${isSel ? '🟢 LIVRE • SELECIONADO PARA RESERVA' : '🟢 LIVRE NESTE HORÁRIO • Toque p/ escolher'}
+                                ${maintHint}
+                            </div>
+                        </div>
+                        <code style="background:#1e293b;color:#e2e8f0;padding:4px 8px;border-radius:6px;font-weight:900;font-size:0.78rem;border:1px solid #334155;">${v.plate}</code>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function initReservationFormDefaults() {
+            const selfPill = document.getElementById('res-driver-self-pill');
+            const fbWrap = document.getElementById('res-driver-fallback-wrap');
+            const fbSel = document.getElementById('res-driver-id-fallback');
+            if (currentUser && currentUser.driverProfile) {
+                if (selfPill) {
+                    selfPill.style.display = 'block';
+                    selfPill.innerHTML = `👤 Reservando em nome de: <strong style="color:#fff;">${currentUser.driverProfile.full_name}</strong>`;
+                }
+                if (fbWrap) fbWrap.style.display = 'none';
+            } else if (fbWrap && fbSel) {
+                if (selfPill) selfPill.style.display = 'none';
+                fbWrap.style.display = 'block';
+                const prevDrv = fbSel.value;
+                fbSel.innerHTML = publicDriversListCache.map(d =>
+                    `<option value="${d.id}">${d.full_name} (${d.department || 'Tecfag'})</option>`
+                ).join('');
+                if (prevDrv) fbSel.value = prevDrv;
+            }
+
             const purpSel = document.getElementById('res-purpose');
             if (purpSel && !purpSel.innerHTML) {
                 purpSel.innerHTML = Object.entries(PURPOSE_LABELS)
@@ -1722,6 +1843,7 @@
                 tmrEnd.setHours(18, 0, 0, 0);
                 endInp.value = toLocalDatetimeInputValue(tmrEnd);
             }
+            refreshReservationVehicleAvailability();
         }
 
         function updateDriverNavBadge() {
@@ -1748,6 +1870,7 @@
             document.getElementById('view-vehicles').style.display = 'none';
             document.getElementById('view-vehicle-detail').style.display = 'none';
             document.getElementById('view-reservations').style.display = 'block';
+            refreshReservationVehicleAvailability();
 
             const nowIso = new Date().toISOString();
             const myBox = document.getElementById('my-reservations-list');
@@ -1801,6 +1924,11 @@
 
         async function submitDriverReservation(e) {
             e.preventDefault();
+            const chosenVehId = parseInt(document.getElementById('res-veh-id').value);
+            if (!chosenVehId) {
+                showToast('Nenhum veículo livre selecionado para este horário. Escolha um veículo 🟢 Livre ou altere o horário.', true);
+                return;
+            }
             const purpVal = document.getElementById('res-purpose').value;
             const osInp = document.getElementById('res-os');
             const osVal = osInp ? osInp.value.replace(/\D/g, '') : '';
@@ -1812,18 +1940,22 @@
 
             const btn = document.getElementById('btn-submit-res');
             btn.disabled = true;
-            btn.textContent = '📨 Enviando solicitação...';
+            btn.textContent = '⚡ Confirmando reserva...';
 
             try {
                 const rawStart = document.getElementById('res-start-at').value;
                 const rawEnd = document.getElementById('res-end-at').value;
                 const startIso = rawStart ? new Date(rawStart).toISOString() : '';
                 const endIso = rawEnd ? new Date(rawEnd).toISOString() : '';
+                const fbDrvId = (!currentUser?.driverProfile && document.getElementById('res-driver-id-fallback')?.value)
+                    ? parseInt(document.getElementById('res-driver-id-fallback').value)
+                    : undefined;
 
                 const res = await apiFetch('/api/fleet/reservations', {
                     method: 'POST',
                     body: JSON.stringify({
-                        vehicle_id: parseInt(document.getElementById('res-veh-id').value),
+                        vehicle_id: chosenVehId,
+                        driver_id: fbDrvId,
                         purpose_type: purpVal,
                         destination: document.getElementById('res-destination').value.trim(),
                         os_number: isTechPurpose(purpVal) ? osVal : null,
@@ -1833,7 +1965,7 @@
                         end_at: endIso
                     })
                 });
-                showToast(res.message || 'Solicitação de reserva enviada!');
+                showToast(res.message || 'Reserva confirmada com sucesso!');
                 document.getElementById('res-destination').value = '';
                 if (osInp) osInp.value = '';
                 document.getElementById('res-project').value = '';
@@ -1843,7 +1975,7 @@
                 showToast(err.message, true);
             } finally {
                 btn.disabled = false;
-                btn.textContent = '📨 Solicitar Reserva p/ Aprovação da Gestão';
+                btn.textContent = '✅ Confirmar Minha Reserva Agora';
             }
         }
 
