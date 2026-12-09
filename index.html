@@ -170,7 +170,8 @@
         }
 
         body.not-logged-in aside,
-        body.not-logged-in main {
+        body.not-logged-in main,
+        body.not-logged-in #session-expired-modal {
             display: none !important;
         }
         body.not-logged-in #login-container {
@@ -5412,7 +5413,7 @@
             <form onsubmit="handleSessionRenewSubmit(event)">
                 <div class="form-group" style="margin-bottom: 12px;">
                     <label style="font-size: 0.72rem; text-transform: uppercase; color: #94a3b8;">Usuário</label>
-                    <input type="text" id="renew-username" class="form-control" readonly style="background: rgba(255,255,255,0.05); color: #cbd5e1; font-weight: 600;" />
+                    <input type="text" id="renew-username" class="form-control" placeholder="Digite seu usuário ou e-mail" required style="background: rgba(255,255,255,0.05); color: #cbd5e1; font-weight: 600;" />
                 </div>
                 <div class="form-group" style="margin-bottom: 15px;">
                     <label style="font-size: 0.72rem; text-transform: uppercase; color: #94a3b8;">Senha de Acesso</label>
@@ -9430,8 +9431,17 @@
                         console.warn('[AUTH] Sessão expirada no servidor.');
                         localStorage.removeItem('tecfag_session_token');
                         localStorage.removeItem('tecfag_user');
+                        closeSessionExpiredModal();
                         document.body.classList.add('not-logged-in');
-                    } else if (response.status === 401 && typeof url === 'string' && isInternalApi && !url.includes('/api/auth/login')) {
+                    } else if (
+                        response.status === 401 &&
+                        typeof url === 'string' &&
+                        isInternalApi &&
+                        !url.includes('/api/auth/login') &&
+                        !url.includes('/api/auth/logout') &&
+                        !url.includes('/api/auth/forgot-password') &&
+                        !document.body.classList.contains('not-logged-in')
+                    ) {
                         console.warn('[AUTH] Sessão expirou durante uma requisição:', url);
                         showSessionExpiredModal();
                     }
@@ -9509,6 +9519,10 @@
         function showSessionExpiredModal() {
             const modal = document.getElementById('session-expired-modal');
             if (!modal) return;
+            if (document.body.classList.contains('not-logged-in')) {
+                modal.classList.remove('active');
+                return;
+            }
             const renewUserInput = document.getElementById('renew-username');
             const renewPassInput = document.getElementById('renew-password');
             const renewErr = document.getElementById('renew-error-alert');
@@ -9518,8 +9532,14 @@
                 const u = JSON.parse(localStorage.getItem('tecfag_user') || '{}');
                 currentUser = u.username || '';
             } catch (e) {}
+
+            if (!currentUser) {
+                modal.classList.remove('active');
+                document.body.classList.add('not-logged-in');
+                return;
+            }
             
-            if (renewUserInput) renewUserInput.value = currentUser || 'vendas';
+            if (renewUserInput) renewUserInput.value = currentUser;
             if (renewPassInput) renewPassInput.value = '';
             if (renewErr) {
                 renewErr.innerText = '';
@@ -9568,8 +9588,13 @@
                 localStorage.setItem('tecfag_session_token', data.token);
                 localStorage.setItem('tecfag_user', JSON.stringify(data.user));
                 closeSessionExpiredModal();
-                if (typeof showIhmToast === 'function') {
-                    showIhmToast('✅ Sessão renovada com sucesso! Você pode continuar seu trabalho.', 'success');
+                if (document.body.classList.contains('not-logged-in')) {
+                    initializeSession();
+                } else {
+                    configureRoleBasedMenus(data.user.role);
+                    if (typeof showIhmToast === 'function') {
+                        showIhmToast('✅ Sessão renovada com sucesso! Você pode continuar seu trabalho.', 'success');
+                    }
                 }
             } catch (err) {
                 console.error('[AUTH RENEW]', err);
@@ -9702,6 +9727,7 @@
                 sseSource = null;
             }
 
+            closeSessionExpiredModal();
             localStorage.removeItem('tecfag_session_token');
             localStorage.removeItem('tecfag_user');
             document.body.classList.add('not-logged-in');
@@ -14544,6 +14570,10 @@
                     return;
                 }
 
+                if (!token || document.body.classList.contains('not-logged-in')) {
+                    return;
+                }
+
                 const response = await fetch('/api/system-storage', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
@@ -14845,6 +14875,7 @@
                 }
                 
                 loadProjectsDB();
+                fetchSystemStorage();
                 renderLogs();
                 updateKPIs();
                 updateRolePanel();
