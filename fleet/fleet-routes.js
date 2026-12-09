@@ -2543,7 +2543,7 @@ module.exports = function registerFleetModule({
                 vehicle_id, plate, vehicle_name, driver_id, driver_username, driver_name,
                 purpose_type, destination, os_number, project_code, start_at, end_at, notes,
                 status, reviewed_by, reviewed_at, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 veh.id, veh.plate, veh.name,
                 targetDrv ? targetDrv.id : null,

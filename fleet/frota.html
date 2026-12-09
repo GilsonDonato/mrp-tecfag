@@ -722,22 +722,22 @@
             <form onsubmit="saveManagerReservation(event)" style="display:flex;flex-direction:column;gap:12px;">
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                     <div>
-                        <label class="lbl">Veículo *</label>
+                        <label class="lbl">Saída Prevista *</label>
+                        <input type="datetime-local" id="mres-start" class="input" onchange="refreshMgrResVehicles()" required>
+                    </div>
+                    <div>
+                        <label class="lbl">Retorno Previsto *</label>
+                        <input type="datetime-local" id="mres-end" class="input" onchange="refreshMgrResVehicles()" required>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div>
+                        <label class="lbl">Veículo (Status no Período) *</label>
                         <select id="mres-veh" class="input" required></select>
                     </div>
                     <div>
                         <label class="lbl">Condutor Habilitado *</label>
                         <select id="mres-driver" class="input" required></select>
-                    </div>
-                </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                    <div>
-                        <label class="lbl">Saída Prevista *</label>
-                        <input type="datetime-local" id="mres-start" class="input" required>
-                    </div>
-                    <div>
-                        <label class="lbl">Retorno Previsto *</label>
-                        <input type="datetime-local" id="mres-end" class="input" required>
                     </div>
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -2519,6 +2519,45 @@
             if (destInp) destInp.placeholder = tech ? 'Ex: Frigorífico Silva - Assis/SP' : 'Ex: Visita Cliente - Campinas/SP';
         }
 
+        function refreshMgrResVehicles() {
+            const vehSel = document.getElementById('mres-veh');
+            if (!vehSel) return;
+            const sVal = document.getElementById('mres-start')?.value || '';
+            const eVal = document.getElementById('mres-end')?.value || '';
+            const startIso = sVal ? new Date(sVal).toISOString() : '';
+            const endIso = eVal ? new Date(eVal).toISOString() : '';
+            const validWin = startIso && endIso && endIso > startIso;
+            const allRes = dashState.reservations || [];
+            const prevId = parseInt(vehSel.value) || 0;
+
+            let firstFreeId = 0;
+            vehSel.innerHTML = (dashState.vehicles || []).map(v => {
+                const conflict = validWin ? allRes.find(r =>
+                    r.vehicle_id === v.id &&
+                    ['APPROVED', 'PENDING'].includes(r.status) &&
+                    !(r.end_at <= startIso || r.start_at >= endIso)
+                ) : null;
+                if (!conflict && !firstFreeId && v.status === 'NO_PATIO') firstFreeId = v.id;
+                if (conflict) {
+                    return `<option value="${v.id}" disabled>🔴 RESERVADO (${conflict.driver_name}) — ${v.name} (${v.plate})</option>`;
+                }
+                if (v.status === 'EM_USO' || v.status === 'PERNOITE_CASA') {
+                    return `<option value="${v.id}">🟠 EM USO AGORA (${v.current_driver_name || 'Na rua'}) — ${v.name} (${v.plate})</option>`;
+                }
+                return `<option value="${v.id}">🟢 LIVRE — ${v.name} (${v.plate})</option>`;
+            }).join('');
+
+            const prevOpt = [...vehSel.options].find(o => parseInt(o.value) === prevId && !o.disabled);
+            if (prevOpt) {
+                vehSel.value = String(prevId);
+            } else if (firstFreeId) {
+                vehSel.value = String(firstFreeId);
+            } else {
+                const anyEnabled = [...vehSel.options].find(o => !o.disabled);
+                if (anyEnabled) vehSel.value = anyEnabled.value;
+            }
+        }
+
         function openManagerReservationModal() {
             const drvSel = document.getElementById('mres-driver');
             if (drvSel) {
@@ -2542,6 +2581,7 @@
             document.getElementById('mres-project').value = '';
             document.getElementById('mres-notes').value = '';
             toggleMgrResOsField();
+            refreshMgrResVehicles();
             document.getElementById('modal-manager-reservation').style.display = 'flex';
         }
 

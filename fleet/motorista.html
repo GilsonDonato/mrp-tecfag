@@ -1743,22 +1743,29 @@
             const endIso = rawEnd ? new Date(rawEnd).toISOString() : '';
             const validWindow = startIso && endIso && endIso > startIso;
 
+            const nowIso = new Date().toISOString();
             const availability = vehiclesList.map(v => {
                 let conflict = null;
                 if (validWindow) {
                     conflict = reservationsList.find(r =>
                         r.vehicle_id === v.id &&
-                        r.status === 'APPROVED' &&
+                        ['APPROVED', 'PENDING'].includes(r.status) &&
                         !(r.end_at <= startIso || r.start_at >= endIso)
                     ) || null;
                 }
-                return { v, conflict };
+                const nextScheduled = reservationsList.find(r =>
+                    r.vehicle_id === v.id &&
+                    ['APPROVED', 'PENDING'].includes(r.status) &&
+                    r.end_at >= nowIso &&
+                    (!conflict || r.id !== conflict.id)
+                ) || null;
+                return { v, conflict, nextScheduled };
             });
 
             const freeList = availability.filter(x => !x.conflict);
             if (counterEl) {
                 counterEl.textContent = validWindow
-                    ? `${freeList.length} de ${vehiclesList.length} livres`
+                    ? `${freeList.length} de ${vehiclesList.length} livres neste período`
                     : 'Defina saída e retorno';
                 counterEl.style.color = freeList.length > 0 ? '#34d399' : '#f87171';
             }
@@ -1766,38 +1773,48 @@
             let curSelectedId = parseInt(hidInp.value) || 0;
             const curItem = availability.find(x => x.v.id === curSelectedId);
             if (!curItem || curItem.conflict) {
-                curSelectedId = freeList.length > 0 ? freeList[0].v.id : 0;
+                const preferredInYard = freeList.find(x => x.v.status === 'NO_PATIO');
+                curSelectedId = preferredInYard
+                    ? preferredInYard.v.id
+                    : (freeList.length > 0 ? freeList[0].v.id : 0);
                 hidInp.value = curSelectedId ? String(curSelectedId) : '';
             }
 
-            cardsEl.innerHTML = availability.map(({ v, conflict }) => {
+            cardsEl.innerHTML = availability.map(({ v, conflict, nextScheduled }) => {
                 if (conflict) {
                     return `
                         <div onclick="showToast('Este veículo já está reservado para ${conflict.driver_name.replace(/'/g, '')} neste horário. Toque em um carro 🟢 Livre!', true)"
-                             style="background:rgba(239,68,68,0.09);border:1.5px solid rgba(239,68,68,0.42);border-radius:11px;padding:10px 12px;opacity:0.88;cursor:not-allowed;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                             style="background:rgba(239,68,68,0.11);border:1.5px solid rgba(239,68,68,0.48);border-radius:11px;padding:10px 12px;opacity:0.92;cursor:not-allowed;display:flex;justify-content:space-between;align-items:center;gap:10px;">
                             <div style="min-width:0;">
                                 <div style="font-size:0.88rem;font-weight:900;color:#fecaca;">${v.name} <span style="font-size:0.74rem;color:#fca5a5;">(${v.plate})</span></div>
-                                <div style="font-size:0.72rem;font-weight:900;color:#f87171;margin-top:2px;">🔴 JÁ RESERVADO • 👤 ${conflict.driver_name}</div>
-                                <div style="font-size:0.7rem;color:#cbd5e1;margin-top:1px;">🕒 ${formatDateTimeShort(conflict.start_at)} até ${formatDateTimeShort(conflict.end_at)} • 📍 ${conflict.destination}</div>
+                                <div style="font-size:0.73rem;font-weight:900;color:#f87171;margin-top:2px;">🔴 JÁ RESERVADO NESTE PERÍODO • 👤 ${conflict.driver_name}</div>
+                                <div style="font-size:0.7rem;color:#cbd5e1;margin-top:2px;">🕒 ${formatDateTimeShort(conflict.start_at)} até ${formatDateTimeShort(conflict.end_at)} • 📍 ${conflict.destination}</div>
                             </div>
                         </div>
                     `;
                 }
                 const isSel = v.id === curSelectedId;
-                const maintHint = v.status === 'MANUTENCAO'
-                    ? `<span style="color:#fbbf24;font-weight:800;margin-left:6px;">⚠️ Hoje em oficina</span>`
-                    : '';
+                let extraNotesHtml = '';
+                if (v.status === 'EM_USO' || v.status === 'PERNOITE_CASA') {
+                    const sinceStr = v.active_checkout_at ? ` desde ${formatDateTimeShort(v.active_checkout_at)}` : '';
+                    extraNotesHtml += `<div style="font-size:0.7rem;color:#fbbf24;font-weight:800;margin-top:3px;">🟠 Agora em uso c/ ${v.current_driver_name || v.current_driver_username}${sinceStr} (ainda não devolvido ao pátio)</div>`;
+                } else if (v.status === 'MANUTENCAO') {
+                    extraNotesHtml += `<div style="font-size:0.7rem;color:#fbbf24;font-weight:800;margin-top:3px;">⚠️ Hoje em oficina / manutenção</div>`;
+                }
+                if (nextScheduled) {
+                    extraNotesHtml += `<div style="font-size:0.69rem;color:#93c5fd;font-weight:700;margin-top:2px;">📅 Outra reserva agendada: ${formatDateTimeShort(nextScheduled.start_at)} até ${formatDateTimeShort(nextScheduled.end_at)} (${nextScheduled.driver_name})</div>`;
+                }
                 return `
                     <div onclick="selectReservationVehicle(${v.id})"
                          style="background:${isSel ? 'rgba(16,185,129,0.16)' : '#0b0f19'};border:${isSel ? '2px solid #10b981' : '1.5px solid var(--border)'};border-radius:11px;padding:10px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;transition:0.15s;">
-                        <div>
+                        <div style="min-width:0;">
                             <div style="font-size:0.9rem;font-weight:900;color:#fff;">${isSel ? '✅ ' : ''}${v.name}</div>
                             <div style="font-size:0.72rem;font-weight:800;color:${isSel ? '#6ee7b7' : '#34d399'};margin-top:2px;">
-                                ${isSel ? '🟢 LIVRE • SELECIONADO PARA RESERVA' : '🟢 LIVRE NESTE HORÁRIO • Toque p/ escolher'}
-                                ${maintHint}
+                                ${isSel ? '🟢 LIVRE NESTA DATA • SELECIONADO' : '🟢 LIVRE NESTA DATA • Toque p/ escolher'}
                             </div>
+                            ${extraNotesHtml}
                         </div>
-                        <code style="background:#1e293b;color:#e2e8f0;padding:4px 8px;border-radius:6px;font-weight:900;font-size:0.78rem;border:1px solid #334155;">${v.plate}</code>
+                        <code style="background:#1e293b;color:#e2e8f0;padding:4px 8px;border-radius:6px;font-weight:900;font-size:0.78rem;border:1px solid #334155;flex-shrink:0;">${v.plate}</code>
                     </div>
                 `;
             }).join('');
