@@ -103,10 +103,15 @@ module.exports = function registerSegregatedModule({
         'admin': 'Administrador',
         'gilson': 'Gilson (Diretoria)',
         'gilson@tecfag.com.br': 'Gilson (Diretoria)',
-        'vendas6': 'Patrícia (Autorização Segregados & Frota)',
-        'vendas6@tecfag.com.br': 'Patrícia (Autorização Segregados & Frota)',
-        'patricia': 'Patrícia (Autorização Segregados & Frota)',
-        'patrícia': 'Patrícia (Autorização Segregados & Frota)',
+        'vendas6': 'Patrícia (Gestão Segregados & Frota)',
+        'vendas6@tecfag.com.br': 'Patrícia (Gestão Segregados & Frota)',
+        'patricia': 'Patrícia (Gestão Segregados & Frota)',
+        'patrícia': 'Patrícia (Gestão Segregados & Frota)',
+        'marcio': 'Márcio Floriano (Líder de Estoque)',
+        'márcio': 'Márcio Floriano (Líder de Estoque)',
+        'marcio.floriano': 'Márcio Floriano (Líder de Estoque)',
+        'almoxarifado2': 'Márcio Floriano (Líder de Estoque)',
+        'almoxarifado2@tecfag.com.br': 'Márcio Floriano (Líder de Estoque)',
         'jhenifer': 'Jhenifer (Compras / ERP)',
         'adm@tecfag.com.br': 'Jhenifer (Compras / ERP)',
         'willian': 'Willian Santos (Operacional)',
@@ -167,6 +172,18 @@ module.exports = function registerSegregatedModule({
         return u === 'vendas6' || u === 'vendas6@tecfag.com.br' || u === 'patricia' || u === 'patrícia';
     }
 
+    function isMarcioUser(user) {
+        if (!user) return false;
+        const u = String(user.username || '').toLowerCase().trim();
+        return (
+            u === 'marcio' ||
+            u === 'márcio' ||
+            u === 'marcio.floriano' ||
+            u === 'almoxarifado2' ||
+            u === 'almoxarifado2@tecfag.com.br'
+        );
+    }
+
     async function getExtraAuthorizers() {
         try {
             const row = await sGet(`SELECT meta_val FROM segregated_meta WHERE meta_key = 'extra_authorizers_json'`);
@@ -180,7 +197,7 @@ module.exports = function registerSegregatedModule({
 
     async function canAuthorizeSegregation(user) {
         if (!user) return false;
-        if (isPatriciaUser(user) || isMasterAdminUser(user)) return true;
+        if (isPatriciaUser(user) || isMarcioUser(user) || isMasterAdminUser(user)) return true;
         const extras = await getExtraAuthorizers();
         const u = String(user.username || '').toLowerCase().trim();
         return extras.includes(u);
@@ -897,11 +914,12 @@ module.exports = function registerSegregatedModule({
                 role: req.user.role,
                 display_name: getFriendlyUserName(req.user.username),
                 is_patricia: isPatriciaUser(req.user),
+                is_marcio: isMarcioUser(req.user),
                 is_master_admin: isMasterAdminUser(req.user),
                 can_authorize: canAuth
             },
             governance: {
-                primary_authorizer: 'Patrícia (vendas6@tecfag.com.br)',
+                primary_authorizer: 'Patrícia (vendas6@tecfag.com.br) & Márcio Floriano (almoxarifado2@tecfag.com.br)',
                 extra_authorizers: extraAuths
             }
         });
@@ -1077,6 +1095,7 @@ module.exports = function registerSegregatedModule({
             permissions: {
                 can_authorize: canAuth,
                 is_patricia: isPatriciaUser(req.user),
+                is_marcio: isMarcioUser(req.user),
                 is_master_admin: isMasterAdminUser(req.user)
             }
         });
@@ -1101,6 +1120,7 @@ module.exports = function registerSegregatedModule({
             permissions: {
                 can_authorize: canAuth,
                 is_patricia: isPatriciaUser(req.user),
+                is_marcio: isMarcioUser(req.user),
                 is_master_admin: isMasterAdminUser(req.user)
             }
         });
@@ -1267,7 +1287,7 @@ module.exports = function registerSegregatedModule({
                 machineId,
                 req.user,
                 'PENDING_PATRICIA',
-                `⏳ Solicitação de retirada aberta por ${getFriendlyUserName(req.user.username)} e enviada para autorização da Patrícia. Destino: ${beneficiary_client || withdrawal_reason || 'Não informado'}.`
+                `⏳ Solicitação de retirada aberta por ${getFriendlyUserName(req.user.username)} e enviada para autorização de Patrícia / Márcio Floriano. Destino: ${beneficiary_client || withdrawal_reason || 'Não informado'}.`
             );
         }
 
@@ -1276,10 +1296,10 @@ module.exports = function registerSegregatedModule({
         res.json({ success: true, machine: fresh });
     }));
 
-    // 8. Autorizar ou Recusar Segregação (Exclusivo Patrícia + Master Admins)
+    // 8. Autorizar ou Recusar Segregação (Patrícia, Márcio Floriano + Master Admins)
     router.post('/machines/:id/authorize', authenticateToken, asyncSafe(async (req, res) => {
         if (!(await canAuthorizeSegregation(req.user))) {
-            return res.status(403).json({ error: 'Acesso restrito: Somente a Patrícia (ou Diretoria/Admin) pode autorizar segregação e retirada de peças.' });
+            return res.status(403).json({ error: 'Acesso restrito: Somente Patrícia, Márcio Floriano ou Diretoria/Admin podem autorizar segregação e retirada de peças.' });
         }
         return withMachineLock(req.params.id, async () => {
             const machine = await sGet('SELECT * FROM segregated_machines WHERE id = ?', [req.params.id]);
@@ -1520,7 +1540,7 @@ module.exports = function registerSegregatedModule({
 
         if (part.part_status === 'AGUARDANDO_AUTORIZACAO' && part_status && part_status !== 'AGUARDANDO_AUTORIZACAO') {
             if (!(await canAuthorizeSegregation(req.user))) {
-                return res.status(403).json({ error: 'Somente a Patrícia pode autorizar esta retirada adicional de peça.' });
+                return res.status(403).json({ error: 'Somente Patrícia ou Márcio Floriano podem autorizar esta retirada adicional de peça.' });
             }
         }
 
@@ -1566,7 +1586,7 @@ module.exports = function registerSegregatedModule({
 
         const canAuth = await canAuthorizeSegregation(req.user);
         if (!canAuth && part.part_status !== 'FALTA_COMPRAR' && part.part_status !== 'AGUARDANDO_AUTORIZACAO') {
-            return res.status(403).json({ error: 'Somente a Patrícia (ou Admin) pode remover uma peça que já possui compra em andamento.' });
+            return res.status(403).json({ error: 'Somente Patrícia, Márcio Floriano ou Admin podem remover uma peça que já possui compra em andamento.' });
         }
 
         await sRun('DELETE FROM segregated_missing_parts WHERE id = ?', [part.id]);
@@ -1580,7 +1600,7 @@ module.exports = function registerSegregatedModule({
             const machine = await sGet('SELECT * FROM segregated_machines WHERE id = ?', [req.params.id]);
             if (!machine) return res.status(404).json({ error: 'Máquina não encontrada.' });
             if (machine.auth_status === 'PENDENTE_PATRICIA') {
-                return res.status(400).json({ error: 'Esta segregação ainda aguarda autorização da Patrícia antes de gerar compra.' });
+                return res.status(400).json({ error: 'Esta segregação ainda aguarda autorização de Patrícia / Márcio antes de gerar compra.' });
             }
 
             const unpurchased = await sAll(
@@ -1766,10 +1786,10 @@ module.exports = function registerSegregatedModule({
         res.json({ success: true });
     }));
 
-    // 17. Autorizar Baixa / Retorno ao Estoque com Avaliação Obrigatória da Patrícia: Máquina Nova vs Show Room (Local 0014)
+    // 17. Autorizar Baixa / Retorno ao Estoque com Avaliação Obrigatória (Patrícia / Márcio): Máquina Nova vs Show Room (Local 0014)
     router.post('/machines/:id/release-to-stock', authenticateToken, asyncSafe(async (req, res) => {
         if (!(await canAuthorizeSegregation(req.user))) {
-            return res.status(403).json({ error: 'Acesso restrito: Somente a Patrícia (ou Diretoria/Admin) pode autorizar e classificar o retorno da máquina do Local 0013.' });
+            return res.status(403).json({ error: 'Acesso restrito: Somente Patrícia, Márcio Floriano ou Diretoria/Admin podem autorizar e classificar o retorno da máquina do Local 0013.' });
         }
         return withMachineLock(req.params.id, async () => {
             const machine = await sGet('SELECT * FROM segregated_machines WHERE id = ?', [req.params.id]);
@@ -1787,7 +1807,7 @@ module.exports = function registerSegregatedModule({
 
             if (!release_destination || !['ESTOQUE_NOVA', 'SHOWROOM_0014'].includes(release_destination)) {
                 return res.status(400).json({
-                    error: 'Avaliação obrigatória da Patrícia: Selecione se a máquina volta para o "Estoque de Máquinas Novas" ou para "Máquina de Show Room (Local 0014)".'
+                    error: 'Avaliação obrigatória: Selecione se a máquina volta para o "Estoque de Máquinas Novas" ou para "Máquina de Show Room (Local 0014)".'
                 });
             }
             const cleanCondNotes = String(condition_notes || '').trim();
@@ -1920,13 +1940,13 @@ module.exports = function registerSegregatedModule({
         }
         if (target_stage === '4_RECOMPOSTA_ESTOQUE') {
             return res.status(400).json({
-                error: 'Para concluir e tirar do Local 0013, utilize o Passo B de Baixa da Patrícia (escolhendo obrigatoriamente entre Máquina Nova ou Show Room Local 0014).'
+                error: 'Para concluir e tirar do Local 0013, utilize o Passo B de Baixa (escolhendo obrigatoriamente entre Máquina Nova ou Show Room Local 0014).'
             });
         }
 
         const canAuth = await canAuthorizeSegregation(req.user);
         if ((machine.stage === '0_AGUARDANDO_PATRICIA' || target_stage === '4_RECOMPOSTA_ESTOQUE') && !canAuth) {
-            return res.status(403).json({ error: 'Somente a Patrícia (ou Diretoria/Admin) pode autorizar entrada ou liberação final do Segregado.' });
+            return res.status(403).json({ error: 'Somente Patrícia, Márcio Floriano ou Diretoria/Admin podem autorizar entrada ou liberação final do Segregado.' });
         }
 
         const now = new Date().toISOString();
@@ -1949,7 +1969,7 @@ module.exports = function registerSegregatedModule({
     // 19. Importar / Sincronizar Nova Planilha do ERP (Local 0013 - .csv ou .xlsx)
     router.post('/import-erp-sheet', authenticateToken, uploadMemory.single('file'), asyncSafe(async (req, res) => {
         if (!(await canAuthorizeSegregation(req.user))) {
-            return res.status(403).json({ error: 'Somente a Patrícia ou Diretoria/Admin pode importar planilhas de sincronização do ERP.' });
+            return res.status(403).json({ error: 'Somente Patrícia, Márcio Floriano ou Diretoria/Admin podem importar planilhas de sincronização do ERP.' });
         }
         if (!req.file || !req.file.buffer) {
             return res.status(400).json({ error: 'Selecione um arquivo CSV ou Excel (.xlsx) exportado do ERP.' });

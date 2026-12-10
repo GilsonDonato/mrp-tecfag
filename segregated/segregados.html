@@ -472,7 +472,7 @@
                     <span>🛠️ Gestão de Máquinas Segregadas</span>
                     <span style="background:rgba(249,115,22,0.18); border:1px solid rgba(251,146,60,0.45); color:#fdba74; font-size:0.7rem; padding:2px 8px; border-radius:6px;">LOCAL 0013 • ERP</span>
                 </div>
-                <div class="brand-sub">Controle de máquinas doadoras, trava de autorização (Patrícia), compra de reposição vinculada e retorno ao estoque vendável</div>
+                <div class="brand-sub">Controle de máquinas doadoras, trava de autorização (Patrícia & Márcio), compra de reposição vinculada e retorno avaliado (Nova vs Show Room 0014)</div>
             </div>
         </div>
         <div class="top-actions">
@@ -500,7 +500,7 @@
         <form onsubmit="handleLogin(event)" style="display:flex; flex-direction:column; gap:12px;">
             <div class="fg">
                 <label>Usuário ou E-mail</label>
-                <input type="text" id="login-user" class="form-control" placeholder="Ex: patricia, gilson, willian..." required>
+                <input type="text" id="login-user" class="form-control" placeholder="Ex: patricia, almoxarifado2@tecfag.com.br, joao.lanza..." required>
             </div>
             <div class="fg">
                 <label>Senha</label>
@@ -515,7 +515,7 @@
         <!-- HUD DE GOVERNANÇA -->
         <div class="hud-bar">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                <span class="gov-pill">🛡️ Autorização Oficial de Retirada & Baixa do Local 0013: <strong>Patrícia</strong></span>
+                <span class="gov-pill">🛡️ Administração & Autorização Oficial do Local 0013: <strong>Patrícia & Márcio Floriano</strong></span>
                 <span style="color:var(--muted);">• Nenhuma peça sai de máquina nova sem registro, e toda peça mapeada gera pedido direto em <strong>Peças & Reposição</strong>.</span>
             </div>
             <div style="display:flex; align-items:center; gap:8px; font-size:0.74rem; color:var(--muted);">
@@ -523,7 +523,7 @@
             </div>
         </div>
 
-        <!-- ALERTA DE PENDÊNCIAS DA PATRÍCIA -->
+        <!-- ALERTA DE PENDÊNCIAS DA PATRÍCIA / MÁRCIO -->
         <div class="alert-patricia" id="patricia-inbox-banner">
             <div style="display:flex; align-items:center; gap:10px;">
                 <span style="font-size:1.3rem;">🔔</span>
@@ -540,9 +540,9 @@
                 <div class="kpi-sub" id="kpi-frozen-units">0 máquinas ativas</div>
             </div>
             <div class="kpi-card" style="--kpi-c:#ec4899;" onclick="applyQuickKpiFilter('PATRICIA')">
-                <div class="kpi-label">⏳ Aguardando Patrícia</div>
+                <div class="kpi-label">⏳ Aguard. Autorização</div>
                 <div class="kpi-val" id="kpi-patricia" style="color:#f472b6;">0</div>
-                <div class="kpi-sub">Autorizar retirada ou baixa</div>
+                <div class="kpi-sub">Patrícia / Márcio (retirada ou baixa)</div>
             </div>
             <div class="kpi-card" style="--kpi-c:#f59e0b;" onclick="applyQuickKpiFilter('STAGE_1')">
                 <div class="kpi-label">📋 Mapear / Comprar Peça</div>
@@ -584,7 +584,7 @@
             </select>
             <select id="f-slice" class="form-control" onchange="renderAllViews()">
                 <option value="ALL">📌 Todos os Registros</option>
-                <option value="PATRICIA">🛡️ Pendências da Patrícia (Autorizar / Liberar)</option>
+                <option value="PATRICIA">🛡️ Pendências Patrícia / Márcio (Autorizar / Liberar)</option>
                 <option value="CURVA_A">💎 Curva A (Valor >= R$ 10.000)</option>
                 <option value="WITH_PARTS">🔩 Já com Peças Faltantes Mapeadas</option>
                 <option value="NO_PARTS">📋 Ainda sem Peças Mapeadas (Diagnóstico)</option>
@@ -604,7 +604,7 @@
             <div class="kanban-grid">
                 <div class="k-col" style="--col-c:#ec4899;">
                     <div class="k-col-head">
-                        <div class="k-col-title">⏳ 1. Aguardando Patrícia</div>
+                        <div class="k-col-title">⏳ 1. Aguard. Patrícia / Márcio</div>
                         <span class="count-pill" id="cnt-col-0">0</span>
                     </div>
                     <div class="k-col-sub">Solicitações novas aguardando autorização p/ retirar peça</div>
@@ -893,6 +893,7 @@
                 permissions = {
                     can_authorize: !!me.user.can_authorize,
                     is_patricia: !!me.user.is_patricia,
+                    is_marcio: !!me.user.is_marcio,
                     is_master_admin: !!me.user.is_master_admin
                 };
 
@@ -902,7 +903,7 @@
                 document.getElementById('btn-sync-sheet').style.display = permissions.can_authorize ? 'inline-flex' : 'none';
 
                 const pill = document.getElementById('logged-user-pill');
-                const icon = permissions.is_patricia ? '🛡️ ' : (permissions.is_master_admin ? '👑 ' : '👤 ');
+                const icon = (permissions.is_patricia || permissions.is_marcio) ? '🛡️ ' : (permissions.is_master_admin ? '👑 ' : '👤 ');
                 pill.textContent = icon + currentUser.display_name;
                 pill.style.display = 'inline-flex';
 
@@ -1005,7 +1006,7 @@
             if (totalPatricia > 0) {
                 banner.style.display = 'flex';
                 document.getElementById('patricia-inbox-text').innerHTML =
-                    `<strong>Fila de Autorização da Patrícia:</strong> Existem <strong style="color:#fbcfe8;">${kpis.pending_patricia_auth || 0} retirada(s) aguardando aprovação</strong> e <strong style="color:#86efac;">${kpis.pending_patricia_release || 0} máquina(s) pronta(s) na oficina aguardando baixa do Local 0013</strong>.`;
+                    `<strong>Fila de Autorização (Patrícia & Márcio):</strong> Existem <strong style="color:#fbcfe8;">${kpis.pending_patricia_auth || 0} retirada(s) aguardando aprovação</strong> e <strong style="color:#86efac;">${kpis.pending_patricia_release || 0} máquina(s) pronta(s) na oficina aguardando baixa do Local 0013</strong>.`;
             } else {
                 banner.style.display = 'none';
             }
@@ -1421,7 +1422,7 @@
                     <div class="section-box" style="background:rgba(236,72,153,0.14); border-color:rgba(244,114,182,0.5);">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                             <div>
-                                <div style="font-weight:900; color:#fbcfe8;">🛡️ Aguardando Autorização da Patrícia</div>
+                                <div style="font-weight:900; color:#fbcfe8;">🛡️ Aguardando Autorização (Patrícia / Márcio Floriano)</div>
                                 <div style="font-size:0.76rem; color:#f9a8d4; margin-top:2px;">
                                     Solicitado por <strong>${esc(m.requested_by_display || m.requested_by || '-')}</strong> • Destino: <strong>${esc(m.beneficiary_client || m.withdrawal_reason || '-')}</strong>
                                 </div>
@@ -1432,7 +1433,7 @@
                                     <button class="btn btn-primary" onclick="authorizeMachineAction(${m.id}, 'APPROVE', false)">✅ Apenas Autorizar</button>
                                     <button class="btn btn-red" onclick="authorizeMachineAction(${m.id}, 'REJECT', false)">🚫 Recusar</button>
                                 </div>
-                            ` : `<span style="font-size:0.75rem; color:#fbcfe8;">🔒 Somente a Patrícia pode aprovar esta retirada.</span>`}
+                            ` : `<span style="font-size:0.75rem; color:#fbcfe8;">🔒 Somente Patrícia ou Márcio Floriano podem aprovar esta retirada.</span>`}
                         </div>
                     </div>
                 `;
@@ -1580,7 +1581,7 @@
                             <button class="btn btn-purple btn-sm" onclick="markWorkshopComplete(${m.id})">🔧 Confirmar Máquina Remontada & Testada OK</button>
                         </div>
                         <div style="padding:11px; background:rgba(16,185,129,0.1); border:1px solid rgba(52,211,153,0.4); border-radius:8px; display:flex; flex-direction:column; gap:8px;">
-                            <div style="font-size:0.76rem; font-weight:800; color:#86efac;">🛡️ Passo B — Avaliação Estética & Destino ERP (Exclusivo Patrícia)</div>
+                            <div style="font-size:0.76rem; font-weight:800; color:#86efac;">🛡️ Passo B — Avaliação Estética & Destino ERP (Patrícia / Márcio)</div>
                             <div class="fg">
                                 <label style="color:#fde68a;">Classificação Comercial / Local Destino no ERP *</label>
                                 <select id="rel-destination" class="form-control" onchange="onChangeReleaseDestination(this.value)" ${canAuth ? '' : 'disabled'}>
@@ -1602,7 +1603,7 @@
                                     <label>Nº Transf. ERP (Opcional)</label>
                                     <input type="text" id="rel-note" class="form-control" style="padding:6px 8px;" placeholder="Ex: Transf. 0013 -> 0014" ${canAuth ? '' : 'disabled'}>
                                 </div>
-                                <button class="btn btn-green btn-sm" style="margin-top:15px;" onclick="releaseToStockAction(${m.id})" ${canAuth ? '' : 'disabled title="Exclusivo Patrícia"'}>
+                                <button class="btn btn-green btn-sm" style="margin-top:15px;" onclick="releaseToStockAction(${m.id})" ${canAuth ? '' : 'disabled title="Exclusivo Patrícia / Márcio"'}>
                                     ✅ Autorizar Baixa
                                 </button>
                             </div>
@@ -1878,7 +1879,7 @@
             const note = document.getElementById('rel-note').value.trim();
 
             if (!dest) {
-                alert('⚠️ Avaliação obrigatória da Patrícia:\nSelecione se a máquina volta para o "Estoque de Máquinas Novas" ou se vai para "Máquina de Show Room (Local 0014)".');
+                alert('⚠️ Avaliação obrigatória:\nSelecione se a máquina volta para o "Estoque de Máquinas Novas" ou se vai para "Máquina de Show Room (Local 0014)".');
                 document.getElementById('rel-destination')?.focus();
                 return;
             }
@@ -1892,7 +1893,7 @@
                 ? '🏷️ MÁQUINA DE SHOW ROOM (Transferir p/ LOCAL 0014 no ERP)'
                 : '📦 ESTOQUE DE MÁQUINAS NOVAS (Venda como Nova)';
 
-            if (!confirm(`Confirmar baixa do Local 0013 de ${qty} unidade(s)?\n\nDestino avaliado pela Patrícia:\n${destHuman}${cond ? '\nAvaliação: ' + cond : ''}`)) return;
+            if (!confirm(`Confirmar baixa do Local 0013 de ${qty} unidade(s)?\n\nDestino avaliado:\n${destHuman}${cond ? '\nAvaliação: ' + cond : ''}`)) return;
 
             segActionBusy = true;
             try {
@@ -2017,9 +2018,9 @@
                             <div class="box" style="grid-column:span 2;"><div class="lbl">Máquina / Equipamento</div><div class="val">${esc(m.machine_name)}</div></div>
                             <div class="box"><div class="lbl">Endereço / Nº Série</div><div class="val">${esc(m.shelf_address || 'Local 0013')} ${m.serial_number ? '• Série: ' + esc(m.serial_number) : ''}</div></div>
                             <div class="box"><div class="lbl">Fabricante / Cód. Fábrica</div><div class="val">${esc(m.manufacturer || '-')} ${m.vendor_model ? '(' + esc(m.vendor_model) + ')' : ''}</div></div>
-                            <div class="box"><div class="lbl">Avaliação / Autorização</div><div class="val">${esc(m.release_authorized_by || m.authorized_by_display || 'Patrícia')}</div></div>
+                            <div class="box"><div class="lbl">Avaliação / Autorização</div><div class="val">${esc(m.release_authorized_by || m.authorized_by_display || 'Patrícia / Márcio')}</div></div>
                             <div class="box"><div class="lbl">${isReleased ? 'Destino Classificado no ERP' : 'Pedido Reposição / ETA'}</div><div class="val">${isReleased ? (isShowroom ? 'LOCAL 0014 (SHOW ROOM)' : 'ESTOQUE MÁQUINAS NOVAS') : (esc(m.linked_parts_req_code || m.linked_po_or_container || 'Pendente') + (m.eta_date ? ' • ETA ' + fmtDate(m.eta_date) : ''))}</div></div>
-                            ${m.release_condition_notes ? `<div class="box" style="grid-column:span 2; background:#fffbeb; border-color:#f59e0b;"><div class="lbl">Laudo Estético da Patrícia</div><div class="val" style="font-size:14px;">${esc(m.release_condition_notes)}</div></div>` : ''}
+                            ${m.release_condition_notes ? `<div class="box" style="grid-column:span 2; background:#fffbeb; border-color:#f59e0b;"><div class="lbl">Laudo Estético de Saída</div><div class="val" style="font-size:14px;">${esc(m.release_condition_notes)}</div></div>` : ''}
                         </div>
                         <div class="lbl" style="margin-top:8px;">PEÇAS RETIRADAS / FALTANTES PARA RECOMPOSIÇÃO:</div>
                         <table>
@@ -2031,7 +2032,7 @@
                             </tbody>
                         </table>
                         <div style="margin-top:14px; font-size:11px; color:#64748b; display:flex; justify-content:space-between;">
-                            <span>MRP Tecfag • Governança de Segregados (Autorização: Patrícia)</span>
+                            <span>MRP Tecfag • Governança de Segregados (Administração: Patrícia & Márcio Floriano)</span>
                             <span>Impresso em: ${new Date().toLocaleString('pt-BR')}</span>
                         </div>
                     </div>
