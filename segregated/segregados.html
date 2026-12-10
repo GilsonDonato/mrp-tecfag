@@ -793,6 +793,7 @@
         let activeDetailData = null;
         let expandedColumns = {};
         let erpSkuCache = [];
+        let segActionBusy = false;
 
         function getToken() {
             return localStorage.getItem('tecfag_session_token') || '';
@@ -803,7 +804,8 @@
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function fmtBrl(val) {
@@ -1242,7 +1244,7 @@
                         </div>
                         <div style="text-align:right;">
                             <div style="font-weight:900; color:#fb923c; font-size:0.95rem;">${fmtBrl(g.val)}</div>
-                            <button class="btn btn-sm" style="margin-top:4px;" onclick="document.getElementById('f-manufacturer').value='${esc(g.name)}'; switchView('table'); renderAllViews();">Ver SKUs ➔</button>
+                            <button class="btn btn-sm" style="margin-top:4px;" data-manuf="${esc(g.name)}" onclick="filterByManufacturerCard(this.dataset.manuf)">Ver SKUs ➔</button>
                         </div>
                     </div>
                     <div style="font-size:0.74rem;">
@@ -1621,12 +1623,20 @@
                 metadataAndTimelineHtml;
         }
 
+        function filterByManufacturerCard(manufName) {
+            document.getElementById('f-manufacturer').value = manufName || '';
+            switchView('table');
+            renderAllViews();
+        }
+
         async function authorizeMachineAction(id, action, autoOrder) {
+            if (segActionBusy) return;
             let reason = '';
             if (action === 'REJECT') {
                 reason = prompt('Informe o motivo da recusa desta solicitação:');
                 if (reason === null) return;
             }
+            segActionBusy = true;
             try {
                 const res = await api(`/api/segregated/machines/${id}/authorize`, {
                     method: 'POST',
@@ -1645,6 +1655,8 @@
                 await loadDashboard();
             } catch (err) {
                 alert(err.message);
+            } finally {
+                segActionBusy = false;
             }
         }
 
@@ -1703,7 +1715,9 @@
         }
 
         async function generatePartsRequestForMachine(id) {
+            if (segActionBusy) return;
             if (!confirm('Deseja gerar automaticamente um card SOL-PEC no módulo de Peças & Reposição para comprar todas as peças pendentes desta máquina?')) return;
+            segActionBusy = true;
             try {
                 const res = await api(`/api/segregated/machines/${id}/create-parts-request`, {
                     method: 'POST',
@@ -1714,6 +1728,8 @@
                 await loadDashboard();
             } catch (err) {
                 alert(err.message);
+            } finally {
+                segActionBusy = false;
             }
         }
 

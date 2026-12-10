@@ -266,6 +266,30 @@
             border-left: 4px solid #ef4444;
             box-shadow: 0 0 14px rgba(239, 68, 68, 0.16);
         }
+        .req-card.from-segregated {
+            background: linear-gradient(145deg, rgba(249, 115, 22, 0.22), rgba(28, 19, 13, 0.96));
+            border: 1.5px solid rgba(251, 146, 60, 0.75);
+            border-left: 5px solid #f97316;
+            box-shadow: 0 0 18px rgba(249, 115, 22, 0.22);
+        }
+        .req-card.from-segregated:hover {
+            border-color: #fdba74;
+            box-shadow: 0 8px 24px rgba(249, 115, 22, 0.36);
+        }
+        .seg-origin-ribbon {
+            background: linear-gradient(90deg, #ea580c, #f97316);
+            color: #fff;
+            font-size: 0.65rem;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            padding: 3px 8px;
+            border-radius: 5px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            text-transform: uppercase;
+        }
         @keyframes pulse-stop {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.65; }
@@ -585,6 +609,7 @@
                 <div style="width:190px;">
                     <select id="f-urgency" class="form-control" onchange="renderKanban()">
                         <option value="ALL">⚡ Todas as Urgências</option>
+                        <option value="ORIGEM_SEGREGADO">🛠️ Origem: Segregados (0013)</option>
                         <option value="MAQUINA_PARADA">🔥 Só Máquina Parada</option>
                         <option value="ALTA">⚠️ Urgência Alta</option>
                         <option value="REPOSICAO_ESTOQUE">📦 Reposição Estoque</option>
@@ -1522,7 +1547,9 @@
                 if (fView === 'FINISHED' && r.stage !== '7_CONCLUIDO') return false;
                 if (fView === 'DECLINED' && r.stage !== '8_DECLINADO_CANCELADO') return false;
 
-                if (fUrg !== 'ALL' && r.urgency !== fUrg) return false;
+                if (fUrg === 'ORIGEM_SEGREGADO') {
+                    if (r.request_type !== 'REPOSICAO_SEGREGADO') return false;
+                } else if (fUrg !== 'ALL' && r.urgency !== fUrg) return false;
                 if (fRoute === 'NACIONAL') {
                     const hasNat = (r.items || []).some(i => i.sourcing_route === 'NACIONAL' || i.selected_source === 'NACIONAL');
                     if (!hasNat) return false;
@@ -1622,15 +1649,23 @@
             const firstPhoto = (items.find(i => i.photo_path) || {}).photo_path;
             const canEditCard = canCurrentUserAct(r.stage);
             const multiMachCount = r.distinct_machines_count || 1;
+            const isFromSegregated = r.request_type === 'REPOSICAO_SEGREGADO';
             return `
-                <div class="req-card ${r.urgency === 'MAQUINA_PARADA' ? 'urgent-stop' : ''}" onclick="openDetailModal(${r.id})">
+                <div class="req-card ${isFromSegregated ? 'from-segregated' : (r.urgency === 'MAQUINA_PARADA' ? 'urgent-stop' : '')}" onclick="openDetailModal(${r.id})">
+                    ${isFromSegregated ? `
+                        <div class="seg-origin-ribbon">
+                            <span>🛠️ ORIGEM: MÁQUINA SEGREGADA (0013)</span>
+                            <span style="font-size:0.62rem; opacity:0.92;">RECOMPOR ESTOQUE</span>
+                        </div>
+                    ` : ''}
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:7px;">
-                        <span style="font-size:0.72rem; font-weight:900; color:#38bdf8; font-family:monospace;">${esc(r.req_code)}</span>
+                        <span style="font-size:0.72rem; font-weight:900; color:${isFromSegregated ? '#fdba74' : '#38bdf8'}; font-family:monospace;">${esc(r.req_code)}</span>
                         <span style="font-size:0.68rem; color:var(--muted);">⏱️ ${elapsedLabel(r.stage_entry_at)}</span>
                     </div>
 
                     <div style="margin-bottom:7px; display:flex; gap:5px; flex-wrap:wrap;">
                         ${urgencyBadgeHtml(r.urgency)}
+                        ${isFromSegregated ? `<span class="badge" style="background:rgba(249,115,22,0.28); color:#ffedd5; border:1px solid #fb923c;">🛠️ SEGREGADO (0013)</span>` : ''}
                         ${multiMachCount > 1 ? `<span class="badge" style="background:rgba(245,158,11,0.22); color:#fbbf24; border:1px solid rgba(245,158,11,0.4);">🏭 ${multiMachCount} Máquinas</span>` : ''}
                         ${r.in_stock_erp_count > 0 ? `<span class="badge" style="background:rgba(16,185,129,0.22); color:#34d399; border:1px solid rgba(16,185,129,0.45);" title="Item já cadastrado e com estoque no ERP!">📦 ${r.in_stock_erp_count} c/ Estoque ERP</span>` : ''}
                         ${canEditCard
@@ -1718,12 +1753,15 @@
                             const erpSuggestedDesc = `PECA REPOSICAO - ${String(it.part_name_pt || '').toUpperCase()}${it.machine_sku ? ' - MAQ ' + it.machine_sku : ''}`;
                             const originLabel = it.fiscal_origin === '0' ? '0 - Nacional' : '1 - Estrangeira (Importação Direta)';
                             return `
-                                <tr>
+                                <tr style="${it.request_type === 'REPOSICAO_SEGREGADO' ? 'background:rgba(249,115,22,0.08); border-left:4px solid #f97316;' : ''}">
                                     <td>
-                                        <div style="font-weight:800; color:#38bdf8; cursor:pointer;" onclick="openDetailModal(${it.request_id})">${esc(it.req_code)} ↗</div>
+                                        <div style="font-weight:800; color:${it.request_type === 'REPOSICAO_SEGREGADO' ? '#fb923c' : '#38bdf8'}; cursor:pointer;" onclick="openDetailModal(${it.request_id})">${esc(it.req_code)} ↗</div>
                                         <div style="font-weight:700; margin-top:2px;">${esc(it.client_name)}</div>
                                         <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">Solicitante: ${esc(it.requester_name)}</div>
-                                        <div style="margin-top:4px;">${urgencyBadgeHtml(it.urgency)}</div>
+                                        <div style="margin-top:4px; display:flex; gap:4px; flex-wrap:wrap;">
+                                            ${urgencyBadgeHtml(it.urgency)}
+                                            ${it.request_type === 'REPOSICAO_SEGREGADO' ? `<span class="badge" style="background:#ea580c; color:#fff;">🛠️ SEGREGADO (0013)</span>` : ''}
+                                        </div>
                                     </td>
                                     <td>
                                         ${it.photo_path
@@ -2819,8 +2857,14 @@
                             <button type="button" class="btn btn-primary btn-sm" onclick="openSupplierEmailModal('EN')">📧 Enviar E-mail c/ Fotos ao Fornecedor</button>
                             <button type="button" class="btn btn-sm" onclick="copySupplierRfq('EN')">🇨🇳 Copiar p/ WeChat</button>
                             <button type="button" class="btn btn-sm" onclick="copySupplierRfq('PT')">🇧🇷 Copiar p/ WhatsApp Brasil</button>
-                            <button type="button" class="btn btn-amber btn-sm" onclick="releaseProposalToSales()" title="Salva a cotação e move para a Etapa 3 para o solicitante revisar">📤 Concluir & Liberar p/ ${esc(resolveRequestConsultantShortName(r))}</button>
-                            <button type="button" class="btn btn-green btn-sm" onclick="releaseAndAutoSendClientEmail()" title="Conclui a cotação e já dispara a proposta por e-mail direto ao cliente com cópia e resposta para ${esc(resolveRequestConsultantEmail(r))}!">⚡ Concluir & Já Enviar E-mail p/ Cliente (c/ Cópia ${esc(resolveRequestConsultantShortName(r))})</button>
+                            ${r.request_type === 'REPOSICAO_SEGREGADO' ? `
+                                <button type="button" class="btn btn-green btn-sm" onclick="approveInternalSegregatedPurchase()" title="Reposição interna para Máquina Segregada (Local 0013): pula orçamento de cliente externo e avança direto para Cadastro ERP / Compra!">
+                                    🛠️ Aprovar Reposição Segregado (Ir Direto p/ ERP / Compra)
+                                </button>
+                            ` : `
+                                <button type="button" class="btn btn-amber btn-sm" onclick="releaseProposalToSales()" title="Salva a cotação e move para a Etapa 3 para o solicitante revisar">📤 Concluir & Liberar p/ ${esc(resolveRequestConsultantShortName(r))}</button>
+                                <button type="button" class="btn btn-green btn-sm" onclick="releaseAndAutoSendClientEmail()" title="Conclui a cotação e já dispara a proposta por e-mail direto ao cliente com cópia e resposta para ${esc(resolveRequestConsultantEmail(r))}!">⚡ Concluir & Já Enviar E-mail p/ Cliente (c/ Cópia ${esc(resolveRequestConsultantShortName(r))})</button>
+                            `}
                         </div>
                     </div>
 
@@ -3195,10 +3239,16 @@
                             <!-- Ações de Doca & Expedição -->
                             <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.35); border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:8px;">
                                 <h4 style="font-size:0.84rem; color:#34d399;">📦 Recebimento Carimbado & Entrega Final</h4>
+                                ${r.request_type === 'REPOSICAO_SEGREGADO' ? `
+                                    <div style="background:rgba(249,115,22,0.18); border:1px solid rgba(251,146,60,0.5); color:#fed7aa; padding:8px 10px; border-radius:7px; font-size:0.75rem; font-weight:700;">
+                                        🚨 DESTINO OBRIGATÓRIO: Recompor Máquina Segregada (Local 0013 — ${esc(r.client_name)}).<br>
+                                        Ao clicar em "Chegou na Doca!", o painel de Segregados avisará automaticamente a Oficina para montar a máquina!
+                                    </div>
+                                ` : ''}
                                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                                    <button class="btn btn-amber btn-sm" onclick="triggerRequestAction('ARRIVED_AT_DOCK')">📦 Chegou na Doca! (Carimbar p/ Cliente)</button>
+                                    <button class="btn btn-amber btn-sm" onclick="triggerRequestAction('ARRIVED_AT_DOCK')">📦 Chegou na Doca! (${r.request_type === 'REPOSICAO_SEGREGADO' ? 'Liberar p/ Oficina Segregado' : 'Carimbar p/ Cliente'})</button>
                                     <button class="btn btn-sm" onclick="jumpToPrintTag(${r.id})">🏷️ Gerar Etiqueta Reserva</button>
-                                    <button class="btn btn-green btn-sm" onclick="triggerRequestAction('MARK_DELIVERED')">✅ Marcar Faturado & Entregue</button>
+                                    <button class="btn btn-green btn-sm" onclick="triggerRequestAction('MARK_DELIVERED')">✅ Marcar ${r.request_type === 'REPOSICAO_SEGREGADO' ? 'Entregue à Oficina' : 'Faturado & Entregue'}</button>
                                 </div>
                             </div>
                         </div>
@@ -3614,6 +3664,18 @@
             showToast('📤 Cotação pronta! Liberada para envio da proposta ao cliente.', '#6366f1');
             await loadDashboard();
             await openDetailModal(activeDetailReq.id, 3);
+        }
+
+        async function approveInternalSegregatedPurchase() {
+            collectDomEditsIntoState();
+            await saveDetailChanges();
+            await api(`/api/parts/requests/${activeDetailReq.id}/action`, {
+                method: 'POST',
+                body: JSON.stringify({ action: 'APPROVE_INTERNAL_SEGREGATED' })
+            });
+            showToast('🛠️ Reposição interna de Máquina Segregada aprovada! Avançou direto para Cadastro ERP / Compra.', '#10b981');
+            await loadDashboard();
+            await openDetailModal(activeDetailReq.id, 4);
         }
 
         async function triggerRequestAction(action) {

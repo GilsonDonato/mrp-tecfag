@@ -1453,6 +1453,7 @@ module.exports = function registerPartsModule({
                             ...it,
                             req_code: r.req_code,
                             urgency: r.urgency,
+                            request_type: r.request_type,
                             client_name: r.client_name,
                             requester_name: r.requester_name,
                             machine_sku: it.effective_machine_sku || r.machine_sku,
@@ -2134,6 +2135,21 @@ module.exports = function registerPartsModule({
         } else if (action === 'RELEASE_PROPOSAL_TO_SALES') {
             await pRun(`UPDATE parts_requests SET stage = '3_PROPOSTA_CLIENTE', proposal_sent_at = COALESCE(proposal_sent_at, ?), stage_entry_at = ?, updated_at = ? WHERE id = ?`, [now, now, now, reqId]);
             await addTimelineEntry(reqId, req.user, 'PROPOSAL_READY', `Cotação concluída (Total Sob Encomenda R$ ${(r.total_quoted_brl || 0).toFixed(2)}) e encaminhada para proposta comercial ao cliente.`);
+        } else if (action === 'APPROVE_INTERNAL_SEGREGATED') {
+            const needsErpRegistration = activeOrderItems.some(it => !it.erp_registered || !it.erp_sku);
+            const nextStage = needsErpRegistration ? '4_CADASTRO_ERP' : '5_COMPRA_TRANSITO';
+            await pRun(
+                `UPDATE parts_requests SET stage = ?, client_approved_at = ?, stage_entry_at = ?, updated_at = ? WHERE id = ?`,
+                [nextStage, now, now, now, reqId]
+            );
+            await addTimelineEntry(
+                reqId,
+                req.user,
+                'INTERNAL_SEGREGATED_APPROVED',
+                needsErpRegistration
+                    ? `🛠️ Reposição interna de Máquina Segregada (Local 0013): pulou orçamento comercial externo e avançou direto para Cadastro ERP!`
+                    : `🛠️ Reposição interna de Máquina Segregada (Local 0013): peças já possuem SKU ERP — pulou orçamento externo e avançou direto para Compra & Trânsito!`
+            );
         } else if (action === 'CLIENT_APPROVED') {
             const needsErpRegistration = activeOrderItems.some(it => !it.erp_registered || !it.erp_sku);
             const nextStage = needsErpRegistration ? '4_CADASTRO_ERP' : '5_COMPRA_TRANSITO';

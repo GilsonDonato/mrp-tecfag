@@ -16591,6 +16591,7 @@ app.get('/api/supply-chain/sku-matrix', authenticateToken, restrictToSupplyChain
             if (!matrixMap[skuKey]) {
                 matrixMap[skuKey] = {
                     sku: skuKey,
+                    tecfag_sku: row.tecfag_sku ? String(row.tecfag_sku).trim().toUpperCase() : '',
                     description: row.description || skuKey,
                     total_pipeline_qty: 0,
                     qty_in_fabrication: 0,
@@ -16601,6 +16602,8 @@ app.get('/api/supply-chain/sku-matrix', authenticateToken, restrictToSupplyChain
                     earliest_eta_warehouse: null,
                     batches: []
                 };
+            } else if (!matrixMap[skuKey].tecfag_sku && row.tecfag_sku) {
+                matrixMap[skuKey].tecfag_sku = String(row.tecfag_sku).trim().toUpperCase();
             }
 
             const isIncomingTransit = (
@@ -16687,7 +16690,8 @@ app.get('/api/supply-chain/sku-matrix', authenticateToken, restrictToSupplyChain
 
         const skuList = Object.values(matrixMap);
         skuList.forEach(skuItem => {
-            const segEntry = segSkuMap[String(skuItem.sku || '').toUpperCase().trim()];
+            const segEntry = segSkuMap[String(skuItem.sku || '').toUpperCase().trim()] ||
+                (skuItem.tecfag_sku ? segSkuMap[skuItem.tecfag_sku] : null);
             skuItem.segregated_qty = segEntry ? segEntry.qty : 0;
             skuItem.batches.sort((a, b) => {
                 const isEadiA = a.stage === 'ENTREPOSTADO_EADI';
