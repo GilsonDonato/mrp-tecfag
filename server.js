@@ -16681,8 +16681,14 @@ app.get('/api/supply-chain/sku-matrix', authenticateToken, restrictToSupplyChain
             'DOCA_GALPAO': 7
         };
 
+        const segSkuMap = (app.locals && typeof app.locals.getSegregatedSkuMap === 'function')
+            ? app.locals.getSegregatedSkuMap()
+            : {};
+
         const skuList = Object.values(matrixMap);
         skuList.forEach(skuItem => {
+            const segEntry = segSkuMap[String(skuItem.sku || '').toUpperCase().trim()];
+            skuItem.segregated_qty = segEntry ? segEntry.qty : 0;
             skuItem.batches.sort((a, b) => {
                 const isEadiA = a.stage === 'ENTREPOSTADO_EADI';
                 const isEadiB = b.stage === 'ENTREPOSTADO_EADI';
@@ -18011,6 +18017,22 @@ try {
     });
 } catch (partsInitErr) {
     console.error('[PARTS MODULE INIT ERROR] Falha isolada no módulo de peças (MRP segue 100% ativo):', partsInitErr);
+}
+
+// ==========================================
+// MÓDULO ISOLADO DE MÁQUINAS SEGREGADAS - LOCAL 0013 (/segregados, /api/segregated/*)
+// ==========================================
+try {
+    const registerSegregatedModule = require('./segregated/segregated-routes');
+    registerSegregatedModule({
+        app,
+        mrpDb: db,
+        authenticateToken,
+        DB_DIR,
+        skuNcmMap
+    });
+} catch (segInitErr) {
+    console.error('[SEGREGATED MODULE INIT ERROR] Falha isolada no módulo de segregados (MRP segue 100% ativo):', segInitErr);
 }
 
 // Middleware de tratamento global de erros (Multer, JSON parsing, etc.) garantindo respostas em JSON

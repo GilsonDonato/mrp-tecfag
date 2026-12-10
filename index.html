@@ -2205,6 +2205,15 @@
                     <span id="parts-menu-badge" style="display: none; flex-shrink: 0; background: #ef4444; color: #fff; font-size: 0.68rem; font-weight: 900; padding: 1px 6px; border-radius: 999px;">0</span>
                 </button>
             </li>
+            <li class="nav-item" id="menu-segregated-manager" onclick="window.open('/segregados', '_blank')" style="display: none;">
+                <button style="color: #fb923c; font-weight: 700; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 10px 12px 14px; gap: 6px; white-space: nowrap;" title="Abrir Gestão de Máquinas Segregadas (Local 0013) em nova aba">
+                    <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; white-space: nowrap;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                        🛠️ Segregados ↗
+                    </span>
+                    <span id="segregated-menu-badge" style="display: none; flex-shrink: 0; background: #f97316; color: #fff; font-size: 0.68rem; font-weight: 900; padding: 1px 6px; border-radius: 999px;">0</span>
+                </button>
+            </li>
             <li class="nav-item" id="menu-fleet-manager" onclick="window.open('/frota', '_blank')" style="display: none;">
                 <button style="color: #34d399; font-weight: 700;" title="Abrir Central de Gestão de Frota em nova aba">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2"/><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/></svg>
@@ -9805,6 +9814,13 @@
             if (canAccessParts) {
                 refreshPartsModuleBadge();
             }
+            const menuSegregatedManager = document.getElementById('menu-segregated-manager');
+            if (menuSegregatedManager) {
+                menuSegregatedManager.style.display = canAccessParts ? 'block' : 'none';
+            }
+            if (canAccessParts) {
+                refreshSegregatedModuleBadge();
+            }
             
             // If active tab gets hidden, switch to dashboard
             const activeTab = document.querySelector('.nav-item.active');
@@ -9835,6 +9851,28 @@
                         el.style.display = 'none';
                     }
                 });
+            } catch (e) {}
+        }
+
+        async function refreshSegregatedModuleBadge() {
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                if (!token) return;
+                const res = await fetch('/api/segregated/badge-summary', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const cnt = (data && data.my_badge) ? parseInt(data.my_badge) : 0;
+                const el = document.getElementById('segregated-menu-badge');
+                if (!el) return;
+                if (cnt > 0) {
+                    el.textContent = cnt;
+                    el.style.background = data.has_urgent_auth ? '#ec4899' : '#f97316';
+                    el.style.display = 'inline-block';
+                } else {
+                    el.style.display = 'none';
+                }
             } catch (e) {}
         }
 
@@ -35507,11 +35545,12 @@ function renderKanban() {
                     card.innerHTML = `
                         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
                             <div>
-                                <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                                     <span style="font-size: 1.15rem; font-weight: 800; color: #38bdf8;">${escapeProjectHtml(item.sku)}</span>
                                     <span style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 0.72rem; padding: 2px 8px; border-radius: 12px; font-weight: bold;">
                                         Total no Pipeline: ${item.total_pipeline_qty} un.
                                     </span>
+                                    ${(item.segregated_qty || 0) > 0 ? `<span onclick="window.open('/segregados', '_blank')" style="cursor: pointer; background: rgba(249, 115, 22, 0.18); border: 1px solid rgba(251, 146, 60, 0.45); color: #fdba74; font-size: 0.72rem; padding: 2px 8px; border-radius: 12px; font-weight: bold;" title="Clique para gerenciar as unidades segregadas no Local 0013">🛠️ Segregado (0013): ${Math.round(item.segregated_qty)} un. ↗</span>` : ''}
                                 </div>
                                 <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 2px;">${escapeProjectHtml(item.description || item.sku)}</div>
                             </div>
