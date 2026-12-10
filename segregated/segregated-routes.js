@@ -532,6 +532,12 @@ module.exports = function registerSegregatedModule({
                 workshop_notes TEXT,
                 release_authorized_by TEXT,
                 release_authorized_at TEXT,
+                release_destination TEXT,
+                release_condition_notes TEXT,
+                qty_recovered_new REAL NOT NULL DEFAULT 0,
+                qty_recovered_showroom REAL NOT NULL DEFAULT 0,
+                recovered_new_brl REAL NOT NULL DEFAULT 0,
+                recovered_showroom_brl REAL NOT NULL DEFAULT 0,
                 linked_parts_req_id INTEGER,
                 linked_parts_req_code TEXT,
                 linked_po_or_container TEXT,
@@ -544,6 +550,33 @@ module.exports = function registerSegregatedModule({
             )`);
             segDb.run(`CREATE INDEX IF NOT EXISTS idx_seg_stage ON segregated_machines(stage)`);
             segDb.run(`CREATE INDEX IF NOT EXISTS idx_seg_sku ON segregated_machines(erp_sku)`);
+
+            // Migrações idempotentes para bancos já existentes (Avaliação Patrícia: Máquina Nova vs Show Room Local 0014)
+            segDb.run(`ALTER TABLE segregated_machines ADD COLUMN release_destination TEXT`, () => {});
+            segDb.run(`ALTER TABLE segregated_machines ADD COLUMN release_condition_notes TEXT`, () => {});
+            segDb.run(`ALTER TABLE segregated_machines ADD COLUMN qty_recovered_new REAL NOT NULL DEFAULT 0`, () => {});
+            segDb.run(`ALTER TABLE segregated_machines ADD COLUMN qty_recovered_showroom REAL NOT NULL DEFAULT 0`, () => {});
+            segDb.run(`ALTER TABLE segregated_machines ADD COLUMN recovered_new_brl REAL NOT NULL DEFAULT 0`, () => {});
+            segDb.run(`ALTER TABLE segregated_machines ADD COLUMN recovered_showroom_brl REAL NOT NULL DEFAULT 0`, () => {});
+
+            segDb.run(`CREATE TABLE IF NOT EXISTS segregated_releases (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                machine_id INTEGER NOT NULL,
+                seg_code TEXT NOT NULL,
+                erp_sku TEXT NOT NULL,
+                machine_name TEXT NOT NULL,
+                qty_released REAL NOT NULL,
+                unit_cost_brl REAL NOT NULL DEFAULT 0,
+                total_value_brl REAL NOT NULL DEFAULT 0,
+                destination TEXT NOT NULL,
+                target_erp_warehouse TEXT NOT NULL,
+                condition_notes TEXT,
+                erp_transfer_note TEXT,
+                authorized_by TEXT NOT NULL,
+                authorized_at TEXT NOT NULL,
+                FOREIGN KEY(machine_id) REFERENCES segregated_machines(id) ON DELETE CASCADE
+            )`);
+            segDb.run(`CREATE INDEX IF NOT EXISTS idx_seg_rel_mach ON segregated_releases(machine_id)`);
 
             segDb.run(`CREATE TABLE IF NOT EXISTS segregated_missing_parts (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -960,6 +993,10 @@ module.exports = function registerSegregatedModule({
         let frozenValueBrl = 0;
         let recoveredUnits = 0;
         let recoveredValueBrl = 0;
+        let recoveredNewUnits = 0;
+        let recoveredShowroomUnits = 0;
+        let recoveredNewBrl = 0;
+        let recoveredShowroomBrl = 0;
         let zeroCostCards = 0;
         let pendingPatriciaAuth = 0;
         let pendingDiagnosisCards = 0;
@@ -978,6 +1015,10 @@ module.exports = function registerSegregatedModule({
 
             recoveredUnits += parseFloat(m.qty_recovered) || 0;
             recoveredValueBrl += parseFloat(m.recovered_value_brl) || 0;
+            recoveredNewUnits += parseFloat(m.qty_recovered_new) || 0;
+            recoveredShowroomUnits += parseFloat(m.qty_recovered_showroom) || 0;
+            recoveredNewBrl += parseFloat(m.recovered_new_brl) || 0;
+            recoveredShowroomBrl += parseFloat(m.recovered_showroom_brl) || 0;
 
             const isClosed = m.stage === '4_RECOMPOSTA_ESTOQUE' || m.stage === '5_RECUSADA_CANCELADA' || m.qty_segregated <= 0;
             if (!isClosed) {
@@ -1020,6 +1061,10 @@ module.exports = function registerSegregatedModule({
                 frozen_value_brl: +frozenValueBrl.toFixed(2),
                 recovered_units: +recoveredUnits.toFixed(2),
                 recovered_value_brl: +recoveredValueBrl.toFixed(2),
+                recovered_new_units: +recoveredNewUnits.toFixed(2),
+                recovered_showroom_units: +recoveredShowroomUnits.toFixed(2),
+                recovered_new_brl: +recoveredNewBrl.toFixed(2),
+                recovered_showroom_brl: +recoveredShowroomBrl.toFixed(2),
                 zero_cost_cards: zeroCostCards,
                 pending_patricia_auth: pendingPatriciaAuth,
                 pending_diagnosis_cards: pendingDiagnosisCards,
@@ -1044,12 +1089,14 @@ module.exports = function registerSegregatedModule({
 
         await syncLivePartsStatusForMachines([machine]);
         const missingParts = await sAll('SELECT * FROM segregated_missing_parts WHERE machine_id = ? ORDER BY id ASC', [machine.id]);
+        const releases = await sAll('SELECT * FROM segregated_releases WHERE machine_id = ? ORDER BY id DESC', [machine.id]);
         const timeline = await sAll('SELECT * FROM segregated_timeline WHERE machine_id = ? ORDER BY id DESC', [machine.id]);
         const canAuth = await canAuthorizeSegregation(req.user);
 
         res.json({
             machine,
             missing_parts: missingParts,
+            releases,
             timeline,
             permissions: {
                 can_authorize: canAuth,
@@ -1719,10 +1766,10 @@ module.exports = function registerSegregatedModule({
         res.json({ success: true });
     }));
 
-    // 17. Autorizar Baixa / Retorno ao Estoque Vendável (Total ou Parcial — Exclusivo Patrícia + Master Admins)
+    // 17. Autorizar Baixa / Retorno ao Estoque com Avaliação Obrigatória da Patrícia: Máquina Nova vs Show Room (Local 0014)
     router.post('/machines/:id/release-to-stock', authenticateToken, asyncSafe(async (req, res) => {
         if (!(await canAuthorizeSegregation(req.user))) {
-            return res.status(403).json({ error: 'Acesso restrito: Somente a Patrícia (ou Diretoria/Admin) pode autorizar a baixa e retorno da máquina do Local 0013 para o estoque vendável.' });
+            return res.status(403).json({ error: 'Acesso restrito: Somente a Patrícia (ou Diretoria/Admin) pode autorizar e classificar o retorno da máquina do Local 0013.' });
         }
         return withMachineLock(req.params.id, async () => {
             const machine = await sGet('SELECT * FROM segregated_machines WHERE id = ?', [req.params.id]);
@@ -1731,21 +1778,58 @@ module.exports = function registerSegregatedModule({
                 return res.status(400).json({ error: 'Esta máquina já foi 100% liberada do Local 0013.' });
             }
 
-            const { qty_released, erp_transfer_note = '' } = req.body;
+            const {
+                qty_released,
+                release_destination,
+                condition_notes = '',
+                erp_transfer_note = ''
+            } = req.body;
+
+            if (!release_destination || !['ESTOQUE_NOVA', 'SHOWROOM_0014'].includes(release_destination)) {
+                return res.status(400).json({
+                    error: 'Avaliação obrigatória da Patrícia: Selecione se a máquina volta para o "Estoque de Máquinas Novas" ou para "Máquina de Show Room (Local 0014)".'
+                });
+            }
+            const cleanCondNotes = String(condition_notes || '').trim();
+            if (release_destination === 'SHOWROOM_0014' && !cleanCondNotes) {
+                return res.status(400).json({
+                    error: 'Ao classificar como "Máquina de Show Room (Local 0014)", informe brevemente o detalhe estético observado (ex: pequenos riscos na carenagem / marcas de armazenagem).'
+                });
+            }
+
+            const isShowroom = release_destination === 'SHOWROOM_0014';
+            const targetErpWarehouse = isShowroom ? '0014' : 'ESTOQUE_NOVAS';
+            const destLabel = isShowroom
+                ? '🏷️ Máquina de Show Room (Transferir p/ Local 0014 no ERP)'
+                : '📦 Estoque de Máquinas Novas (Venda como Nova)';
+
             const releaseQty = Math.min(machine.qty_segregated, Math.max(1, parseFloat(qty_released) || machine.qty_segregated));
             const remQty = +(machine.qty_segregated - releaseQty).toFixed(2);
             const newRecoveredQty = +(machine.qty_recovered + releaseQty).toFixed(2);
             const addedRecoveredVal = +(releaseQty * machine.unit_cost_brl).toFixed(2);
             const newRecoveredVal = +(machine.recovered_value_brl + addedRecoveredVal).toFixed(2);
             const remTotalCost = +(remQty * machine.unit_cost_brl).toFixed(2);
-            const now = new Date().toISOString();
 
+            const newRecNewQty = +((parseFloat(machine.qty_recovered_new) || 0) + (isShowroom ? 0 : releaseQty)).toFixed(2);
+            const newRecShowQty = +((parseFloat(machine.qty_recovered_showroom) || 0) + (isShowroom ? releaseQty : 0)).toFixed(2);
+            const newRecNewBrl = +((parseFloat(machine.recovered_new_brl) || 0) + (isShowroom ? 0 : addedRecoveredVal)).toFixed(2);
+            const newRecShowBrl = +((parseFloat(machine.recovered_showroom_brl) || 0) + (isShowroom ? addedRecoveredVal : 0)).toFixed(2);
+
+            const now = new Date().toISOString();
             const isFullyReleased = remQty <= 0;
             const nextStage = isFullyReleased ? '4_RECOMPOSTA_ESTOQUE' : machine.stage;
+
+            // Se houve liberações parciais mistas (ex: 1 Nova e 1 Show Room 0014), marca MISTO_NOVA_E_0014 no card consolidado
+            let effectiveCardDest = release_destination;
+            if (newRecNewQty > 0 && newRecShowQty > 0) {
+                effectiveCardDest = 'MISTO_NOVA_E_0014';
+            }
 
             await sRun(
                 `UPDATE segregated_machines
                  SET qty_segregated = ?, qty_recovered = ?, total_cost_brl = ?, recovered_value_brl = ?,
+                     qty_recovered_new = ?, qty_recovered_showroom = ?, recovered_new_brl = ?, recovered_showroom_brl = ?,
+                     release_destination = ?, release_condition_notes = COALESCE(NULLIF(?, ''), release_condition_notes),
                      stage = ?, release_authorized_by = ?, release_authorized_at = ?,
                      workshop_ready_at = CASE WHEN ? = 1 THEN workshop_ready_at ELSE NULL END,
                      stage_entry_at = CASE WHEN ? = 1 THEN ? ELSE stage_entry_at END,
@@ -1756,6 +1840,12 @@ module.exports = function registerSegregatedModule({
                     newRecoveredQty,
                     remTotalCost,
                     newRecoveredVal,
+                    newRecNewQty,
+                    newRecShowQty,
+                    newRecNewBrl,
+                    newRecShowBrl,
+                    effectiveCardDest,
+                    cleanCondNotes,
                     nextStage,
                     getFriendlyUserName(req.user.username),
                     now,
@@ -1764,6 +1854,30 @@ module.exports = function registerSegregatedModule({
                     now,
                     now,
                     machine.id
+                ]
+            );
+
+            await sRun(
+                `INSERT INTO segregated_releases (
+                    machine_id, seg_code, erp_sku, machine_name,
+                    qty_released, unit_cost_brl, total_value_brl,
+                    destination, target_erp_warehouse, condition_notes, erp_transfer_note,
+                    authorized_by, authorized_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    machine.id,
+                    machine.seg_code,
+                    machine.erp_sku,
+                    machine.machine_name,
+                    releaseQty,
+                    machine.unit_cost_brl,
+                    addedRecoveredVal,
+                    release_destination,
+                    targetErpWarehouse,
+                    cleanCondNotes,
+                    String(erp_transfer_note || '').trim(),
+                    getFriendlyUserName(req.user.username),
+                    now
                 ]
             );
 
@@ -1779,12 +1893,18 @@ module.exports = function registerSegregatedModule({
             await addSegTimeline(
                 machine.id,
                 req.user,
-                'RELEASED_TO_STOCK',
-                `🟢 ${releaseQty} un. RECOMPOSTA(S) E LIBERADA(S) do Local 0013 para o estoque vendável por ${getFriendlyUserName(req.user.username)} (Capital recuperado: R$ ${addedRecoveredVal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})${remQty > 0 ? ` • Saldo restante no Segregado: ${remQty} un.` : ''}.${erp_transfer_note ? ' Doc/Transf. ERP: ' + erp_transfer_note : ''}`
+                isShowroom ? 'RELEASED_SHOWROOM_0014' : 'RELEASED_NEW_STOCK',
+                `${isShowroom ? '🏷️' : '🟢'} ${releaseQty} un. LIBERADA(S) do Local 0013 por ${getFriendlyUserName(req.user.username)} ➔ Destino avaliado: ${destLabel} (Valor: R$ ${addedRecoveredVal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })})${cleanCondNotes ? ` • Avaliação estética: "${cleanCondNotes}"` : ''}${remQty > 0 ? ` • Saldo restante no Local 0013: ${remQty} un.` : ''}.${erp_transfer_note ? ' Transf. ERP: ' + erp_transfer_note : ''}`
             );
 
             await refreshCachedSkuSegregatedMap();
-            return res.json({ success: true, fully_released: isFullyReleased, remaining_qty: remQty });
+            return res.json({
+                success: true,
+                fully_released: isFullyReleased,
+                remaining_qty: remQty,
+                release_destination,
+                target_erp_warehouse: targetErpWarehouse
+            });
         });
     }));
 
@@ -1797,6 +1917,11 @@ module.exports = function registerSegregatedModule({
         const validStages = ['0_AGUARDANDO_PATRICIA', '1_DIAGNOSTICO_PECAS', '2_AGUARDANDO_CHEGADA', '3_PECA_NA_CASA_OFICINA', '4_RECOMPOSTA_ESTOQUE'];
         if (!validStages.includes(target_stage)) {
             return res.status(400).json({ error: 'Etapa inválida.' });
+        }
+        if (target_stage === '4_RECOMPOSTA_ESTOQUE') {
+            return res.status(400).json({
+                error: 'Para concluir e tirar do Local 0013, utilize o Passo B de Baixa da Patrícia (escolhendo obrigatoriamente entre Máquina Nova ou Show Room Local 0014).'
+            });
         }
 
         const canAuth = await canAuthorizeSegregation(req.user);
