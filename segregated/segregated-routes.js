@@ -245,6 +245,26 @@ module.exports = function registerSegregatedModule({
                     });
                 }
             }
+            if (fs.existsSync(SEED_0013_CSV_PATH)) {
+                const csvText = fs.readFileSync(SEED_0013_CSV_PATH, 'utf8');
+                const seedItems = parseErp0013SheetBuffer(csvText, true);
+                seedItems.forEach((it) => {
+                    const sku = String(it.erp_sku || '').trim();
+                    if (!sku) return;
+                    const key = sku.toUpperCase();
+                    const existing = erpSkusIndex[key] || {};
+                    erpSkusIndex[key] = {
+                        sku: existing.sku || sku,
+                        name: existing.name || String(it.machine_name || '').trim(),
+                        vendorCode: existing.vendorCode || String(it.vendor_model || '').trim(),
+                        manufacturer: existing.manufacturer || String(it.manufacturer || '').trim(),
+                        ncm: existing.ncm || (skuNcmMap && skuNcmMap[sku]) || '',
+                        unit: existing.unit || String(it.unit || 'UN').trim(),
+                        unitCost: it.unit_cost_brl || existing.unitCost || 0,
+                        shelfAddress: it.shelf_address || existing.shelfAddress || ''
+                    };
+                });
+            }
         } catch (e) {
             console.warn('[SEGREGADOS SKU INDEX] Aviso ao indexar skus:', e.message);
         }
@@ -950,19 +970,29 @@ module.exports = function registerSegregatedModule({
         });
     }));
 
-    // 3. Autocomplete de SKUs do ERP (1.063 itens do skus.csv)
+    // 3. Autocomplete de SKUs do ERP (catálogo completo skus.csv + products.json + Local 0013)
     router.get('/skus-lookup', authenticateToken, asyncSafe(async (req, res) => {
-        const q = String(req.query.q || '').toLowerCase().trim();
+        const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        const q = norm(req.query.q || '');
+        const wantAll = req.query.all === '1' || req.query.all === 'true';
+        const maxLimit = wantAll ? 5000 : Math.min(Math.max(parseInt(req.query.limit, 10) || 60, 10), 5000);
         const all = Object.values(erpSkusIndex);
+
         if (!q) {
-            return res.json(all.slice(0, 40));
+            const sorted = all.slice().sort((a, b) => {
+                const aMach = /^PA(?:MQ|AC)/i.test(a.sku) ? 0 : 1;
+                const bMach = /^PA(?:MQ|AC)/i.test(b.sku) ? 0 : 1;
+                if (aMach !== bMach) return aMach - bMach;
+                return a.sku.localeCompare(b.sku);
+            });
+            return res.json(sorted.slice(0, maxLimit));
         }
-        const matches = all.filter(it =>
-            it.sku.toLowerCase().includes(q) ||
-            it.name.toLowerCase().includes(q) ||
-            (it.vendorCode && it.vendorCode.toLowerCase().includes(q)) ||
-            (it.manufacturer && it.manufacturer.toLowerCase().includes(q))
-        ).slice(0, 40);
+
+        const tokens = q.split(/\s+/).filter(Boolean);
+        const matches = all.filter((it) => {
+            const hay = norm(`${it.sku} ${it.name} ${it.vendorCode || ''} ${it.manufacturer || ''}`);
+            return tokens.every(t => hay.includes(t));
+        }).slice(0, maxLimit);
         res.json(matches);
     }));
 

@@ -428,6 +428,98 @@
             .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
         }
 
+        /* Combobox pesquisável de SKU (Modal Solicitar Retirada / Segregar) */
+        .sku-picker-wrap { position: relative; }
+        .sku-trigger-box { position: relative; display: flex; align-items: center; }
+        .sku-trigger-box .form-control { width: 100%; padding-right: 34px; cursor: pointer; }
+        .sku-trigger-btn {
+            position: absolute;
+            right: 5px;
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 0.85rem;
+            padding: 4px 6px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .sku-trigger-btn:hover { color: #f8fafc; background: rgba(255,255,255,0.08); }
+        .sku-dropdown {
+            display: none;
+            position: absolute;
+            top: calc(100% + 5px);
+            left: 0;
+            width: min(680px, calc(100vw - 64px));
+            background: #0f172a;
+            border: 1.5px solid #fb923c;
+            border-radius: 10px;
+            box-shadow: 0 22px 55px rgba(0,0,0,0.88);
+            z-index: 1200;
+            overflow: hidden;
+        }
+        .sku-dropdown.open { display: block; }
+        .sku-search-head {
+            padding: 10px 12px;
+            background: #151c2c;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .sku-search-input-wrap { position: relative; display: flex; align-items: center; }
+        .sku-search-icon { position: absolute; left: 10px; font-size: 0.84rem; pointer-events: none; }
+        .sku-search-input {
+            width: 100%;
+            background: #0b0f19;
+            border: 1px solid #38bdf8;
+            color: #f8fafc;
+            border-radius: 7px;
+            padding: 8px 30px 8px 32px;
+            font-size: 0.8rem;
+            outline: none;
+        }
+        .sku-search-input:focus {
+            border-color: #fb923c;
+            box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.22);
+        }
+        .sku-search-clear {
+            position: absolute;
+            right: 7px;
+            background: none;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 0.82rem;
+            padding: 2px 5px;
+        }
+        .sku-search-clear:hover { color: #f8fafc; }
+        .sku-search-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 0.68rem;
+            color: var(--muted);
+        }
+        .sku-results-list { max-height: 245px; overflow-y: auto; }
+        .sku-opt-item {
+            padding: 8px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            transition: background 0.1s ease;
+        }
+        .sku-opt-item:hover, .sku-opt-item.highlighted { background: rgba(249, 115, 22, 0.18); }
+        .sku-opt-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .sku-opt-name { font-size: 0.78rem; font-weight: 700; color: #f8fafc; flex: 1; min-width: 180px; }
+        .sku-opt-sub { font-size: 0.69rem; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
         .status-badge {
             display: inline-flex;
             align-items: center;
@@ -689,9 +781,28 @@
                 <div class="section-box">
                     <div class="section-title" style="color:#fb923c;">1. Máquina Doadora (De onde a peça será retirada)</div>
                     <div class="grid-3" style="margin-bottom:10px;">
-                        <div class="fg">
+                        <div class="fg sku-picker-wrap" id="ns-sku-picker-wrap">
                             <label>SKU ERP da Máquina *</label>
-                            <input type="text" id="ns-sku" list="erp-skus-datalist" class="form-control" placeholder="Ex: PAMQSLSA017" required oninput="onNewSegSkuInput(this.value)">
+                            <div class="sku-trigger-box">
+                                <input type="text" id="ns-sku" class="form-control" placeholder="Clique p/ pesquisar item ou SKU..." autocomplete="off" required
+                                    onclick="openNewSegSkuDropdown()" oninput="onNewSegSkuInput(this.value)" onkeydown="onNewSegSkuTriggerKeyDown(event)">
+                                <button type="button" class="sku-trigger-btn" onclick="toggleNewSegSkuDropdown(event)" title="Pesquisar item por nome, modelo ou SKU">🔍</button>
+                            </div>
+                            <div class="sku-dropdown" id="ns-sku-dropdown">
+                                <div class="sku-search-head">
+                                    <div class="sku-search-input-wrap">
+                                        <span class="sku-search-icon">🔍</span>
+                                        <input type="text" id="ns-sku-search" class="sku-search-input" placeholder="Pesquisar por nome da máquina, modelo (ex: DP150, FXJ), SKU ou fabricante..." autocomplete="off"
+                                            oninput="renderNewSegSkuResults(this.value)" onkeydown="onNewSegSkuSearchKeyDown(event)">
+                                        <button type="button" class="sku-search-clear" onclick="clearNewSegSkuSearch(event)" title="Limpar filtro">✕</button>
+                                    </div>
+                                    <div class="sku-search-meta">
+                                        <span id="ns-sku-count-label">Digite acima para filtrar o catálogo ERP</span>
+                                        <span>↑↓ navegar • Enter selecionar • Esc fechar</span>
+                                    </div>
+                                </div>
+                                <div class="sku-results-list" id="ns-sku-results"></div>
+                            </div>
                         </div>
                         <div class="fg" style="grid-column: span 2;">
                             <label>Descrição da Máquina *</label>
@@ -916,37 +1027,309 @@
 
         async function preloadSkusDatalist() {
             try {
-                erpSkuCache = await api('/api/segregated/skus-lookup?q=');
+                erpSkuCache = await api('/api/segregated/skus-lookup?all=1');
                 const dl = document.getElementById('erp-skus-datalist');
-                dl.innerHTML = erpSkuCache.map(s => `<option value="${esc(s.sku)}">${esc(s.name)} (${esc(s.manufacturer || '')})</option>`).join('');
+                if (dl) {
+                    dl.innerHTML = erpSkuCache.slice(0, 300).map(s => `<option value="${esc(s.sku)}">${esc(s.name)} (${esc(s.manufacturer || '')})</option>`).join('');
+                }
+                const dd = document.getElementById('ns-sku-dropdown');
+                if (dd && dd.classList.contains('open')) {
+                    renderNewSegSkuResults(document.getElementById('ns-sku-search')?.value || '');
+                }
             } catch (e) {}
         }
 
-        let skuLookupTimer = null;
-        function onNewSegSkuInput(val) {
-            const clean = String(val || '').trim().toUpperCase();
-            const hit = erpSkuCache.find(s => s.sku.toUpperCase() === clean);
-            if (hit) {
-                document.getElementById('ns-name').value = hit.name || '';
-                document.getElementById('ns-vendor').value = hit.vendorCode || '';
-                document.getElementById('ns-manuf').value = hit.manufacturer || '';
+        function normSkuSearch(str) {
+            return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        }
+
+        function getMergedErpCatalog() {
+            const bySku = new Map();
+            (erpSkuCache || []).forEach(it => {
+                if (!it || !it.sku) return;
+                bySku.set(it.sku.toUpperCase(), Object.assign({}, it));
+            });
+            (allMachines || []).forEach(m => {
+                if (!m || !m.erp_sku) return;
+                const key = m.erp_sku.toUpperCase();
+                const cur = bySku.get(key) || { sku: m.erp_sku };
+                bySku.set(key, {
+                    sku: cur.sku || m.erp_sku,
+                    name: cur.name || m.machine_name || '',
+                    vendorCode: cur.vendorCode || m.vendor_model || '',
+                    manufacturer: cur.manufacturer || m.manufacturer || '',
+                    unitCost: (parseFloat(m.unit_cost_brl) || 0) || cur.unitCost || 0,
+                    shelfAddress: m.shelf_address || cur.shelfAddress || '',
+                    inLocal0013: m.stage !== '4_RECOMPOSTA_ESTOQUE'
+                });
+            });
+            return Array.from(bySku.values());
+        }
+
+        let nsSkuFilteredItems = [];
+        let nsSkuHighlightIdx = 0;
+
+        function applySelectedCatalogSku(hit) {
+            if (!hit) return;
+            document.getElementById('ns-sku').value = hit.sku || '';
+            if (hit.name) document.getElementById('ns-name').value = hit.name;
+            document.getElementById('ns-vendor').value = hit.vendorCode || '';
+            document.getElementById('ns-manuf').value = hit.manufacturer || '';
+            const addrInp = document.getElementById('ns-addr');
+            if (addrInp && !addrInp.value.trim() && hit.shelfAddress) {
+                addrInp.value = hit.shelfAddress;
+            }
+            const costInp = document.getElementById('ns-cost');
+            if (costInp && (parseFloat(costInp.value) || 0) <= 0 && (parseFloat(hit.unitCost) || 0) > 0) {
+                costInp.value = (Math.round(parseFloat(hit.unitCost) * 100) / 100).toFixed(2);
+            }
+        }
+
+        function openNewSegSkuDropdown(initialFilter) {
+            const dd = document.getElementById('ns-sku-dropdown');
+            if (!dd) return;
+            const wasOpen = dd.classList.contains('open');
+            dd.classList.add('open');
+            if (!erpSkuCache || erpSkuCache.length <= 40) {
+                preloadSkusDatalist();
+            }
+            const searchInp = document.getElementById('ns-sku-search');
+            if (searchInp) {
+                if (typeof initialFilter === 'string') {
+                    searchInp.value = initialFilter;
+                }
+                renderNewSegSkuResults(searchInp.value);
+                if (!wasOpen) {
+                    setTimeout(() => {
+                        searchInp.focus();
+                        searchInp.select();
+                    }, 15);
+                }
+            }
+        }
+
+        function closeNewSegSkuDropdown() {
+            const dd = document.getElementById('ns-sku-dropdown');
+            if (dd) dd.classList.remove('open');
+        }
+
+        function toggleNewSegSkuDropdown(e) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            const dd = document.getElementById('ns-sku-dropdown');
+            if (dd && dd.classList.contains('open')) {
+                closeNewSegSkuDropdown();
+            } else {
+                openNewSegSkuDropdown('');
+            }
+        }
+
+        function clearNewSegSkuSearch(e) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            const searchInp = document.getElementById('ns-sku-search');
+            if (searchInp) {
+                searchInp.value = '';
+                renderNewSegSkuResults('');
+                searchInp.focus();
+            }
+        }
+
+        function renderNewSegSkuResults(queryStr) {
+            const listEl = document.getElementById('ns-sku-results');
+            const countEl = document.getElementById('ns-sku-count-label');
+            if (!listEl) return;
+
+            const catalog = getMergedErpCatalog();
+            const qNorm = normSkuSearch(queryStr);
+            const tokens = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
+
+            let matches = [];
+            if (tokens.length === 0) {
+                matches = catalog.slice().sort((a, b) => {
+                    const aMach = /^PA(?:MQ|AC)/i.test(a.sku) ? 0 : 1;
+                    const bMach = /^PA(?:MQ|AC)/i.test(b.sku) ? 0 : 1;
+                    if (aMach !== bMach) return aMach - bMach;
+                    return (a.name || a.sku).localeCompare(b.name || b.sku);
+                });
+            } else {
+                matches = catalog
+                    .map(it => {
+                        const skuN = normSkuSearch(it.sku);
+                        const nameN = normSkuSearch(it.name);
+                        const vendN = normSkuSearch(it.vendorCode);
+                        const manufN = normSkuSearch(it.manufacturer);
+                        const hay = `${skuN} ${nameN} ${vendN} ${manufN}`;
+                        if (!tokens.every(t => hay.includes(t))) return null;
+                        let score = 10;
+                        if (skuN === qNorm || (vendN && vendN === qNorm)) score = 0;
+                        else if (skuN.startsWith(qNorm) || (vendN && vendN.startsWith(qNorm))) score = 1;
+                        else if (nameN.startsWith(qNorm)) score = 2;
+                        else if (/^PA(?:MQ|AC)/i.test(it.sku)) score = 4;
+                        return { it, score };
+                    })
+                    .filter(Boolean)
+                    .sort((a, b) => a.score - b.score || (a.it.name || '').localeCompare(b.it.name || ''))
+                    .map(x => x.it);
+            }
+
+            const totalMatches = matches.length;
+            nsSkuFilteredItems = matches.slice(0, 80);
+            nsSkuHighlightIdx = 0;
+
+            if (countEl) {
+                countEl.textContent = tokens.length > 0
+                    ? `${totalMatches} item(ns) encontrado(s) de ${catalog.length} no ERP`
+                    : `Catálogo ERP carregado (${catalog.length} itens) — digite para filtrar`;
+            }
+
+            const rawTrimmed = String(queryStr || '').trim();
+            const manualOptionHtml = rawTrimmed
+                ? `<div class="sku-opt-item" style="background:rgba(14,165,233,0.08);" onclick="useManualNewSegSkuFromSearch()">
+                       <div class="sku-opt-top">
+                           <span class="sku-pill" style="border-color:#38bdf8; color:#7dd3fc;">✍️ ${esc(rawTrimmed.toUpperCase())}</span>
+                           <span class="sku-opt-name" style="font-weight:600; color:#bae6fd;">Usar código "${esc(rawTrimmed.toUpperCase())}" digitado manualmente</span>
+                       </div>
+                   </div>`
+                : '';
+
+            if (nsSkuFilteredItems.length === 0) {
+                listEl.innerHTML = `
+                    <div style="padding:14px 12px; text-align:center; color:var(--muted); font-size:0.76rem;">
+                        Nenhum item do catálogo encontrado para <strong>"${esc(rawTrimmed)}"</strong>.
+                    </div>
+                    ${manualOptionHtml}
+                `;
                 return;
             }
+
+            listEl.innerHTML = nsSkuFilteredItems.map((it, idx) => {
+                const subParts = [];
+                if (it.vendorCode) subParts.push(`<span>🏭 Cód. Fábrica: <strong style="color:#cbd5e1;">${esc(it.vendorCode)}</strong></span>`);
+                if (it.manufacturer) subParts.push(`<span>• ${esc(it.manufacturer)}</span>`);
+                if (it.shelfAddress) subParts.push(`<span style="color:#fbbf24;">📍 0013: ${esc(it.shelfAddress)}</span>`);
+                if ((parseFloat(it.unitCost) || 0) > 0) subParts.push(`<span style="color:#86efac;">• ${fmtBrl(it.unitCost)}</span>`);
+
+                return `
+                    <div class="sku-opt-item ${idx === 0 ? 'highlighted' : ''}" data-idx="${idx}" onclick="selectNewSegSkuByIndex(${idx})">
+                        <div class="sku-opt-top">
+                            <span class="sku-pill">${esc(it.sku)}</span>
+                            <span class="sku-opt-name">${esc(it.name || '(Sem descrição)')}</span>
+                        </div>
+                        ${subParts.length > 0 ? `<div class="sku-opt-sub">${subParts.join(' ')}</div>` : ''}
+                    </div>
+                `;
+            }).join('') + (totalMatches === 0 ? '' : manualOptionHtml);
+        }
+
+        function updateNewSegSkuHighlight() {
+            const listEl = document.getElementById('ns-sku-results');
+            if (!listEl) return;
+            const rows = listEl.querySelectorAll('.sku-opt-item[data-idx]');
+            rows.forEach((r, i) => {
+                if (i === nsSkuHighlightIdx) {
+                    r.classList.add('highlighted');
+                    r.scrollIntoView({ block: 'nearest' });
+                } else {
+                    r.classList.remove('highlighted');
+                }
+            });
+        }
+
+        function selectNewSegSkuByIndex(idx) {
+            const hit = nsSkuFilteredItems[idx];
+            if (!hit) return;
+            applySelectedCatalogSku(hit);
+            closeNewSegSkuDropdown();
+        }
+
+        function useManualNewSegSku(code) {
+            document.getElementById('ns-sku').value = code;
+            closeNewSegSkuDropdown();
+            document.getElementById('ns-name')?.focus();
+        }
+
+        function useManualNewSegSkuFromSearch() {
+            const code = String(document.getElementById('ns-sku-search')?.value || '').trim().toUpperCase();
+            if (code) useManualNewSegSku(code);
+        }
+
+        function onNewSegSkuSearchKeyDown(e) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (nsSkuFilteredItems.length > 0) {
+                    nsSkuHighlightIdx = Math.min(nsSkuHighlightIdx + 1, nsSkuFilteredItems.length - 1);
+                    updateNewSegSkuHighlight();
+                }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (nsSkuFilteredItems.length > 0) {
+                    nsSkuHighlightIdx = Math.max(nsSkuHighlightIdx - 1, 0);
+                    updateNewSegSkuHighlight();
+                }
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (nsSkuFilteredItems.length > 0 && nsSkuFilteredItems[nsSkuHighlightIdx]) {
+                    selectNewSegSkuByIndex(nsSkuHighlightIdx);
+                } else {
+                    const typed = String(e.target.value || '').trim().toUpperCase();
+                    if (typed) useManualNewSegSku(typed);
+                }
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                closeNewSegSkuDropdown();
+            }
+        }
+
+        function onNewSegSkuTriggerKeyDown(e) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                openNewSegSkuDropdown(e.target.value || '');
+            } else if (e.key === 'Escape') {
+                closeNewSegSkuDropdown();
+            }
+        }
+
+        document.addEventListener('mousedown', (e) => {
+            const wrap = document.getElementById('ns-sku-picker-wrap');
+            if (wrap && !wrap.contains(e.target)) {
+                closeNewSegSkuDropdown();
+            }
+        });
+
+        let skuLookupTimer = null;
+        function onNewSegSkuInput(val) {
+            const raw = String(val || '').trim();
+            const clean = raw.toUpperCase();
+            const catalog = getMergedErpCatalog();
+            const hit = catalog.find(s => s.sku.toUpperCase() === clean);
+            if (hit) {
+                applySelectedCatalogSku(hit);
+            }
+            const dd = document.getElementById('ns-sku-dropdown');
+            if (dd) {
+                dd.classList.add('open');
+                const searchInp = document.getElementById('ns-sku-search');
+                if (searchInp) searchInp.value = raw;
+                renderNewSegSkuResults(raw);
+            }
             clearTimeout(skuLookupTimer);
-            if (clean.length >= 3) {
+            if (!hit && clean.length >= 3) {
                 skuLookupTimer = setTimeout(async () => {
                     try {
-                        const res = await api('/api/segregated/skus-lookup?q=' + encodeURIComponent(clean));
+                        const res = await api('/api/segregated/skus-lookup?q=' + encodeURIComponent(raw));
                         res.forEach(item => {
                             if (!erpSkuCache.some(x => x.sku === item.sku)) erpSkuCache.push(item);
                         });
-                        const dl = document.getElementById('erp-skus-datalist');
-                        dl.innerHTML = erpSkuCache.slice(0, 80).map(s => `<option value="${esc(s.sku)}">${esc(s.name)} (${esc(s.manufacturer || '')})</option>`).join('');
                         const exact = res.find(s => s.sku.toUpperCase() === clean);
-                        if (exact) {
-                            document.getElementById('ns-name').value = exact.name || '';
-                            document.getElementById('ns-vendor').value = exact.vendorCode || '';
-                            document.getElementById('ns-manuf').value = exact.manufacturer || '';
+                        if (exact) applySelectedCatalogSku(exact);
+                        if (dd && dd.classList.contains('open')) {
+                            renderNewSegSkuResults(document.getElementById('ns-sku-search')?.value || raw);
                         }
                     } catch (e) {}
                 }, 220);
@@ -1301,6 +1684,9 @@
         // MODAL NOVA SEGREGAÇÃO
         function openNewSegregationModal() {
             document.getElementById('ns-sku').value = '';
+            const skuSearchInp = document.getElementById('ns-sku-search');
+            if (skuSearchInp) skuSearchInp.value = '';
+            closeNewSegSkuDropdown();
             document.getElementById('ns-name').value = '';
             document.getElementById('ns-vendor').value = '';
             document.getElementById('ns-manuf').value = '';
