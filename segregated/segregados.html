@@ -2001,6 +2001,9 @@
             const qtyShown = Math.max(1, Math.round(rawQty));
             const tagsCount = Math.min(qtyShown, 100);
             const printedAt = new Date().toLocaleString('pt-BR');
+            const baseOrigin = (window.location && window.location.origin && window.location.origin !== 'null') ? window.location.origin : '';
+            const logoEmblemUrl = `${baseOrigin}/media/tecfag_emblem.png`;
+            const logoTextUrl = `${baseOrigin}/media/tecfag_text.png`;
 
             const rawAddr = String(m.shelf_address || '').trim();
             const splitAddrs = rawAddr ? rawAddr.split('/').map(s => s.trim()).filter(Boolean) : [];
@@ -2065,6 +2068,19 @@
                 tagsHtmlList.push(`
                     <div class="tag-wrap" data-unit="${unitIdx}">
                         <div class="tag">
+                            <div class="tag-header">
+                                <div class="tag-brand">
+                                    <img src="${logoEmblemUrl}" alt="Tecfag" class="tag-logo-emblem">
+                                    <div class="tag-brand-text">
+                                        <img src="${logoTextUrl}" alt="TECFAG" class="tag-logo-wordmark">
+                                        <span>GOVERNANÇA DE ESTOQUE &amp; QUALIDADE • MRP II</span>
+                                    </div>
+                                </div>
+                                <div class="tag-doc-meta">
+                                    <div class="tag-doc-title">ETIQUETA FÍSICA DE CONTROLE</div>
+                                    <div class="tag-doc-sub">LOCAL ERP ${esc(m.erp_warehouse || '0013')} • ${esc(m.seg_code)}${tagsCount > 1 ? ` (UNID. ${unitIdx}/${tagsCount})` : ''}</div>
+                                </div>
+                            </div>
                             <div class="banner">${bannerText}</div>
                             <div class="grid">
                                 <div class="box">
@@ -2136,7 +2152,16 @@
                     .toolbar select { padding: 5px 8px; border-radius: 5px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-size: 12px; }
                     .toolbar button { padding: 6px 13px; border-radius: 6px; border: none; background: ${themeColor}; color: #fff; font-weight: 800; cursor: pointer; font-size: 12px; }
                     .tag-wrap { max-width: 740px; margin: 0 auto 20px; page-break-inside: avoid; break-inside: avoid; }
-                    .tag { background: #fff; border: 4px solid ${themeColor}; border-radius: 10px; padding: 18px 20px; }
+                    .tag { background: #fff; border: 4px solid ${themeColor}; border-radius: 10px; padding: 16px 20px 18px; }
+                    .tag-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 11px; margin-bottom: 12px; border-bottom: 1.5px solid #e2e8f0; }
+                    .tag-brand { display: flex; align-items: center; gap: 10px; }
+                    .tag-logo-emblem { height: 34px; width: auto; display: block; }
+                    .tag-brand-text { display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+                    .tag-logo-wordmark { height: 17px; width: auto; display: block; object-position: left center; }
+                    .tag-brand-text span { font-size: 9px; font-weight: 800; color: #64748b; letter-spacing: 0.6px; line-height: 1; }
+                    .tag-doc-meta { text-align: right; line-height: 1.3; }
+                    .tag-doc-title { font-size: 11px; font-weight: 900; color: #0f172a; letter-spacing: 0.5px; }
+                    .tag-doc-sub { font-size: 11px; font-weight: 700; color: ${themeColor}; }
                     .banner { background: ${themeColor}; color: #fff; padding: 11px 16px; font-size: 19px; font-weight: 900; text-align: center; letter-spacing: 0.6px; border-radius: 6px; margin-bottom: 14px; }
                     .unit-badge { background: ${themeColor}; color: #fff; font-size: 12px; font-weight: 900; padding: 4px 10px; border-radius: 999px; letter-spacing: 0.5px; white-space: nowrap; }
                     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; font-size: 14px; }
@@ -2179,7 +2204,34 @@
                             refreshLastVisible();
                         }
                         refreshLastVisible();
-                        window.onload = function() { setTimeout(function() { window.print(); }, 150); };
+                        (function triggerPrintWhenReady() {
+                            var printed = false;
+                            function doPrint() {
+                                if (printed) return;
+                                printed = true;
+                                setTimeout(function() { window.print(); }, 100);
+                            }
+                            var imgs = Array.prototype.slice.call(document.images || []);
+                            if (imgs.length === 0 || imgs.every(function(img) { return img.complete; })) {
+                                window.addEventListener('load', doPrint);
+                                setTimeout(doPrint, 250);
+                                return;
+                            }
+                            var pending = imgs.length;
+                            function onImgDone() {
+                                pending--;
+                                if (pending <= 0) doPrint();
+                            }
+                            imgs.forEach(function(img) {
+                                if (img.complete) {
+                                    onImgDone();
+                                } else {
+                                    img.addEventListener('load', onImgDone);
+                                    img.addEventListener('error', onImgDone);
+                                }
+                            });
+                            setTimeout(doPrint, 900);
+                        })();
                     <\/script>
                 </body></html>
             `);
