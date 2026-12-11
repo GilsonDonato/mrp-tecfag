@@ -157,12 +157,10 @@ module.exports = function registerSegregatedModule({
     function isMasterAdminUser(user) {
         if (!user) return false;
         const u = String(user.username || '').toLowerCase().trim();
-        const r = String(user.role || '').toUpperCase().trim();
         return (
             u === 'gilson' ||
             u === 'gilson@tecfag.com.br' ||
-            u === 'admin' ||
-            r === 'ALL'
+            u === 'admin'
         );
     }
 
@@ -595,6 +593,7 @@ module.exports = function registerSegregatedModule({
             segDb.run(`ALTER TABLE segregated_machines ADD COLUMN qty_recovered_showroom REAL NOT NULL DEFAULT 0`, () => {});
             segDb.run(`ALTER TABLE segregated_machines ADD COLUMN recovered_new_brl REAL NOT NULL DEFAULT 0`, () => {});
             segDb.run(`ALTER TABLE segregated_machines ADD COLUMN recovered_showroom_brl REAL NOT NULL DEFAULT 0`, () => {});
+            segDb.run(`ALTER TABLE segregated_machines ADD COLUMN auto_order_on_approve INTEGER NOT NULL DEFAULT 1`, () => {});
 
             segDb.run(`CREATE TABLE IF NOT EXISTS segregated_releases (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1192,12 +1191,14 @@ module.exports = function registerSegregatedModule({
         const finalVendor = String(vendor_model || '').trim() || (erpRef ? erpRef.vendorCode : '');
         const finalManuf = String(manufacturer || '').trim() || (erpRef ? erpRef.manufacturer : '');
 
-        const canAuth = await canAuthorizeSegregation(req.user);
         const now = new Date().toISOString();
         const segCode = await generateNextSegCode();
 
-        const authStatus = canAuth ? 'AUTORIZADO' : 'PENDENTE_PATRICIA';
-        const initialStage = canAuth ? '1_DIAGNOSTICO_PECAS' : '0_AGUARDANDO_PATRICIA';
+        // Regra de Governança: Independente de quem abriu a solicitação (inclusive Admin, Márcio ou Patrícia),
+        // todo novo card nasce obrigatoriamente na Etapa 1 (Aguardando Patrícia / Márcio / Admin) para aprovação formal.
+        const authStatus = 'PENDENTE_PATRICIA';
+        const initialStage = '0_AGUARDANDO_PATRICIA';
+        const autoOrderPref = auto_create_parts_req ? 1 : 0;
 
         const ins = await sRun(
             `INSERT INTO segregated_machines (
@@ -1209,8 +1210,8 @@ module.exports = function registerSegregatedModule({
                 withdrawal_reason, beneficiary_client,
                 requested_by, requested_by_display, requested_at,
                 auth_status, authorized_by, authorized_by_display, authorized_at,
-                priority, notes, stage_entry_at, created_at, updated_at
-            ) VALUES (?, ?, 'SOLICITACAO_NOVA', ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?, 'PA', 'UN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                priority, notes, auto_order_on_approve, stage_entry_at, created_at, updated_at
+            ) VALUES (?, ?, 'SOLICITACAO_NOVA', ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0, ?, 'PA', 'UN', ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?)`,
             [
                 segCode,
                 initialStage,
@@ -1231,11 +1232,9 @@ module.exports = function registerSegregatedModule({
                 getFriendlyUserName(req.user.username),
                 now,
                 authStatus,
-                canAuth ? req.user.username : null,
-                canAuth ? getFriendlyUserName(req.user.username) : null,
-                canAuth ? now : null,
                 priority,
                 String(notes || '').trim(),
+                autoOrderPref,
                 now,
                 now,
                 now
@@ -1243,18 +1242,16 @@ module.exports = function registerSegregatedModule({
         );
         const machineId = ins.lastID;
 
-        const insertedParts = [];
         for (const rawP of missing_parts) {
             const pName = String(rawP.part_name_pt || '').trim();
             if (!pName) continue;
-            const pStatus = canAuth ? 'FALTA_COMPRAR' : 'AGUARDANDO_AUTORIZACAO';
-            const pIns = await sRun(
+            await sRun(
                 `INSERT INTO segregated_missing_parts (
                     machine_id, unit_tag, part_erp_sku, part_name_pt, part_vendor_code,
                     category, qty, unit, sourcing_route, part_status,
                     dest_client_or_os, withdrawn_by, withdrawn_at,
                     authorized_by, authorized_at, notes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'AGUARDANDO_AUTORIZACAO', ?, ?, ?, NULL, NULL, ?)`,
                 [
                     machineId,
                     String(rawP.unit_tag || '').trim(),
@@ -1265,61 +1262,20 @@ module.exports = function registerSegregatedModule({
                     Math.max(1, parseFloat(rawP.qty) || 1),
                     rawP.unit || 'UN',
                     rawP.sourcing_route || 'DEFINIR',
-                    pStatus,
                     String(rawP.dest_client_or_os || beneficiary_client || '').trim(),
                     getFriendlyUserName(req.user.username),
                     now,
-                    canAuth ? getFriendlyUserName(req.user.username) : null,
-                    canAuth ? now : null,
                     String(rawP.notes || '').trim()
                 ]
             );
-            insertedParts.push({ id: pIns.lastID, ...rawP, part_name_pt: pName });
         }
 
-        if (canAuth) {
-            await addSegTimeline(
-                machineId,
-                req.user,
-                'AUTHORIZED_CREATE',
-                `✅ Segregação aberta e autorizada por ${getFriendlyUserName(req.user.username)}. Motivo: ${withdrawal_reason || 'Retirada de peça'}${beneficiary_client ? ' • Destino: ' + beneficiary_client : ''}.`
-            );
-            if (auto_create_parts_req && insertedParts.length > 0) {
-                try {
-                    const machineRow = await sGet('SELECT * FROM segregated_machines WHERE id = ?', [machineId]);
-                    const createdReq = await createNativePartsRequestFromSegregated(machineRow, insertedParts, req.user);
-                    if (createdReq) {
-                        await sRun(
-                            `UPDATE segregated_machines
-                             SET stage = '2_AGUARDANDO_CHEGADA', linked_parts_req_id = ?, linked_parts_req_code = ?, stage_entry_at = ?, updated_at = ?
-                             WHERE id = ?`,
-                            [createdReq.requestId, createdReq.reqCode, now, now, machineId]
-                        );
-                        await sRun(
-                            `UPDATE segregated_missing_parts
-                             SET part_status = 'PEDIDO_EM_ANDAMENTO', linked_parts_req_id = ?, linked_parts_req_code = ?
-                             WHERE machine_id = ?`,
-                            [createdReq.requestId, createdReq.reqCode, machineId]
-                        );
-                        await addSegTimeline(
-                            machineId,
-                            req.user,
-                            'PARTS_ORDER_CREATED',
-                            `🛒 Pedido de reposição ${createdReq.reqCode} gerado automaticamente no módulo de Peças & Reposição!`
-                        );
-                    }
-                } catch (pErr) {
-                    console.warn('[SEGREGADOS -> PEÇAS AUTO ERR]:', pErr.message);
-                }
-            }
-        } else {
-            await addSegTimeline(
-                machineId,
-                req.user,
-                'PENDING_PATRICIA',
-                `⏳ Solicitação de retirada aberta por ${getFriendlyUserName(req.user.username)} e enviada para autorização de Patrícia / Márcio Floriano. Destino: ${beneficiary_client || withdrawal_reason || 'Não informado'}.`
-            );
-        }
+        await addSegTimeline(
+            machineId,
+            req.user,
+            'PENDING_PATRICIA',
+            `⏳ Solicitação de retirada aberta por ${getFriendlyUserName(req.user.username)} e posicionada na Etapa 1 (Aguardando Autorização de Patrícia / Márcio Floriano / Admin). Destino: ${beneficiary_client || withdrawal_reason || 'Não informado'}.`
+        );
 
         await refreshCachedSkuSegregatedMap();
         const fresh = await sGet('SELECT * FROM segregated_machines WHERE id = ?', [machineId]);
@@ -1478,6 +1434,55 @@ module.exports = function registerSegregatedModule({
         res.json({ success: true });
     }));
 
+    // 9.B Excluir Card de Máquina Segregada (Exclusivo Admin Master: Gilson / Admin)
+    router.delete('/machines/:id', authenticateToken, asyncSafe(async (req, res) => {
+        if (!isMasterAdminUser(req.user)) {
+            return res.status(403).json({ error: '🔒 Acesso restrito: Somente o Administrador Master (Gilson / Admin) pode excluir um card.' });
+        }
+        return withMachineLock(req.params.id, async () => {
+            const machine = await sGet('SELECT * FROM segregated_machines WHERE id = ?', [req.params.id]);
+            if (!machine) return res.status(404).json({ error: 'Card de máquina segregada não encontrado.' });
+
+            const deleteLinkedParts = req.query.delete_linked_parts_req === '1' || (req.body && req.body.delete_linked_parts_req === true);
+            let deletedPartsReqCode = null;
+
+            if (deleteLinkedParts && (machine.linked_parts_req_id || machine.linked_parts_req_code)) {
+                try {
+                    await withPartsDb(async (pdb) => {
+                        if (!pdb) return;
+                        let targetReq = null;
+                        if (machine.linked_parts_req_id) {
+                            targetReq = await pdb.pGet('SELECT id, req_code, request_type FROM parts_requests WHERE id = ?', [machine.linked_parts_req_id]);
+                        }
+                        if (!targetReq && machine.linked_parts_req_code) {
+                            targetReq = await pdb.pGet('SELECT id, req_code, request_type FROM parts_requests WHERE req_code = ?', [machine.linked_parts_req_code]);
+                        }
+                        if (targetReq && targetReq.request_type === 'REPOSICAO_SEGREGADO') {
+                            await pdb.pRun('DELETE FROM parts_request_items WHERE request_id = ?', [targetReq.id]).catch(() => {});
+                            await pdb.pRun('DELETE FROM parts_timeline WHERE request_id = ?', [targetReq.id]).catch(() => {});
+                            await pdb.pRun('DELETE FROM parts_requests WHERE id = ?', [targetReq.id]);
+                            deletedPartsReqCode = targetReq.req_code;
+                        }
+                    });
+                } catch (e) {
+                    console.warn('[SEGREGADOS DELETE LINKED PARTS WARN]:', e.message);
+                }
+            }
+
+            await sRun('DELETE FROM segregated_missing_parts WHERE machine_id = ?', [machine.id]);
+            await sRun('DELETE FROM segregated_releases WHERE machine_id = ?', [machine.id]);
+            await sRun('DELETE FROM segregated_timeline WHERE machine_id = ?', [machine.id]);
+            await sRun('DELETE FROM segregated_machines WHERE id = ?', [machine.id]);
+
+            await refreshCachedSkuSegregatedMap();
+            return res.json({
+                success: true,
+                deleted_seg_code: machine.seg_code,
+                deleted_linked_parts_req: deletedPartsReqCode
+            });
+        });
+    }));
+
     // 10. Adicionar Peça Faltante (Mapeamento do Passivo 0013 ou Solicitação de Nova Retirada Extra)
     router.post('/machines/:id/parts', authenticateToken, asyncSafe(async (req, res) => {
         const machine = await sGet('SELECT * FROM segregated_machines WHERE id = ?', [req.params.id]);
@@ -1500,11 +1505,10 @@ module.exports = function registerSegregatedModule({
         const cleanName = String(part_name_pt || '').trim();
         if (!cleanName) return res.status(400).json({ error: 'Informe o nome/descrição da peça faltante.' });
 
-        const canAuth = await canAuthorizeSegregation(req.user);
         const now = new Date().toISOString();
 
-        // Se for uma NOVA retirada de peça hoje em máquina já segregada e quem pediu não é a Patrícia, exige autorização da Patrícia!
-        const requiresPatricia = (mode === 'NEW_WITHDRAWAL' && !canAuth);
+        // Toda NOVA retirada de peça hoje exige autorização formal na Etapa 1, independente de quem abriu!
+        const requiresPatricia = (mode === 'NEW_WITHDRAWAL');
         const partStatus = requiresPatricia ? 'AGUARDANDO_AUTORIZACAO' : 'FALTA_COMPRAR';
 
         await sRun(
