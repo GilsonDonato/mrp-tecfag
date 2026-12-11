@@ -365,7 +365,7 @@
         <div class="top-actions">
             <span id="mgr-logged-badge" style="display:none;background:#1e293b;border:1px solid var(--border);color:#38bdf8;padding:7px 12px;border-radius:8px;font-size:0.76rem;font-weight:800;"></span>
             <a href="/motorista" target="_blank" class="btn">📱 Abrir Tela do Motorista ↗</a>
-            <button type="button" class="btn btn-primary" onclick="refreshDashboard()">🔄 Atualizar Agora</button>
+            <button type="button" class="btn btn-primary" id="btn-top-refresh" onclick="refreshFleetPage()">🔄 Atualizar</button>
             <a href="/" class="btn">⬅ Voltar ao MRP</a>
             <button type="button" id="btn-mgr-logout" class="btn btn-red" style="display:none;" onclick="logoutManager()">🚪 Sair</button>
         </div>
@@ -2729,7 +2729,29 @@
             }
         }
 
-        refreshDashboard();
+        function refreshFleetPage() {
+            const activePane = document.querySelector('.tab-pane.active');
+            const activeTabId = activePane ? activePane.id.replace(/^tab-/, '') : '';
+            if (activeTabId) {
+                try { sessionStorage.setItem('tecfag_fleet_restore_tab', activeTabId); } catch (e) {}
+            }
+            const btn = document.getElementById('btn-top-refresh');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '🔄 Atualizando...';
+            }
+            window.location.reload();
+        }
+
+        refreshDashboard().then(() => {
+            try {
+                const savedTab = sessionStorage.getItem('tecfag_fleet_restore_tab');
+                if (savedTab && document.getElementById('tab-' + savedTab)) {
+                    sessionStorage.removeItem('tecfag_fleet_restore_tab');
+                    switchTab(savedTab);
+                }
+            } catch (e) {}
+        });
         // Atualização silenciosa a cada 45 segundos quando a aba estiver visível
         setInterval(() => {
             if (!document.hidden && getToken() && document.getElementById('manager-main-content').style.display !== 'none') {

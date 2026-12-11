@@ -569,6 +569,9 @@
         </div>
         <div class="top-actions">
             <a href="/" class="btn" title="Voltar ao MRP Principal">⬅ Voltar ao MRP</a>
+            <button type="button" class="btn" id="btn-top-refresh" style="color:#38bdf8; border-color:rgba(56,189,248,0.4);" onclick="refreshSegregatedPage()" title="Atualizar página e sincronizar dados mais recentes">
+                🔄 Atualizar
+            </button>
             <a href="/pecas" target="_blank" class="btn" style="color:#fbbf24; border-color:rgba(251,191,36,0.35);" title="Abrir Módulo de Peças & Reposição">⚙️ Peças & Reposição ↗</a>
             <button class="btn" id="btn-sync-sheet" style="display:none; color:#7dd3fc; border-color:rgba(56,189,248,0.35);" onclick="document.getElementById('erp-sheet-file-input').click()" title="Importar ou atualizar relatório CSV/XLSX do Local 0013 do ERP">
                 📥 Sincronizar Planilha 0013
@@ -1020,10 +1023,26 @@
                 pill.style.display = 'inline-flex';
 
                 await loadDashboard();
+                const savedView = sessionStorage.getItem('tecfag_seg_active_view');
+                if (savedView && ['kanban', 'table', 'manufacturers'].includes(savedView)) {
+                    sessionStorage.removeItem('tecfag_seg_active_view');
+                    switchView(savedView);
+                }
                 preloadSkusDatalist();
             } catch (err) {
                 console.error(err);
             }
+        }
+
+        function refreshSegregatedPage() {
+            const activeView = ['kanban', 'table', 'manufacturers'].find(v => document.getElementById('tabbtn-' + v)?.classList.contains('active')) || 'kanban';
+            try { sessionStorage.setItem('tecfag_seg_active_view', activeView); } catch (e) {}
+            const btn = document.getElementById('btn-top-refresh');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '🔄 Atualizando...';
+            }
+            window.location.reload();
         }
 
         async function preloadSkusDatalist() {

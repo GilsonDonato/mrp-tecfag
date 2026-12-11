@@ -2352,9 +2352,9 @@
                         <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
                     </svg>
                 </button>
-                <button class="btn btn-secondary" onclick="refreshKanbanData()" id="btn-header-refresh-kanban" style="padding: 8px 14px; font-size: 0.8rem; font-weight: 700; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.25);" title="Atualizar dados e sincronizar todos os cards do funil">
+                <button class="btn btn-secondary" onclick="refreshCurrentMrpPage()" id="btn-header-refresh-kanban" style="padding: 8px 14px; font-size: 0.8rem; font-weight: 700; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.25);" title="Atualizar página e sincronizar dados da aba atual">
                     <svg id="refresh-kanban-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" style="transition: transform 0.6s ease;"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-                    Atualizar Cards
+                    Atualizar
                 </button>
                 <button class="btn btn-secondary" onclick="window.open('/pecas', '_blank')" id="btn-header-parts-module" style="padding: 8px 14px; font-size: 0.8rem; font-weight: 800; color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); background: rgba(245, 158, 11, 0.1); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.25); margin-left: 4px;" title="Abrir Módulo de Gestão de Peças Sob Encomenda & Reposição de Máquinas">
                     <span>⚙️ Peças & Reposição ↗</span>
@@ -14923,6 +14923,19 @@
                 handleFormReset();
                 connectRealTimeNotifications();
 
+                try {
+                    const savedMrpTab = sessionStorage.getItem('tecfag_mrp_restore_tab');
+                    const savedScSubTab = sessionStorage.getItem('tecfag_mrp_restore_sc_subtab');
+                    sessionStorage.removeItem('tecfag_mrp_restore_tab');
+                    sessionStorage.removeItem('tecfag_mrp_restore_sc_subtab');
+                    if (savedMrpTab && document.getElementById('tab-' + savedMrpTab)) {
+                        switchTab(savedMrpTab);
+                        if (savedMrpTab === 'supply-chain' && savedScSubTab && typeof switchSupplyChainSubTab === 'function') {
+                            switchSupplyChainSubTab(savedScSubTab);
+                        }
+                    }
+                } catch (e) {}
+
                 // Limpeza ativa contra auto-preenchimento indesejado de senhas salvas nos campos de busca
                 [50, 250, 600, 1500].forEach(delay => {
                     setTimeout(() => {
@@ -24262,6 +24275,33 @@ function renderKanban() {
             if (queryBtn) queryBtn.style.display = 'none';
             if (submitBtn) submitBtn.innerText = '💾 Registrar no Diário de Bordo';
             if (chatInput) chatInput.placeholder = 'Registre uma anotação técnica, decisão de engenharia, inspeção ou ocorrência...';
+        }
+
+        // Função global do botão "Atualizar" no topo do MRP (recarrega build + dados mantendo a aba aberta)
+        function refreshCurrentMrpPage() {
+            if (window.location.protocol === 'file:') {
+                return refreshKanbanData();
+            }
+            const activeTabEl = document.querySelector('.tab-content.active');
+            const activeTabId = activeTabEl ? activeTabEl.id.replace(/^tab-/, '') : 'dash';
+
+            if (activeTabId === 'cadprj') {
+                const prjClientVal = (document.getElementById('prj-client')?.value || '').trim();
+                if (prjClientVal && !confirm('Há dados em preenchimento na aba Novo Projeto. Deseja recarregar a página mesmo assim?')) {
+                    return;
+                }
+            }
+
+            try {
+                sessionStorage.setItem('tecfag_mrp_restore_tab', activeTabId);
+                if (activeTabId === 'supply-chain' && typeof supplyChainState === 'object' && supplyChainState.activeSubTab) {
+                    sessionStorage.setItem('tecfag_mrp_restore_sc_subtab', supplyChainState.activeSubTab);
+                }
+            } catch (e) {}
+
+            const icon = document.getElementById('refresh-kanban-icon');
+            if (icon) icon.style.transform = 'rotate(360deg)';
+            window.location.reload();
         }
 
         // Função de Atualização e Sincronização Completa do Funil Kanban

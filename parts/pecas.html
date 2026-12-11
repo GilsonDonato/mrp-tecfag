@@ -504,6 +504,9 @@
         </div>
         <div class="top-actions">
             <a href="/" class="btn" title="Voltar para a tela principal do MRP">⬅ Voltar ao MRP</a>
+            <button type="button" class="btn" id="btn-top-refresh" style="color:#38bdf8; border-color:rgba(56,189,248,0.4);" onclick="refreshPartsPage()" title="Atualizar página e sincronizar dados em todas as abas">
+                🔄 Atualizar
+            </button>
             <a href="/segregados" target="_blank" class="btn" style="color:#fb923c; border-color:rgba(251,146,60,0.4);" title="Abrir Gestão de Máquinas Segregadas (Local 0013)">🛠️ Segregados (0013) ↗</a>
             <button class="btn" onclick="document.getElementById('modal-user-manual').classList.add('active')" title="Abrir Manual Operacional da Ferramenta">
                 📖 Manual de Uso
@@ -1413,6 +1416,11 @@
                 pill.style.display = 'inline-flex';
 
                 await Promise.all([loadDashboard(), loadSuppliersAndContainers()]);
+                const savedTab = sessionStorage.getItem('tecfag_parts_active_tab');
+                if (savedTab && ['kanban', 'erp', 'catalog', 'suppliers', 'tags'].includes(savedTab)) {
+                    sessionStorage.removeItem('tecfag_parts_active_tab');
+                    switchMainTab(savedTab);
+                }
 
                 if (currentUser.is_jhenifer && dashboardData.erp_queue.length > 0) {
                     showToast(`📋 Olá Jhenifer! Você possui ${dashboardData.erp_queue.length} peça(s) de venda aprovada na Fila Expressa do ERP.`, '#ec4899');
@@ -1420,6 +1428,17 @@
             } catch (e) {
                 console.warn(e);
             }
+        }
+
+        function refreshPartsPage() {
+            const activeTab = ['kanban', 'erp', 'catalog', 'suppliers', 'tags'].find(t => document.getElementById('tabbtn-' + t)?.classList.contains('active')) || 'kanban';
+            try { sessionStorage.setItem('tecfag_parts_active_tab', activeTab); } catch (e) {}
+            const btn = document.getElementById('btn-top-refresh');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = '🔄 Atualizando...';
+            }
+            window.location.reload();
         }
 
         async function refreshRates(force = false) {
