@@ -468,6 +468,102 @@
             }
         }
 
+        /* Central de Compras por Fornecedor (Master-Detail Simples & Estruturado) */
+        .sup-mode-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin-bottom: 14px;
+        }
+        .sup-mode-pills {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .sup-mode-btn {
+            background: var(--surface-3);
+            border: 1.5px solid var(--border);
+            color: #cbd5e1;
+            padding: 9px 15px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.15s ease;
+        }
+        .sup-mode-btn:hover { border-color: #38bdf8; color: #fff; }
+        .sup-mode-btn.active-buy {
+            background: rgba(16, 185, 129, 0.16);
+            border-color: #10b981;
+            color: #6ee7b7;
+            box-shadow: 0 0 16px rgba(16, 185, 129, 0.18);
+        }
+        .sup-mode-btn.active-quote {
+            background: rgba(245, 158, 11, 0.16);
+            border-color: #f59e0b;
+            color: #fde68a;
+            box-shadow: 0 0 16px rgba(245, 158, 11, 0.18);
+        }
+        .sup-mode-btn.active-ordered {
+            background: rgba(14, 165, 233, 0.16);
+            border-color: #0ea5e9;
+            color: #7dd3fc;
+            box-shadow: 0 0 16px rgba(14, 165, 233, 0.18);
+        }
+        .sup-master-detail {
+            display: grid;
+            grid-template-columns: 310px 1fr;
+            gap: 16px;
+            align-items: start;
+        }
+        @media (max-width: 980px) {
+            .sup-master-detail { grid-template-columns: 1fr; }
+        }
+        .sup-list-sidebar {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 74vh;
+            overflow-y: auto;
+        }
+        .sup-folder-card {
+            background: var(--surface-3);
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            padding: 11px 13px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: left;
+        }
+        .sup-folder-card:hover {
+            border-color: rgba(56, 189, 248, 0.6);
+            transform: translateX(2px);
+        }
+        .sup-folder-card.active {
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.18), rgba(16, 185, 129, 0.08));
+            border-color: #38bdf8;
+            box-shadow: 0 6px 18px rgba(14, 165, 233, 0.2);
+        }
+        .sup-detail-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
         .toast {
             position: fixed;
             bottom: 22px;
@@ -594,6 +690,10 @@
         <!-- NAVEGAÇÃO DE ABAS -->
         <div class="tabs-nav">
             <button class="tab-btn active" id="tabbtn-kanban" onclick="switchMainTab('kanban')">📊 Quadro Kanban (Fluxo de Peças)</button>
+            <button class="tab-btn" id="tabbtn-consolidated" onclick="switchMainTab('consolidated')">
+                📦 Lista por Fornecedor (Compras & Planilha)
+                <span class="counter-pill" id="sup-cons-tab-badge" style="display:none; background:#10b981; color:#052e16;">0</span>
+            </button>
             <button class="tab-btn" id="tabbtn-erp" onclick="switchMainTab('erp')">
                 📋 Fila Expressa Cadastro ERP (Jhenifer)
                 <span class="counter-pill" id="erp-tab-badge" style="display:none;">0</span>
@@ -637,6 +737,35 @@
 
             <div id="kanban-active-wrapper" class="kanban-grid"></div>
             <div id="kanban-archive-wrapper" style="display:none;"></div>
+        </section>
+
+        <!-- ABA NOVA: LISTA CONSOLIDADA DE PEÇAS POR FORNECEDOR (COMPRAS & PLANILHA EXCEL) -->
+        <section class="tab-pane" id="pane-consolidated">
+            <div class="sup-mode-bar">
+                <div class="sup-mode-pills">
+                    <button type="button" class="sup-mode-btn active-buy" id="smode-BUY" onclick="setConsolidatedMode('BUY')">
+                        🛒 1. Prontas p/ Comprar (Aprovadas)
+                        <span class="badge" id="smode-cnt-BUY" style="background:rgba(16,185,129,0.25); color:#ecfdf5;">0</span>
+                    </button>
+                    <button type="button" class="sup-mode-btn" id="smode-QUOTE" onclick="setConsolidatedMode('QUOTE')">
+                        🔎 2. Para Cotar no Fornecedor
+                        <span class="badge" id="smode-cnt-QUOTE" style="background:rgba(245,158,11,0.25); color:#fef3c7;">0</span>
+                    </button>
+                    <button type="button" class="sup-mode-btn" id="smode-ORDERED" onclick="setConsolidatedMode('ORDERED')">
+                        🚚 3. Já Pedidas / Em Trânsito
+                        <span class="badge" id="smode-cnt-ORDERED" style="background:rgba(14,165,233,0.25); color:#e0f2fe;">0</span>
+                    </button>
+                </div>
+
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <input type="search" id="sup-cons-search" class="form-control" style="width:270px;" placeholder="🔍 Filtrar fornecedor, máquina, peça ou card..." oninput="renderSupplierConsolidationTab()">
+                    <button type="button" class="btn btn-green" onclick="downloadSupplierConsolidatedExcel(true)" title="Gera um único arquivo Excel organizado com Resumo Geral + uma aba separada para cada Fornecedor!">
+                        📥 Planilha Geral — Todos os Fornecedores (.xlsx)
+                    </button>
+                </div>
+            </div>
+
+            <div id="sup-cons-workspace"></div>
         </section>
 
         <!-- ABA 2: FILA EXPRESSA DE CADASTRO ERP (JHENIFER) -->
@@ -1018,12 +1147,12 @@
         </div>
     </div>
 
-    <!-- MODAL 4: MANUAL OPERACIONAL INTEGRADO (V2.2 ATUALIZADO) -->
+    <!-- MODAL 4: MANUAL OPERACIONAL INTEGRADO (V2.3 ATUALIZADO) -->
     <div class="modal-overlay" id="modal-user-manual" style="z-index:1300;">
         <div class="modal-box" style="max-width:1020px;">
             <div class="modal-head">
                 <div>
-                    <h3 style="font-size:1.12rem;">📖 Manual Operacional v2.2 — Gestão de Peças Sob Encomenda & Reposição</h3>
+                    <h3 style="font-size:1.12rem;">📖 Manual Operacional v2.3 — Gestão de Peças Sob Encomenda & Reposição</h3>
                     <div style="font-size:0.74rem; color:var(--muted);">Abertura & Etapa 3: Guilherme, Raiane, Maria Vitória, Keicy e Matheus • Etapas 1, 2, 4, 5 e 6: Jhenifer • Chave-Mestra Admin: Gilson & Fernando</div>
                 </div>
                 <button class="btn btn-sm" onclick="closeModal('modal-user-manual')">✕ Fechar</button>
@@ -1033,12 +1162,16 @@
                     <strong style="color:#fbbf24;">⚡ Regra de Ouro #1:</strong> Nenhuma cotação fica esperando dias de cadastro no ERP! Peças novas ganham <strong>Pré-SKU automático (<code>TMP-PEC-XXXX</code>)</strong> para cotação imediata, e o cadastro oficial no ERP <strong>só ocorre quando o cliente aprova a proposta</strong>!
                 </div>
 
+                <div style="background:rgba(14,165,233,0.12); border:1px solid rgba(56,189,248,0.45); border-left:4px solid #0ea5e9; padding:11px 16px; border-radius:8px; margin-bottom:10px;">
+                    <strong style="color:#7dd3fc;">📦 NOVO — Lista & Planilha Consolidada por Fornecedor (Zero Card por Card!):</strong> Na aba <strong>📦 Lista por Fornecedor (Compras & Planilha)</strong>, escolha entre <strong>🛒 Prontas p/ Comprar</strong>, <strong>🔎 Para Cotar</strong> ou <strong>🚚 Já Pedidas</strong>, clique no fornecedor à esquerda, baixe a <strong>Planilha Excel (.xlsx)</strong> com quantidades iguais já somadas (ou a planilha geral com 1 aba p/ cada fornecedor) e lance preços ou <strong>feche o Pedido de Compra (OC/PO / Container) em lote</strong> atualizando todos os cards de uma só vez!
+                </div>
+
                 <div style="background:rgba(16,185,129,0.11); border:1px solid rgba(52,211,153,0.45); border-left:4px solid #10b981; padding:11px 16px; border-radius:8px; margin-bottom:10px;">
-                    <strong style="color:#6ee7b7;">📦 Regra de Ouro #2 — Peça Já Cadastrada e Com Estoque no Mesmo Card:</strong> Se um card tiver mais de um item (ex.: <strong>Motor + Mola</strong>) e a <strong>Mola já existir com estoque no ERP</strong>, na Triagem (Etapa 1) a Jhenifer marca a Mola como <strong>📦 Já Cadastrado & C/ Estoque (Atender pelo ERP)</strong> informando o SKU oficial. O vendedor recebe um <strong>alerta verde com botão 📋 Copiar SKU</strong> para faturar a Mola na hora pelo ERP, e o card segue automaticamente <strong>apenas com o Motor</strong>!
+                    <strong style="color:#6ee7b7;">📦 Peça Já Cadastrada e Com Estoque no Mesmo Card:</strong> Se um card tiver mais de um item (ex.: <strong>Motor + Mola</strong>) e a <strong>Mola já existir com estoque no ERP</strong>, na Triagem (Etapa 1) a Jhenifer marca a Mola como <strong>📦 Já Cadastrado & C/ Estoque (Atender pelo ERP)</strong> informando o SKU oficial. O vendedor recebe um <strong>alerta verde com botão 📋 Copiar SKU</strong> para faturar a Mola na hora pelo ERP, e o card segue automaticamente <strong>apenas com o Motor</strong>!
                 </div>
 
                 <div style="background:rgba(236,72,153,0.10); border:1px solid rgba(244,114,182,0.4); border-left:4px solid #ec4899; padding:11px 16px; border-radius:8px; margin-bottom:14px;">
-                    <strong style="color:#f9a8d4;">🔒 Governança & Equipe Autorizada por Etapa:</strong> Todos os usuários podem abrir os cards para consultar andamento, copiar SKUs/textos e mandar mensagens no <strong>Chat Interno</strong>, mas <strong>somente os responsáveis da etapa atual podem alterar dados ou avançar o card</strong> (indicado pelas tags <strong>✏️ Sua Etapa</strong> ou <strong>🔒 Consulta</strong>):<br>
+                    <strong style="color:#f9a8d4;">🔒 Governança & Equipe Autorizada por Etapa:</strong> Todos os usuários podem abrir os cards, copiar SKUs/textos, baixar planilhas e mandar mensagens no <strong>Chat Interno</strong>, mas <strong>somente os responsáveis da etapa atual podem alterar dados ou avançar o card</strong>:<br>
                     • <strong>Equipe de Abertura & Etapa 3 (Proposta ao Cliente):</strong> Guilherme Bertola (<code>vendas18@</code>), Raiane Aguiar (<code>assistencia@</code>), Maria Vitória (<code>assistencia4@</code>), Keicy Cardoso (<code>vendas21@</code>) e Matheus Henrique (<code>assistencia7@</code>).<br>
                     • <strong>Etapas 1, 2, 4, 5 e 6 (Triagem, Cotação, ERP, Compra e Doca):</strong> Jhenifer (<code>adm@tecfag.com.br</code>).<br>
                     • <strong>Administradores Master:</strong> Gilson e Fernando possuem acesso total e gerenciam permissões em <strong>🛡️ Responsáveis por Etapa</strong>.
@@ -1063,18 +1196,18 @@
                         </p>
                     </div>
                     <div style="background:var(--surface-3); border:1px solid var(--border); border-radius:10px; padding:14px;">
-                        <h4 style="color:#f59e0b; margin-bottom:6px;">2️⃣ Etapa 2 — E-mail Corporativo & Preço (Jhenifer)</h4>
+                        <h4 style="color:#f59e0b; margin-bottom:6px;">2️⃣ Etapa 2 — Cotação Individual ou Lista por Fornecedor (Jhenifer)</h4>
                         <p style="color:#cbd5e1; font-size:0.79rem;">
-                            • Clique em <strong>📧 Enviar E-mail c/ Fotos ao Fornecedor</strong>: tabela limpa compatível com Outlook/Foxmail, edição rápida em Inglês no modal, conversão <code>UN ➔ PCS</code>, ocultação de SKU interno e uso estrito do <strong>Cód. Antigo</strong> agrupado por máquina!<br>
+                            • Use <strong>📧 Enviar E-mail c/ Fotos ao Fornecedor</strong> no card OU vá em <strong>📦 Lista por Fornecedor ➔ 🔎 Para Cotar</strong> para baixar o Excel consolidado e lançar preços de vários cards na mesma tela!<br>
                             • Digite o <strong>FOB (US$)</strong> ➔ cálculo automático <code>FOB × Dólar × 2 × 2</code>.<br>
-                            • Clique em <strong>📤 Concluir & Liberar p/ Solicitante</strong> ou <strong>⚡ Concluir & Já Enviar E-mail p/ Cliente</strong>.
+                            • Libere os cards cotados para o solicitante enviar a proposta ao cliente.
                         </p>
                     </div>
                     <div style="background:var(--surface-3); border:1px solid var(--border); border-radius:10px; padding:14px;">
                         <h4 style="color:#6366f1; margin-bottom:6px;">3️⃣ Etapa 3 — Proposta Oficial c/ Logo Tecfag & Decisão</h4>
                         <p style="color:#cbd5e1; font-size:0.79rem;">
                             • Para itens marcados em estoque, copie o SKU no banner verde do topo e fature direto no ERP.<br>
-                            • Clique em <strong>📧 Enviar Proposta Oficial p/ E-mail do Cliente Agora</strong>: vai com <strong>Logo Tecfag</strong>, tabela comercial, fotos e <strong>Reply-To + CC p/ seu e-mail</strong> (com opção de incluir também itens de Pronta Entrega no mesmo e-mail).<br>
+                            • Clique em <strong>📧 Enviar Proposta Oficial p/ E-mail do Cliente Agora</strong>: vai com <strong>Logo Tecfag</strong>, tabela comercial, fotos e <strong>Reply-To + CC p/ seu e-mail</strong>.<br>
                             • Se o cliente <strong>Aprovar</strong>: clique em <strong>✅ Confirmar Venda Aprovada</strong>. Se <strong>Declinar</strong>: encerre sem gastar tempo no ERP!
                         </p>
                     </div>
@@ -1086,10 +1219,10 @@
                         </p>
                     </div>
                     <div style="background:var(--surface-3); border:1px solid var(--border); border-radius:10px; padding:14px;">
-                        <h4 style="color:#10b981; margin-bottom:6px;">5️⃣ e 6️⃣ Compra, Carona Comex & Doca (Jhenifer)</h4>
+                        <h4 style="color:#10b981; margin-bottom:6px;">5️⃣ e 6️⃣ Compra Consolidada por Fornecedor & Doca (Jhenifer)</h4>
                         <p style="color:#cbd5e1; font-size:0.79rem;">
-                            • Na Aba 4 do card, registre OC/Rastreio ou use <strong>🚢 Incluir no Container</strong> para embarcar de carona no Comex.<br>
-                            • Na chegada física: clique em <strong>📦 Chegou na Doca!</strong>, imprima a <strong>🏷️ Etiqueta de Reserva do Cliente</strong> e, após faturar, clique em <strong>✅ Marcar Faturado & Entregue</strong>.
+                            • Acesse <strong>📦 Lista por Fornecedor ➔ 🛒 Prontas p/ Comprar</strong>: baixe a planilha Excel consolidada do fornecedor e registre <strong>OC/PO, Rastreio ou Container em lote</strong> para todos os cards!<br>
+                            • Na chegada física: clique em <strong>📦 Chegou na Doca!</strong>, imprima a <strong>🏷️ Etiqueta de Reserva por Cliente</strong> e finalize com a <strong>NF de Saída</strong>.
                         </p>
                     </div>
                 </div>
@@ -1097,7 +1230,7 @@
             <div class="modal-foot">
                 <span style="font-size:0.74rem; color:var(--muted);">💡 Peças pedidas 3+ vezes ganham selo automático <strong>🔥 SUGERIDO ESTOQUE</strong> na aba Árvore de Peças!</span>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                    <a href="/manual-pecas.pdf" class="btn btn-green">⬇️ Baixar Manual v2.2 em PDF</a>
+                    <a href="/manual-pecas.pdf" class="btn btn-green">⬇️ Baixar Manual v2.3 em PDF</a>
                     <a href="/manual-pecas" target="_blank" class="btn">🖨️ Versão p/ Impressão ↗</a>
                     <button class="btn btn-primary" onclick="closeModal('modal-user-manual')">Fechar</button>
                 </div>
@@ -1417,7 +1550,7 @@
 
                 await Promise.all([loadDashboard(), loadSuppliersAndContainers()]);
                 const savedTab = sessionStorage.getItem('tecfag_parts_active_tab');
-                if (savedTab && ['kanban', 'erp', 'catalog', 'suppliers', 'tags'].includes(savedTab)) {
+                if (savedTab && ['kanban', 'consolidated', 'erp', 'catalog', 'suppliers', 'tags'].includes(savedTab)) {
                     sessionStorage.removeItem('tecfag_parts_active_tab');
                     switchMainTab(savedTab);
                 }
@@ -1431,7 +1564,7 @@
         }
 
         function refreshPartsPage() {
-            const activeTab = ['kanban', 'erp', 'catalog', 'suppliers', 'tags'].find(t => document.getElementById('tabbtn-' + t)?.classList.contains('active')) || 'kanban';
+            const activeTab = ['kanban', 'consolidated', 'erp', 'catalog', 'suppliers', 'tags'].find(t => document.getElementById('tabbtn-' + t)?.classList.contains('active')) || 'kanban';
             try { sessionStorage.setItem('tecfag_parts_active_tab', activeTab); } catch (e) {}
             const btn = document.getElementById('btn-top-refresh');
             if (btn) {
@@ -1465,6 +1598,7 @@
             }
             updateKpis();
             renderKanban();
+            renderSupplierConsolidationTab();
             renderErpQueue();
             renderCatalog();
             populateTagSelector();
@@ -1473,6 +1607,9 @@
         async function loadSuppliersAndContainers() {
             suppliersAndContainers = await api('/api/parts/lookup/suppliers-and-containers');
             renderSuppliersTab();
+            if (dashboardData && Array.isArray(dashboardData.requests)) {
+                renderSupplierConsolidationTab();
+            }
 
             const intlDl = document.getElementById('intl-suppliers-datalist');
             intlDl.innerHTML = (suppliersAndContainers.intl_suppliers || []).map(s => `<option value="${esc(s.name)}">`).join('');
@@ -1515,10 +1652,14 @@
         }
 
         function switchMainTab(tab) {
-            ['kanban', 'erp', 'catalog', 'suppliers', 'tags'].forEach(t => {
-                document.getElementById('tabbtn-' + t).classList.toggle('active', t === tab);
-                document.getElementById('pane-' + t).classList.toggle('active', t === tab);
+            ['kanban', 'consolidated', 'erp', 'catalog', 'suppliers', 'tags'].forEach(t => {
+                document.getElementById('tabbtn-' + t)?.classList.toggle('active', t === tab);
+                document.getElementById('pane-' + t)?.classList.toggle('active', t === tab);
             });
+            if (tab === 'consolidated') {
+                ensureAutoConsolidatedModeIfFirstOpen();
+                renderSupplierConsolidationTab();
+            }
         }
 
         function quickFilterKanban(mode) {
@@ -1960,6 +2101,705 @@
                     </tbody>
                 </table>
             `;
+        }
+
+        // =========================================================================
+        // ABA CONSOLIDADA: LISTA DE PEÇAS POR FORNECEDOR (COMPRAS & PLANILHA EXCEL)
+        // =========================================================================
+        let activeConsolidatedMode = 'BUY'; // 'BUY' | 'QUOTE' | 'ORDERED'
+        let hasAutoPickedConsolidatedMode = false;
+        let selectedConsolidatedSupplierKey = '';
+        let currentConsolidatedBuckets = [];
+
+        function computeClientSideSupplierBuckets(mode, searchQuery = '') {
+            const q = String(searchQuery || '').trim().toLowerCase();
+            const reqs = (dashboardData && dashboardData.requests) ? dashboardData.requests : [];
+            const bucketsMap = new Map();
+
+            reqs.forEach((r) => {
+                if (['7_CONCLUIDO', '8_DECLINADO_CANCELADO'].includes(r.stage)) return;
+                (r.items || []).forEach((it) => {
+                    if (isItemExcludedFromOrder(it)) return;
+
+                    const isOrdered = !!it.is_item_ordered;
+                    let matchesMode = false;
+                    if (mode === 'QUOTE') {
+                        matchesMode = r.stage === '2_COTACAO_FORNECEDOR';
+                    } else if (mode === 'BUY') {
+                        matchesMode = r.stage === '5_COMPRA_TRANSITO' && !isOrdered;
+                    } else if (mode === 'ORDERED') {
+                        matchesMode = (r.stage === '5_COMPRA_TRANSITO' && isOrdered) || r.stage === '6_DOCA_EXPEDICAO';
+                    }
+                    if (!matchesMode) return;
+
+                    const channel = it.effective_channel || (it.selected_source === 'NACIONAL' || it.sourcing_route === 'NACIONAL' ? 'NACIONAL' : 'INTERNACIONAL');
+                    const supName = it.effective_supplier_name || (channel === 'NACIONAL'
+                        ? (it.nat_supplier_name || 'Fornecedor Nacional (A Definir)')
+                        : (it.intl_supplier_name || it.effective_machine_supplier || r.machine_supplier_name || 'Fornecedor Internacional (A Definir)'));
+                    const supKey = it.effective_supplier_key || `${channel}::${String(supName).trim().toUpperCase()}`;
+
+                    if (q) {
+                        const hay = [
+                            supName, r.req_code, r.client_name, it.part_name_pt, it.part_name_en || '',
+                            it.erp_sku || '', it.temp_sku || '', it.vendor_part_number || '',
+                            it.effective_machine_vendor_model || '', it.effective_machine_sku || '',
+                            it.effective_po_reference || ''
+                        ].join(' ').toLowerCase();
+                        if (!hay.includes(q)) return;
+                    }
+
+                    if (!bucketsMap.has(supKey)) {
+                        bucketsMap.set(supKey, {
+                            supplier_key: supKey,
+                            supplier_name: supName,
+                            channel,
+                            currency: channel === 'NACIONAL' ? 'BRL' : 'USD',
+                            items: [],
+                            cards_set: new Set(),
+                            has_stop_urgency: false,
+                            total_units: 0
+                        });
+                    }
+                    const b = bucketsMap.get(supKey);
+                    b.cards_set.add(r.req_code);
+                    if (r.urgency === 'MAQUINA_PARADA') b.has_stop_urgency = true;
+                    b.total_units = +(b.total_units + (parseFloat(it.qty) || 1)).toFixed(3);
+                    b.items.push({
+                        ...it,
+                        request_id: r.id,
+                        req_code: r.req_code,
+                        request_stage: r.stage,
+                        urgency: r.urgency,
+                        request_type: r.request_type,
+                        client_name: r.client_name,
+                        requester_name: r.requester_name,
+                        erp_order_number: r.erp_order_number || ''
+                    });
+                });
+            });
+
+            return Array.from(bucketsMap.values()).sort((a, b) => {
+                if (a.has_stop_urgency !== b.has_stop_urgency) return a.has_stop_urgency ? -1 : 1;
+                return b.items.length - a.items.length;
+            });
+        }
+
+        function countItemsInConsolidatedMode(mode) {
+            return computeClientSideSupplierBuckets(mode, '').reduce((acc, b) => acc + b.items.length, 0);
+        }
+
+        function ensureAutoConsolidatedModeIfFirstOpen() {
+            if (hasAutoPickedConsolidatedMode) return;
+            const buyCnt = countItemsInConsolidatedMode('BUY');
+            const quoteCnt = countItemsInConsolidatedMode('QUOTE');
+            const ordCnt = countItemsInConsolidatedMode('ORDERED');
+            if (buyCnt > 0) {
+                activeConsolidatedMode = 'BUY';
+            } else if (quoteCnt > 0) {
+                activeConsolidatedMode = 'QUOTE';
+            } else if (ordCnt > 0) {
+                activeConsolidatedMode = 'ORDERED';
+            }
+            hasAutoPickedConsolidatedMode = true;
+        }
+
+        function setConsolidatedMode(mode) {
+            activeConsolidatedMode = mode;
+            hasAutoPickedConsolidatedMode = true;
+            selectedConsolidatedSupplierKey = '';
+            renderSupplierConsolidationTab();
+        }
+
+        function selectConsolidatedSupplierByIdx(idx) {
+            const b = currentConsolidatedBuckets[idx];
+            if (!b) return;
+            selectedConsolidatedSupplierKey = b.supplier_key;
+            renderSupplierConsolidationTab();
+        }
+
+        function toggleAllConsolidatedItems(masterChk) {
+            document.querySelectorAll('.scons-item-chk').forEach(c => {
+                c.checked = masterChk.checked;
+            });
+        }
+
+        function getCheckedConsolidatedItemIds() {
+            return Array.from(document.querySelectorAll('.scons-item-chk'))
+                .filter(c => c.checked)
+                .map(c => parseInt(c.value))
+                .filter(n => !isNaN(n) && n > 0);
+        }
+
+        function onConsolidatedQuoteCostInput(itemId, channel) {
+            const costInp = document.getElementById(`scons-cost-${itemId}`);
+            const previewEl = document.getElementById(`scons-sale-prev-${itemId}`);
+            if (!costInp || !previewEl) return;
+            const unitCost = parseFloat(costInp.value) || 0;
+            if (unitCost <= 0) {
+                previewEl.innerHTML = `<span style="color:var(--muted);">Aguardando valor</span>`;
+                return;
+            }
+            if (channel === 'NACIONAL') {
+                const sale = unitCost * 2;
+                previewEl.innerHTML = `Venda (×2): <strong style="color:#4ade80;">${fmtMoney(sale)}</strong>`;
+            } else {
+                const usd = parseFloat(document.getElementById('scons-usd-rate')?.value) || liveRates.usd || 5.80;
+                const sale = unitCost * usd * 4;
+                previewEl.innerHTML = `Venda: <strong style="color:#4ade80;">${fmtMoney(sale)}</strong>`;
+            }
+        }
+
+        function recalcAllConsolidatedQuotePreviews(channel) {
+            document.querySelectorAll('.scons-cost-input').forEach((inp) => {
+                const itemId = parseInt(inp.dataset.itemid);
+                if (itemId) onConsolidatedQuoteCostInput(itemId, channel);
+            });
+        }
+
+        function onConsolidatedContainerSelect(selEl) {
+            const opt = selEl.options[selEl.selectedIndex];
+            if (!opt || !opt.value) return;
+            const poNum = opt.dataset.ponum || '';
+            const eta = opt.dataset.eta || '';
+            const poInp = document.getElementById('scons-po-ref');
+            const modSel = document.getElementById('scons-po-mod');
+            const etaInp = document.getElementById('scons-po-eta');
+            if (poNum && poInp && !poInp.value.trim()) poInp.value = poNum;
+            if (modSel) modSel.value = 'CONTAINER_MARITIMO';
+            if (eta && etaInp && !etaInp.value) etaInp.value = eta.slice(0, 10);
+        }
+
+        function renderSupplierConsolidationTab() {
+            const box = document.getElementById('sup-cons-workspace');
+            if (!box || !dashboardData || !Array.isArray(dashboardData.requests)) return;
+
+            const cntBuy = countItemsInConsolidatedMode('BUY');
+            const cntQuote = countItemsInConsolidatedMode('QUOTE');
+            const cntOrdered = countItemsInConsolidatedMode('ORDERED');
+
+            const elBuy = document.getElementById('smode-cnt-BUY');
+            const elQuote = document.getElementById('smode-cnt-QUOTE');
+            const elOrd = document.getElementById('smode-cnt-ORDERED');
+            if (elBuy) elBuy.textContent = cntBuy;
+            if (elQuote) elQuote.textContent = cntQuote;
+            if (elOrd) elOrd.textContent = cntOrdered;
+
+            const tabBadge = document.getElementById('sup-cons-tab-badge');
+            const actionableTotal = cntBuy + cntQuote;
+            if (tabBadge) {
+                if (actionableTotal > 0) {
+                    tabBadge.textContent = actionableTotal;
+                    tabBadge.style.display = 'inline-block';
+                } else {
+                    tabBadge.style.display = 'none';
+                }
+            }
+
+            ['BUY', 'QUOTE', 'ORDERED'].forEach((m) => {
+                const btn = document.getElementById('smode-' + m);
+                if (!btn) return;
+                btn.classList.remove('active-buy', 'active-quote', 'active-ordered');
+                if (m === activeConsolidatedMode) {
+                    btn.classList.add(m === 'BUY' ? 'active-buy' : (m === 'QUOTE' ? 'active-quote' : 'active-ordered'));
+                }
+            });
+
+            const q = document.getElementById('sup-cons-search')?.value || '';
+            const buckets = computeClientSideSupplierBuckets(activeConsolidatedMode, q);
+            currentConsolidatedBuckets = buckets;
+
+            if (buckets.length === 0) {
+                const emptyTitle = activeConsolidatedMode === 'BUY'
+                    ? 'Nenhuma peça aprovada pendente de compra no momento.'
+                    : (activeConsolidatedMode === 'QUOTE'
+                        ? 'Nenhuma peça aguardando cotação na Etapa 2 no momento.'
+                        : 'Nenhum pedido em trânsito registrado neste filtro.');
+                box.innerHTML = `
+                    <div class="panel-card" style="text-align:center; padding:42px 20px;">
+                        <div style="font-size:1.05rem; font-weight:800; color:#cbd5e1; margin-bottom:8px;">📦 ${esc(emptyTitle)}</div>
+                        <div style="font-size:0.8rem; color:var(--muted);">
+                            ${cntQuote > 0 && activeConsolidatedMode !== 'QUOTE' ? `💡 Há <strong>${cntQuote} peça(s)</strong> na aba <a href="javascript:void(0)" onclick="setConsolidatedMode('QUOTE')" style="color:#fbbf24; font-weight:800;">🔎 2. Para Cotar no Fornecedor</a>.` : ''}
+                            ${cntBuy > 0 && activeConsolidatedMode !== 'BUY' ? ` 💡 Há <strong>${cntBuy} peça(s)</strong> prontas em <a href="javascript:void(0)" onclick="setConsolidatedMode('BUY')" style="color:#34d399; font-weight:800;">🛒 1. Prontas p/ Comprar</a>.` : ''}
+                            ${cntOrdered > 0 && activeConsolidatedMode !== 'ORDERED' ? ` 💡 Há <strong>${cntOrdered} peça(s)</strong> em <a href="javascript:void(0)" onclick="setConsolidatedMode('ORDERED')" style="color:#38bdf8; font-weight:800;">🚚 3. Já Pedidas / Em Trânsito</a>.` : ''}
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            let activeBucket = buckets.find(b => b.supplier_key === selectedConsolidatedSupplierKey);
+            if (!activeBucket) {
+                activeBucket = buckets[0];
+                selectedConsolidatedSupplierKey = activeBucket.supplier_key;
+            }
+
+            const isIntl = activeBucket.channel !== 'NACIONAL';
+            const canActQuote = canCurrentUserAct('2_COTACAO_FORNECEDOR');
+            const canActPurchase = canCurrentUserAct('5_COMPRA_TRANSITO');
+
+            // Contagem de peças iguais repetidas em mais de 1 linha deste fornecedor (para sinalizar soma!)
+            const repeatCounter = new Map();
+            activeBucket.items.forEach((it) => {
+                const k = `${(it.effective_machine_vendor_model || it.effective_machine_sku || '').toUpperCase()}||${(it.erp_sku || it.vendor_part_number || it.part_name_pt || '').trim().toUpperCase()}`;
+                repeatCounter.set(k, (repeatCounter.get(k) || 0) + 1);
+            });
+
+            const openContainers = (suppliersAndContainers && suppliersAndContainers.open_containers) ? suppliersAndContainers.open_containers : [];
+
+            const sidebarHtml = `
+                <div class="sup-list-sidebar">
+                    <div style="font-size:0.72rem; font-weight:900; color:var(--muted); text-transform:uppercase; letter-spacing:0.4px; padding:2px 4px 4px;">
+                        🏭 Fornecedores (${buckets.length}) — Clique p/ ver a lista
+                    </div>
+                    ${buckets.map((b, idx) => {
+                        const isSel = b.supplier_key === activeBucket.supplier_key;
+                        const flag = b.channel === 'NACIONAL' ? '🇧🇷 Nacional' : '🇨🇳 Importação';
+                        return `
+                            <div class="sup-folder-card ${isSel ? 'active' : ''}" onclick="selectConsolidatedSupplierByIdx(${idx})">
+                                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:6px;">
+                                    <div style="font-weight:800; font-size:0.83rem; color:${isSel ? '#ffffff' : '#e2e8f0'}; line-height:1.3; word-break:break-word;">
+                                        ${esc(b.supplier_name)}
+                                    </div>
+                                    ${b.has_stop_urgency ? `<span class="badge badge-stop" style="flex-shrink:0;">🔥 PARADA</span>` : ''}
+                                </div>
+                                <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.72rem; color:var(--muted);">
+                                    <span>${flag} (${b.currency})</span>
+                                    <span style="font-weight:800; color:${isSel ? '#7dd3fc' : '#94a3b8'};">
+                                        ${b.items.length} ${b.items.length === 1 ? 'peça' : 'peças'} • ${b.cards_set.size} ${b.cards_set.size === 1 ? 'card' : 'cards'}
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
+            let actionFooterHtml = '';
+            if (activeConsolidatedMode === 'QUOTE') {
+                actionFooterHtml = canActQuote ? `
+                    <div style="background:rgba(245,158,11,0.09); border-top:1px solid rgba(245,158,11,0.35); padding:14px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                            <span style="font-size:0.76rem; font-weight:800; color:#fde68a;">⚡ LANÇAMENTO EM LOTE:</span>
+                            ${isIntl ? `
+                                <span style="font-size:0.74rem; color:#cbd5e1;">Dólar Base (R$):</span>
+                                <input type="number" step="0.0001" id="scons-usd-rate" class="form-control" style="width:98px; padding:5px 8px; font-weight:900; color:#4ade80;" value="${liveRates.usd || 5.80}" oninput="recalcAllConsolidatedQuotePreviews('${activeBucket.channel}')">
+                            ` : `<span style="font-size:0.74rem; color:#cbd5e1;">Preencha os custos na tabela acima para atualizar todos os cards de uma só vez.</span>`}
+                            ${/a definir/i.test(activeBucket.supplier_name) ? `
+                                <input type="text" id="scons-assign-supplier" class="form-control" list="${isIntl ? 'intl-suppliers-datalist' : 'nat-suppliers-datalist'}" placeholder="Definir Nome do Fornecedor p/ estes itens..." style="width:260px; padding:5px 9px; font-size:0.77rem;">
+                            ` : ''}
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-sm" onclick="saveConsolidatedBatchQuotes(false)">
+                                💾 Salvar Preços nos Cards
+                            </button>
+                            <button type="button" class="btn btn-amber btn-sm" onclick="saveConsolidatedBatchQuotes(true)" title="Salva os preços e já avança para a Etapa 3 todos os cards cujas peças estiverem 100% cotadas!">
+                                🚀 Salvar & Liberar Cards Prontos p/ Vendedor (Etapa 3)
+                            </button>
+                        </div>
+                    </div>
+                ` : `
+                    <div style="background:rgba(15,23,42,0.7); border-top:1px solid var(--border); padding:11px 18px; font-size:0.76rem; color:#fbbf24;">
+                        🔒 <strong>Modo Consulta:</strong> Você pode baixar a planilha Excel ou copiar a lista acima. O lançamento de cotações em lote é exclusivo de <strong>${esc(getStageOwnerShort('2_COTACAO_FORNECEDOR') || 'Jhenifer')}</strong>.
+                    </div>
+                `;
+            } else if (activeConsolidatedMode === 'BUY' || activeConsolidatedMode === 'ORDERED') {
+                const btnLabel = activeConsolidatedMode === 'BUY'
+                    ? '✅ Confirmar Compra em Lote (Gravar em Todos os Cards Marcados)'
+                    : '💾 Atualizar OC / Rastreio / ETA nos Cards Marcados';
+                actionFooterHtml = canActPurchase ? `
+                    <div style="background:linear-gradient(135deg, rgba(16,185,129,0.11), rgba(14,165,233,0.08)); border-top:1px solid rgba(16,185,129,0.4); padding:15px 18px;">
+                        <div style="font-size:0.77rem; font-weight:900; color:#6ee7b7; margin-bottom:10px;">
+                            ${activeConsolidatedMode === 'BUY'
+                                ? '🛒 FECHAR COMPRA ÚNICA DESTE FORNECEDOR (ATUALIZA TODOS OS CARDS MARCADOS DE UMA SÓ VEZ):'
+                                : '🚚 ATUALIZAR DADOS DE EMBARQUE / RASTREIO EM LOTE:'}
+                        </div>
+                        <div class="form-grid-4" style="align-items:end; margin-bottom:10px;">
+                            <div class="fg">
+                                <label>Modalidade de Compra</label>
+                                <select id="scons-po-mod" class="form-control">
+                                    <option value="${isIntl ? 'COURIER_AEREO' : 'NACIONAL'}" ${!isIntl ? 'selected' : ''}>${isIntl ? '✈️ Courier Aéreo (DHL / FedEx)' : '🇧🇷 Compra Nacional (Brasil)'}</option>
+                                    <option value="CONTAINER_MARITIMO">🚢 Carona em Container Marítimo</option>
+                                    ${isIntl ? `<option value="NACIONAL">🇧🇷 Compra Nacional (Brasil)</option>` : `<option value="COURIER_AEREO">✈️ Courier Aéreo (DHL / FedEx)</option>`}
+                                </select>
+                            </div>
+                            <div class="fg">
+                                <label style="color:#34d399;">Nº Ordem de Compra / PO *</label>
+                                <input type="text" id="scons-po-ref" class="form-control" placeholder="Ex: OC-9450 ou PO-CN-08" style="border-color:rgba(16,185,129,0.5); font-weight:800;">
+                            </div>
+                            <div class="fg">
+                                <label>Código de Rastreio (Opcional)</label>
+                                <input type="text" id="scons-po-track" class="form-control" placeholder="Ex: DHL 1234567890 / NF">
+                            </div>
+                            <div class="fg">
+                                <label>Previsão Chegada Tecfag (ETA)</label>
+                                <input type="date" id="scons-po-eta" class="form-control">
+                            </div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                ${isIntl && openContainers.length > 0 ? `
+                                    <span style="font-size:0.73rem; color:#7dd3fc; font-weight:700;">🚢 Ou embarcar de carona em Container Aberto:</span>
+                                    <select id="scons-container-sel" class="form-control" style="width:270px; padding:5px 8px; font-size:0.75rem;" onchange="onConsolidatedContainerSelect(this)">
+                                        <option value="">-- Não vincular container (usar apenas PO) --</option>
+                                        ${openContainers.map(c => `<option value="${c.id}" data-ponum="${esc(c.po_number)}" data-eta="${esc(c.eta_warehouse_date || '')}">${esc(c.po_number)} — ${esc(c.supplier_name)} (${esc(c.stage)})</option>`).join('')}
+                                    </select>
+                                ` : `<span style="font-size:0.73rem; color:var(--muted);">💡 Mesmo comprando tudo junto em uma única PO, cada peça mantém a reserva do seu cliente para separação na Doca!</span>`}
+                                ${/a definir/i.test(activeBucket.supplier_name) ? `
+                                    <input type="text" id="scons-assign-supplier" class="form-control" list="${isIntl ? 'intl-suppliers-datalist' : 'nat-suppliers-datalist'}" placeholder="Definir Nome do Fornecedor..." style="width:230px; padding:5px 8px; font-size:0.75rem;">
+                                ` : ''}
+                            </div>
+                            <button type="button" class="btn btn-green" onclick="submitConsolidatedBatchPurchase()">
+                                ${btnLabel}
+                            </button>
+                        </div>
+                    </div>
+                ` : `
+                    <div style="background:rgba(15,23,42,0.7); border-top:1px solid var(--border); padding:11px 18px; font-size:0.76rem; color:#fbbf24;">
+                        🔒 <strong>Modo Consulta:</strong> Download de planilha liberado. O registro de compra em lote é exclusivo de <strong>${esc(getStageOwnerShort('5_COMPRA_TRANSITO') || 'Jhenifer')}</strong>.
+                    </div>
+                `;
+            }
+
+            const detailHtml = `
+                <div class="sup-detail-panel">
+                    <!-- Cabeçalho Limpo do Fornecedor Selecionado -->
+                    <div style="padding:16px 18px; background:rgba(15,23,42,0.65); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                        <div>
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <h3 style="font-size:1.04rem; color:#f8fafc;">🏭 ${esc(activeBucket.supplier_name)}</h3>
+                                <span class="badge ${isIntl ? 'badge-norm' : 'badge-erp'}">${isIntl ? '🇨🇳 IMPORTAÇÃO (USD)' : '🇧🇷 COMPRA NACIONAL (R$)'}</span>
+                            </div>
+                            <div style="font-size:0.76rem; color:var(--muted); margin-top:4px;">
+                                <strong>${activeBucket.items.length}</strong> linha(s) de peças •
+                                <strong>${activeBucket.total_units}</strong> unidade(s) no total •
+                                Agrupando <strong>${activeBucket.cards_set.size}</strong> solicitação(ões) (${esc(Array.from(activeBucket.cards_set).join(', '))})
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-sm" onclick="copyConsolidatedSupplierListText()">
+                                📋 Copiar Lista (${isIntl ? 'WeChat / Inglês' : 'WhatsApp / PT'})
+                            </button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="downloadSupplierConsolidatedExcel(false)">
+                                📥 Baixar Planilha deste Fornecedor (.xlsx)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tabela Estruturada de Peças do Fornecedor -->
+                    <div style="overflow-x:auto;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:36px; text-align:center;">
+                                        <input type="checkbox" checked onchange="toggleAllConsolidatedItems(this)" style="width:15px; height:15px; accent-color:#0ea5e9; cursor:pointer;" title="Marcar / Desmarcar todas">
+                                    </th>
+                                    <th style="width:58px;">Foto</th>
+                                    <th>Máquina (Cód. Antigo / SKU)</th>
+                                    <th>Peça & Especificação</th>
+                                    <th>Card / Cliente Reservado</th>
+                                    <th style="text-align:center;">Qtd</th>
+                                    <th>
+                                        ${activeConsolidatedMode === 'QUOTE'
+                                            ? (isIntl ? 'Cotação Unit. FOB (US$) & Prazo' : 'Custo Unit. Brasil (R$) & Prazo')
+                                            : (activeConsolidatedMode === 'BUY' ? 'SKU Oficial ERP & Custo Aprovado' : 'OC / PO Emitida & Rastreio')}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${activeBucket.items.map((it) => {
+                                    const repKey = `${(it.effective_machine_vendor_model || it.effective_machine_sku || '').toUpperCase()}||${(it.erp_sku || it.vendor_part_number || it.part_name_pt || '').trim().toUpperCase()}`;
+                                    const isRepeated = (repeatCounter.get(repKey) || 0) > 1;
+                                    const curUnitCost = isIntl ? (parseFloat(it.intl_unit_fob) || 0) : (parseFloat(it.nat_unit_cost_brl) || 0);
+                                    const curLead = isIntl ? (parseInt(it.intl_lead_time_days) || 18) : (parseInt(it.nat_lead_time_days) || 5);
+                                    const curSalePrev = curUnitCost > 0
+                                        ? (isIntl ? curUnitCost * (liveRates.usd || 5.80) * 4 : curUnitCost * 2)
+                                        : 0;
+
+                                    let rightColHtml = '';
+                                    if (activeConsolidatedMode === 'QUOTE') {
+                                        rightColHtml = `
+                                            <div style="display:flex; gap:6px; align-items:center;">
+                                                <input type="number" step="0.01" id="scons-cost-${it.id}" data-itemid="${it.id}" class="form-control scons-cost-input" value="${curUnitCost > 0 ? curUnitCost : ''}" placeholder="${isIntl ? 'US$ FOB' : 'R$ Custo'}" style="width:105px; padding:5px 8px; font-weight:800; color:#fbbf24;" oninput="onConsolidatedQuoteCostInput(${it.id}, '${activeBucket.channel}')" ${canActQuote ? '' : 'disabled'}>
+                                                <input type="number" id="scons-lead-${it.id}" class="form-control" value="${curLead}" title="Prazo em dias" style="width:62px; padding:5px 6px;" ${canActQuote ? '' : 'disabled'}>
+                                                <span style="font-size:0.68rem; color:var(--muted);">d</span>
+                                            </div>
+                                            <div id="scons-sale-prev-${it.id}" style="font-size:0.71rem; margin-top:4px;">
+                                                ${curSalePrev > 0 ? `Venda: <strong style="color:#4ade80;">${fmtMoney(curSalePrev)}</strong>` : `<span style="color:var(--muted);">Aguardando valor</span>`}
+                                            </div>
+                                        `;
+                                    } else if (activeConsolidatedMode === 'BUY') {
+                                        rightColHtml = `
+                                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                                ${it.erp_sku
+                                                    ? `<span class="badge badge-erp" style="cursor:pointer;" onclick="copySkuQuick('${esc(it.erp_sku)}')" title="Clique p/ copiar o SKU ERP">${esc(it.erp_sku)} 📋</span>`
+                                                    : `<span class="badge badge-tmp">${esc(it.temp_sku)}</span>`}
+                                            </div>
+                                            <div style="font-size:0.73rem; color:#cbd5e1; margin-top:4px;">
+                                                Custo Cotado: <strong>${curUnitCost > 0 ? fmtMoney(curUnitCost, activeBucket.currency) : '—'}</strong>
+                                            </div>
+                                        `;
+                                    } else {
+                                        rightColHtml = `
+                                            <div><span class="badge badge-erp">📄 PO: ${esc(it.effective_po_reference || 'Registrado')}</span></div>
+                                            <div style="font-size:0.72rem; color:#cbd5e1; margin-top:4px;">
+                                                ${it.effective_tracking_code ? `🚚 Rastreio: <strong>${esc(it.effective_tracking_code)}</strong><br>` : ''}
+                                                ${it.effective_eta_date ? `📅 ETA: <strong>${esc(it.effective_eta_date.slice(0, 10))}</strong>` : `<span style="color:var(--muted);">Sem ETA informado</span>`}
+                                            </div>
+                                        `;
+                                    }
+
+                                    return `
+                                        <tr style="${it.request_type === 'REPOSICAO_SEGREGADO' ? 'background:rgba(249,115,22,0.07);' : ''}">
+                                            <td style="text-align:center;">
+                                                <input type="checkbox" class="scons-item-chk" value="${it.id}" checked style="width:15px; height:15px; accent-color:#10b981; cursor:pointer;">
+                                            </td>
+                                            <td>
+                                                ${it.photo_path
+                                                    ? `<a href="${esc(it.photo_path)}" target="_blank"><img src="${esc(it.photo_path)}" style="width:46px; height:46px; object-fit:cover; border-radius:6px; border:1px solid var(--border);"></a>`
+                                                    : `<span style="font-size:0.68rem; color:var(--muted);">—</span>`}
+                                            </td>
+                                            <td>
+                                                <div style="font-weight:900; color:#38bdf8; font-size:0.81rem;">🏷️ ${esc(it.effective_machine_vendor_model || 'Sem Cód. Antigo')}</div>
+                                                <div style="font-size:0.71rem; color:var(--muted);">${esc(it.effective_machine_sku || '')} ${esc((it.effective_machine_name || '').slice(0, 28))}</div>
+                                            </td>
+                                            <td>
+                                                <div style="font-weight:800; color:#f8fafc;">${esc(it.part_name_pt)}</div>
+                                                ${isIntl && activeConsolidatedMode === 'QUOTE' && canActQuote ? `
+                                                    <input type="text" id="scons-en-${it.id}" class="form-control" value="${esc(it.part_name_en || '')}" placeholder="Descrição em Inglês p/ planilha/fornecedor..." style="margin-top:4px; padding:3px 7px; font-size:0.73rem; max-width:270px;">
+                                                ` : (it.part_name_en ? `<div style="font-size:0.72rem; color:#7dd3fc;">EN: ${esc(it.part_name_en)}</div>` : '')}
+                                                ${it.vendor_part_number || it.national_equiv_spec ? `<div style="font-size:0.71rem; color:#fde68a; margin-top:2px;">Ref: ${esc([it.vendor_part_number, it.national_equiv_spec].filter(Boolean).join(' | '))}</div>` : ''}
+                                                ${isRepeated ? `<div style="margin-top:4px;"><span class="badge" style="background:rgba(139,92,246,0.22); color:#ddd6fe; border:1px solid rgba(139,92,246,0.45);">🔗 Somada automaticamente na Planilha Excel</span></div>` : ''}
+                                            </td>
+                                            <td>
+                                                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                                                    <strong style="color:#38bdf8; cursor:pointer;" onclick="openDetailModal(${it.request_id})" title="Abrir card completo">${esc(it.req_code)} ↗</strong>
+                                                    ${urgencyBadgeHtml(it.urgency)}
+                                                </div>
+                                                <div style="font-size:0.75rem; font-weight:700; margin-top:2px;">
+                                                    ${it.request_type === 'REPOSICAO_SEGREGADO' ? '🛠️ ' : ''}${esc(it.client_name)}
+                                                </div>
+                                                <div style="font-size:0.69rem; color:var(--muted);">Solic.: ${esc((it.requester_name || '').split(' ')[0])}</div>
+                                            </td>
+                                            <td style="text-align:center;">
+                                                <div style="font-size:0.92rem; font-weight:900; color:#f8fafc;">${it.qty}</div>
+                                                <div style="font-size:0.68rem; color:var(--muted);">${esc(it.unit || 'UN')}</div>
+                                            </td>
+                                            <td>${rightColHtml}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    ${actionFooterHtml}
+                </div>
+            `;
+
+            box.innerHTML = `<div class="sup-master-detail">${sidebarHtml}${detailHtml}</div>`;
+        }
+
+        async function downloadSupplierConsolidatedExcel(allSuppliers = false) {
+            try {
+                const params = new URLSearchParams();
+                params.set('mode', activeConsolidatedMode);
+                if (allSuppliers) {
+                    params.set('supplier_key', 'ALL');
+                } else {
+                    if (!selectedConsolidatedSupplierKey) {
+                        alert('Selecione um fornecedor na lista à esquerda!');
+                        return;
+                    }
+                    params.set('supplier_key', selectedConsolidatedSupplierKey);
+                    const checkedIds = getCheckedConsolidatedItemIds();
+                    if (checkedIds.length === 0) {
+                        alert('Marque ao menos 1 peça na tabela para gerar a planilha deste fornecedor!');
+                        return;
+                    }
+                    params.set('item_ids', checkedIds.join(','));
+                }
+
+                showToast('⏳ Gerando planilha Excel estruturada...', '#0ea5e9');
+                const res = await fetch(`/api/parts/supplier-consolidation/export-xlsx?${params.toString()}`, {
+                    headers: { 'Authorization': 'Bearer ' + getToken() }
+                });
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.error || 'Não há itens neste filtro para exportar.');
+                }
+                const blob = await res.blob();
+                const cd = res.headers.get('Content-Disposition') || '';
+                const fnMatch = cd.match(/filename="([^"]+)"/);
+                const filename = fnMatch ? fnMatch[1] : `Tecfag_Pecas_Fornecedores_${activeConsolidatedMode}.xlsx`;
+
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 2500);
+                showToast(`📥 Planilha "${filename}" baixada com sucesso!`, '#10b981');
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function copyConsolidatedSupplierListText() {
+            const bucket = currentConsolidatedBuckets.find(b => b.supplier_key === selectedConsolidatedSupplierKey);
+            if (!bucket) return;
+            const checkedSet = new Set(getCheckedConsolidatedItemIds());
+            const chosen = bucket.items.filter(i => checkedSet.has(i.id));
+            if (chosen.length === 0) {
+                alert('Marque ao menos 1 peça na tabela para copiar!');
+                return;
+            }
+
+            const isIntl = bucket.channel !== 'NACIONAL';
+            // Soma peças idênticas da mesma máquina
+            const grouped = new Map();
+            chosen.forEach((it) => {
+                const mod = String(it.effective_machine_vendor_model || it.effective_machine_sku || 'MACHINE').trim();
+                const enInputVal = document.getElementById(`scons-en-${it.id}`)?.value.trim();
+                const desc = isIntl
+                    ? (stripInternalTecfagSku(enInputVal || it.part_name_en) || stripInternalTecfagSku(it.part_name_pt) || it.part_name_pt)
+                    : (stripInternalTecfagSku(it.part_name_pt) || it.part_name_pt);
+                const code = isIntl ? (it.vendor_part_number || '') : ([it.vendor_part_number, it.national_equiv_spec].filter(Boolean).join(' | '));
+                const key = `${mod.toUpperCase()}||${desc.toUpperCase()}||${code.toUpperCase()}`;
+                if (!grouped.has(key)) {
+                    grouped.set(key, {
+                        mod,
+                        desc,
+                        code,
+                        qty: 0,
+                        unit: formatSupplierUnit(it.unit, isIntl ? 'EN' : 'PT'),
+                        photo: it.photo_path ? `${window.location.origin}${it.photo_path}` : ''
+                    });
+                }
+                const g = grouped.get(key);
+                g.qty = +(g.qty + (parseFloat(it.qty) || 1)).toFixed(3);
+                if (!g.photo && it.photo_path) g.photo = `${window.location.origin}${it.photo_path}`;
+            });
+
+            const lines = [];
+            if (isIntl) {
+                const headerTitle = activeConsolidatedMode === 'QUOTE'
+                    ? 'Dear Partner, please send us your quotation (Unit FOB USD + Lead Time) for the consolidated spare parts list below:'
+                    : 'Dear Partner, please find below our consolidated Spare Parts Purchase Order list:';
+                lines.push(headerTitle, `Supplier: ${bucket.supplier_name}`, '');
+                Array.from(grouped.values()).forEach((g, idx) => {
+                    lines.push(`${idx + 1}) [Machine: ${g.mod}] ${g.code ? '[' + g.code + '] ' : ''}${g.desc} — Qty: ${g.qty} ${g.unit}${g.photo ? ' (Photo: ' + g.photo + ')' : ''}`);
+                });
+                lines.push('', 'Best regards,', 'Grupo Tecfag — Purchasing & Comex Dept.');
+            } else {
+                const headerTitle = activeConsolidatedMode === 'QUOTE'
+                    ? 'Olá! Solicitamos cotação consolidada (valor unitário R$ e menor prazo) para os itens abaixo — Grupo Tecfag:'
+                    : 'Olá! Segue relação consolidada de peças para pedido de compra — Grupo Tecfag:';
+                lines.push(headerTitle, `Fornecedor: ${bucket.supplier_name}`, '');
+                Array.from(grouped.values()).forEach((g, idx) => {
+                    lines.push(`${idx + 1}) ${g.qty} ${g.unit} — ${g.desc}${g.mod ? ' (Equip.: ' + g.mod + ')' : ''}${g.code ? ' | Especificação: ' + g.code : ''}`);
+                });
+            }
+
+            navigator.clipboard.writeText(lines.join('\n'));
+            showToast('📋 Lista consolidada copiada com quantidades somadas!', '#0ea5e9');
+        }
+
+        async function saveConsolidatedBatchQuotes(releaseReadyCards = false) {
+            const bucket = currentConsolidatedBuckets.find(b => b.supplier_key === selectedConsolidatedSupplierKey);
+            if (!bucket) return;
+            const checkedIds = new Set(getCheckedConsolidatedItemIds());
+            const usdRate = parseFloat(document.getElementById('scons-usd-rate')?.value) || liveRates.usd || 5.80;
+            const customSup = document.getElementById('scons-assign-supplier')?.value.trim() || '';
+            const effectiveSup = customSup || bucket.supplier_name;
+
+            const updates = [];
+            bucket.items.forEach((it) => {
+                if (!checkedIds.has(it.id)) return;
+                const costVal = parseFloat(document.getElementById(`scons-cost-${it.id}`)?.value);
+                const leadVal = parseInt(document.getElementById(`scons-lead-${it.id}`)?.value) || (bucket.channel === 'NACIONAL' ? 5 : 18);
+                const enVal = document.getElementById(`scons-en-${it.id}`)?.value;
+                if (!isNaN(costVal) && costVal > 0) {
+                    updates.push({
+                        item_id: it.id,
+                        channel: bucket.channel,
+                        supplier_name: effectiveSup,
+                        unit_cost: costVal,
+                        lead_days: leadVal,
+                        part_name_en: enVal
+                    });
+                }
+            });
+
+            if (updates.length === 0) {
+                alert('Digite o custo unitário (> 0) em ao menos 1 peça marcada antes de salvar!');
+                return;
+            }
+
+            try {
+                const res = await api('/api/parts/supplier-consolidation/batch-quote', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        usd_rate: usdRate,
+                        release_ready_cards: releaseReadyCards,
+                        updates
+                    })
+                });
+                const msg = releaseReadyCards
+                    ? `✅ ${res.updated_items_count} peça(s) atualizada(s)! ${res.released_cards_count} card(s) 100% cotado(s) liberado(s) p/ Etapa 3${res.partial_cards_count > 0 ? ` (${res.partial_cards_count} aguarda outro fornecedor)` : ''}.`
+                    : `💾 Preços salvos em ${res.updated_items_count} peça(s) (${res.touched_cards_count} card/cards)!`;
+                showToast(msg, '#10b981');
+                await loadDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function submitConsolidatedBatchPurchase() {
+            const bucket = currentConsolidatedBuckets.find(b => b.supplier_key === selectedConsolidatedSupplierKey);
+            if (!bucket) return;
+            const checkedIds = getCheckedConsolidatedItemIds();
+            if (checkedIds.length === 0) {
+                alert('Marque ao menos 1 peça na tabela para registrar a compra!');
+                return;
+            }
+
+            const modality = document.getElementById('scons-po-mod')?.value || 'COURIER_AEREO';
+            const poRef = document.getElementById('scons-po-ref')?.value.trim() || '';
+            const tracking = document.getElementById('scons-po-track')?.value.trim() || '';
+            const eta = document.getElementById('scons-po-eta')?.value || '';
+            const containerId = document.getElementById('scons-container-sel')?.value || '';
+            const customSup = document.getElementById('scons-assign-supplier')?.value.trim() || '';
+            const effectiveSup = customSup || bucket.supplier_name;
+
+            if (!poRef && !containerId) {
+                alert('Informe o Nº da Ordem de Compra / PO (ou selecione um Container aberto do Comex)!');
+                document.getElementById('scons-po-ref')?.focus();
+                return;
+            }
+
+            try {
+                const res = await api('/api/parts/supplier-consolidation/batch-purchase', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        item_ids: checkedIds,
+                        supplier_name: effectiveSup,
+                        purchase_modality: modality,
+                        po_reference: poRef,
+                        tracking_code: tracking,
+                        eta_date: eta,
+                        stock_order_id: containerId ? parseInt(containerId) : null
+                    })
+                });
+                showToast(
+                    `🛒 Compra "${res.po_reference}" registrada em ${res.updated_items_count} peça(s) de ${res.touched_cards_count} card(s)!`,
+                    '#10b981'
+                );
+                await loadDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
         }
 
         // =========================================================================

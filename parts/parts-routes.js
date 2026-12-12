@@ -678,18 +678,28 @@ module.exports = function registerPartsModule({
                 item_machine_vendor_model TEXT,
                 item_machine_serial TEXT,
                 item_machine_supplier TEXT,
+                item_po_reference TEXT,
+                item_purchase_modality TEXT,
+                item_tracking_code TEXT,
+                item_eta_date TEXT,
+                item_purchased_at TEXT,
                 FOREIGN KEY(request_id) REFERENCES parts_requests(id) ON DELETE CASCADE
             )`);
             partsDb.run(`CREATE INDEX IF NOT EXISTS idx_parts_items_req ON parts_request_items(request_id)`);
             partsDb.run(`CREATE INDEX IF NOT EXISTS idx_parts_items_erpreg ON parts_request_items(erp_registered)`);
 
-            // Migrações seguras para bancos já existentes (suporte a múltiplas máquinas + resolução por estoque ERP!)
+            // Migrações seguras para bancos já existentes (suporte a múltiplas máquinas + resolução por estoque ERP + compra em lote por fornecedor!)
             partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN item_machine_sku TEXT`, () => {});
             partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN item_machine_name TEXT`, () => {});
             partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN item_machine_vendor_model TEXT`, () => {});
             partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN item_machine_serial TEXT`, () => {});
             partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN item_machine_supplier TEXT`, () => {});
             partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN stock_resolution_note TEXT`, () => {});
+            partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN item_po_reference TEXT`, () => {});
+            partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN item_purchase_modality TEXT`, () => {});
+            partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN item_tracking_code TEXT`, () => {});
+            partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN item_eta_date TEXT`, () => {});
+            partsDb.run(`ALTER TABLE parts_request_items ADD COLUMN item_purchased_at TEXT`, () => {});
 
             // 4. Fornecedores Nacionais Homologados (Brasil)
             partsDb.run(`CREATE TABLE IF NOT EXISTS parts_national_suppliers (
@@ -1266,7 +1276,7 @@ module.exports = function registerPartsModule({
         const clean = String(supplierName).trim();
         const mem = await pGet('SELECT contact_email FROM parts_supplier_emails WHERE LOWER(supplier_name) = LOWER(?)', [clean]).catch(() => null);
         if (mem && mem.contact_email) return mem.contact_email;
-        const intl = await mrpGet('SELECT contact_email FROM stock_suppliers WHERE LOWER(name) = LOWER(?) OR LOWER(name) LIKE LOWER(?) LIMIT 1', [clean, `%${clean.split(' ')[0]}%`]);
+        const intl = await mrpGet('SELECT contact_email FROM stock_suppliers WHERE LOWER(name) = LOWER(?) OR LOWER(name) LIKE LOWER(?) LIMIT 1', [clean, `%${clean.split(' ')[0]}%`]).catch(() => null);
         if (intl && intl.contact_email) return intl.contact_email;
         const nat = await pGet('SELECT email FROM parts_national_suppliers WHERE LOWER(name) = LOWER(?) LIMIT 1', [clean]).catch(() => null);
         if (nat && nat.email) return nat.email;
@@ -1378,7 +1388,16 @@ module.exports = function registerPartsModule({
         });
     }));
 
-    function enrichItemMachineFields(it, parentReq) {
+    function normalizeConsolidatedSupplierKey(channel, rawName) {
+        const clean = String(rawName || '')
+            .trim()
+            .toUpperCase()
+            .replace(/[.,;]+$/g, '')
+            .replace(/\s+/g, ' ');
+        return `${channel}::${clean || 'A_DEFINIR'}`;
+    }
+
+    function enrichItemMachineFields(it, parentReq, siblingItems = null) {
         const effSku = String(it.item_machine_sku || parentReq.machine_sku || '').trim();
         const erpMach = getErpSkuDetails(effSku);
         const hasOwnMachine = !!(it.item_machine_sku || it.item_machine_vendor_model || it.item_machine_name);
@@ -1395,13 +1414,45 @@ module.exports = function registerPartsModule({
             ? (it.item_machine_serial || '')
             : (parentReq.machine_serial || '');
 
+        const isNatChannel = it.selected_source === 'NACIONAL'
+            || (it.sourcing_route === 'NACIONAL' && it.selected_source !== 'IMPORTACAO');
+        const effectiveChannel = isNatChannel ? 'NACIONAL' : 'INTERNACIONAL';
+        const effectiveSupplierName = isNatChannel
+            ? (String(it.nat_supplier_name || '').trim() || 'Fornecedor Nacional (A Definir)')
+            : (String(it.intl_supplier_name || effSupplier || '').trim() || 'Fornecedor Internacional (A Definir)');
+        const effectiveSupplierKey = normalizeConsolidatedSupplierKey(effectiveChannel, effectiveSupplierName);
+
+        const siblings = Array.isArray(siblingItems) ? siblingItems : [it];
+        const anySiblingHasItemPo = siblings.some(s => !!(String(s.item_po_reference || '').trim() || String(s.item_purchased_at || '').trim()));
+        let isItemOrdered = false;
+        if (parentReq.stage === '6_DOCA_EXPEDICAO' || parentReq.stage === '7_CONCLUIDO') {
+            isItemOrdered = true;
+        } else if (anySiblingHasItemPo) {
+            isItemOrdered = !!(String(it.item_po_reference || '').trim() || String(it.item_purchased_at || '').trim());
+        } else {
+            isItemOrdered = !!(String(parentReq.po_reference || '').trim() || String(parentReq.linked_po_number || '').trim());
+        }
+
+        const effectivePoRef = String(it.item_po_reference || (isItemOrdered ? (parentReq.po_reference || parentReq.linked_po_number || '') : '')).trim();
+        const effectiveModality = String(it.item_purchase_modality || (isItemOrdered ? (parentReq.purchase_modality || '') : '')).trim();
+        const effectiveTracking = String(it.item_tracking_code || (isItemOrdered ? (parentReq.tracking_code || '') : '')).trim();
+        const effectiveEta = String(it.item_eta_date || (isItemOrdered ? (parentReq.eta_date || '') : '')).trim();
+
         return {
             ...it,
             effective_machine_sku: effSku,
             effective_machine_name: effName,
             effective_machine_vendor_model: effVendorModel,
             effective_machine_supplier: effSupplier,
-            effective_machine_serial: effSerial
+            effective_machine_serial: effSerial,
+            effective_channel: effectiveChannel,
+            effective_supplier_name: effectiveSupplierName,
+            effective_supplier_key: effectiveSupplierKey,
+            is_item_ordered: isItemOrdered,
+            effective_po_reference: effectivePoRef,
+            effective_purchase_modality: effectiveModality,
+            effective_tracking_code: effectiveTracking,
+            effective_eta_date: effectiveEta
         };
     }
 
@@ -1427,7 +1478,8 @@ module.exports = function registerPartsModule({
                 machine_vendor_model: r.machine_vendor_model || (erpMachine ? erpMachine.vendorCode : ''),
                 machine_supplier_name: r.machine_supplier_name || (erpMachine ? erpMachine.manufacturer : '')
             };
-            const items = (itemsByReq[r.id] || []).map(it => enrichItemMachineFields(it, reqWithMach));
+            const rawReqItems = itemsByReq[r.id] || [];
+            const items = rawReqItems.map(it => enrichItemMachineFields(it, reqWithMach, rawReqItems));
             const activeItems = items.filter(i => !isExcludedFromSpecialOrder(i));
             const inStockErpCount = items.filter(i => i.sourcing_route === 'EM_ESTOQUE_ERP').length;
             const pendingErpCount = activeItems.filter(i => !i.erp_registered && !i.erp_sku).length;
@@ -1507,7 +1559,7 @@ module.exports = function registerPartsModule({
                     if (!it.part_name_en && erpPart.nameEn) it.part_name_en = erpPart.nameEn;
                 }
             }
-            return enrichItemMachineFields(it, reqRow);
+            return enrichItemMachineFields(it, reqRow, rawItems);
         });
 
         // Resolver mapa de e-mails salvos por fornecedor (para multi-máquina / multi-fornecedor!)
@@ -2386,6 +2438,15 @@ module.exports = function registerPartsModule({
                     `Solicitação ${r.req_code} • Solicitante: ${r.requester_name}`,
                     now
                 ]
+            );
+            await pRun(
+                `UPDATE parts_request_items SET
+                    item_po_reference = ?,
+                    item_purchase_modality = 'CONTAINER_MARITIMO',
+                    item_eta_date = COALESCE(?, item_eta_date),
+                    item_purchased_at = ?
+                 WHERE id = ?`,
+                [order.po_number, order.eta_warehouse_date || null, now, it.id]
             );
         }
 
@@ -3435,6 +3496,725 @@ module.exports = function registerPartsModule({
             cc: finalCcString,
             via_personal_smtp: sentViaPersonalMailbox,
             message: `Proposta enviada com sucesso para ${targetClientEmail} (com cópia e resposta direcionadas para ${primaryOwnerEmail})!`
+        });
+    }));
+
+    // =========================================================================
+    // 20. CENTRAL CONSOLIDADA DE COMPRAS POR FORNECEDOR (PLANILHA EXCEL + AÇÕES EM LOTE)
+    // =========================================================================
+    function stripInternalSkuForSupplierSheet(text) {
+        if (!text) return '';
+        return String(text)
+            .trim()
+            .replace(/^(?:PA[A-Z]{2,7}\d{2,6}|TMP-PEC-\d+)\s*[-–—:|]?\s*/i, '')
+            .trim();
+    }
+
+    function formatUnitForSupplierSheet(unit, isIntl) {
+        const raw = String(unit || '').trim().toUpperCase();
+        if (isIntl) {
+            if (!raw || ['UN', 'UND', 'UNID', 'PC', 'PÇ', 'PÇA', 'PECA', 'PEÇA'].includes(raw)) return 'PCS';
+            if (['CJ', 'CONJ', 'KIT'].includes(raw)) return 'SET';
+            if (raw === 'PAR') return 'PAIR';
+            if (raw === 'MT') return 'M';
+            return raw;
+        }
+        return raw || 'UN';
+    }
+
+    function makeSafeExcelSheetName(rawTitle, usedNamesSet) {
+        let base = String(rawTitle || 'FORNECEDOR')
+            .replace(/[:\\/?*\[\]]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!base) base = 'FORNECEDOR';
+        let candidate = base.slice(0, 31);
+        let counter = 2;
+        while (usedNamesSet.has(candidate.toUpperCase())) {
+            const suffix = ` (${counter})`;
+            candidate = `${base.slice(0, 31 - suffix.length)}${suffix}`;
+            counter += 1;
+        }
+        usedNamesSet.add(candidate.toUpperCase());
+        return candidate;
+    }
+
+    function autoFitAoASheetCols(aoa, minW = 10, maxW = 46) {
+        const colMax = [];
+        (aoa || []).forEach((row) => {
+            if (!Array.isArray(row)) return;
+            row.forEach((cell, idx) => {
+                const len = cell === null || cell === undefined ? 0 : String(cell).length;
+                if (!colMax[idx] || len > colMax[idx]) colMax[idx] = len;
+            });
+        });
+        return colMax.map(len => ({ wch: Math.max(minW, Math.min(maxW, (len || minW) + 3)) }));
+    }
+
+    async function loadConsolidatedSupplierBuckets({ mode = 'BUY', supplierKeyFilter = '', selectedItemIdsSet = null }) {
+        const cleanMode = ['QUOTE', 'BUY', 'ORDERED'].includes(String(mode || '').toUpperCase())
+            ? String(mode).toUpperCase()
+            : 'BUY';
+
+        const requests = await pAll(`SELECT * FROM parts_requests WHERE stage NOT IN ('7_CONCLUIDO', '8_DECLINADO_CANCELADO') ORDER BY
+            CASE urgency WHEN 'MAQUINA_PARADA' THEN 0 WHEN 'ALTA' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END ASC,
+            id ASC`);
+        const allItems = await pAll(`SELECT * FROM parts_request_items ORDER BY id ASC`);
+        const itemsByReq = {};
+        allItems.forEach((it) => {
+            if (!itemsByReq[it.request_id]) itemsByReq[it.request_id] = [];
+            itemsByReq[it.request_id].push(it);
+        });
+
+        const bucketsMap = new Map();
+
+        for (const r of requests) {
+            const erpMachine = getErpSkuDetails(r.machine_sku);
+            const reqWithMach = {
+                ...r,
+                machine_vendor_model: r.machine_vendor_model || (erpMachine ? erpMachine.vendorCode : ''),
+                machine_supplier_name: r.machine_supplier_name || (erpMachine ? erpMachine.manufacturer : '')
+            };
+            const rawReqItems = itemsByReq[r.id] || [];
+            const enrichedItems = rawReqItems.map(it => enrichItemMachineFields(it, reqWithMach, rawReqItems));
+
+            for (const it of enrichedItems) {
+                if (isExcludedFromSpecialOrder(it)) continue;
+                if (selectedItemIdsSet && selectedItemIdsSet.size > 0 && !selectedItemIdsSet.has(it.id)) continue;
+
+                let matchesMode = false;
+                if (cleanMode === 'QUOTE') {
+                    matchesMode = r.stage === '2_COTACAO_FORNECEDOR';
+                } else if (cleanMode === 'BUY') {
+                    matchesMode = r.stage === '5_COMPRA_TRANSITO' && !it.is_item_ordered;
+                } else if (cleanMode === 'ORDERED') {
+                    matchesMode = (r.stage === '5_COMPRA_TRANSITO' && it.is_item_ordered) || r.stage === '6_DOCA_EXPEDICAO';
+                }
+                if (!matchesMode) continue;
+
+                if (supplierKeyFilter && supplierKeyFilter !== 'ALL' && it.effective_supplier_key !== supplierKeyFilter) {
+                    continue;
+                }
+
+                if (!bucketsMap.has(it.effective_supplier_key)) {
+                    bucketsMap.set(it.effective_supplier_key, {
+                        supplier_key: it.effective_supplier_key,
+                        supplier_name: it.effective_supplier_name,
+                        channel: it.effective_channel,
+                        currency: it.effective_channel === 'NACIONAL' ? 'BRL' : 'USD',
+                        items: [],
+                        req_codes_set: new Set()
+                    });
+                }
+                const bucket = bucketsMap.get(it.effective_supplier_key);
+                bucket.req_codes_set.add(r.req_code);
+                bucket.items.push({
+                    ...it,
+                    req_code: r.req_code,
+                    request_stage: r.stage,
+                    urgency: r.urgency,
+                    request_type: r.request_type,
+                    client_name: r.client_name,
+                    requester_name: r.requester_name,
+                    erp_order_number: r.erp_order_number || ''
+                });
+            }
+        }
+
+        return Array.from(bucketsMap.values()).sort((a, b) => b.items.length - a.items.length);
+    }
+
+    function buildSupplierConsolidatedRowsForSheet(bucket, baseOrigin) {
+        const isIntl = bucket.channel !== 'NACIONAL';
+        const groupedMap = new Map();
+
+        bucket.items.forEach((it) => {
+            const machModel = String(it.effective_machine_vendor_model || it.effective_machine_sku || 'GERAL').trim();
+            const cleanDesc = isIntl
+                ? (stripInternalSkuForSupplierSheet(it.part_name_en) || stripInternalSkuForSupplierSheet(it.part_name_pt) || it.part_name_pt)
+                : (stripInternalSkuForSupplierSheet(it.part_name_pt) || it.part_name_pt);
+            const specOrCode = isIntl
+                ? String(it.vendor_part_number || '').trim()
+                : String([it.vendor_part_number, it.national_equiv_spec].filter(Boolean).join(' | ')).trim();
+            const unitCost = isIntl ? (parseFloat(it.intl_unit_fob) || 0) : (parseFloat(it.nat_unit_cost_brl) || 0);
+            const leadDays = isIntl ? (parseInt(it.intl_lead_time_days) || 18) : (parseInt(it.nat_lead_time_days) || 5);
+            const dedupKey = [
+                machModel.toUpperCase(),
+                (it.erp_sku || specOrCode || cleanDesc).toUpperCase(),
+                cleanDesc.toUpperCase()
+            ].join('||');
+
+            if (!groupedMap.has(dedupKey)) {
+                groupedMap.set(dedupKey, {
+                    machine_model: machModel,
+                    description: cleanDesc,
+                    part_code: specOrCode,
+                    total_qty: 0,
+                    unit: formatUnitForSupplierSheet(it.unit, isIntl),
+                    unit_cost: unitCost,
+                    lead_days: leadDays,
+                    req_codes: [],
+                    photo_url: it.photo_path ? `${baseOrigin}${it.photo_path}` : ''
+                });
+            }
+            const g = groupedMap.get(dedupKey);
+            g.total_qty = +(g.total_qty + (parseFloat(it.qty) || 1)).toFixed(3);
+            if (!g.unit_cost && unitCost > 0) g.unit_cost = unitCost;
+            if (!g.photo_url && it.photo_path) g.photo_url = `${baseOrigin}${it.photo_path}`;
+            if (!g.req_codes.includes(it.req_code)) g.req_codes.push(it.req_code);
+        });
+
+        return Array.from(groupedMap.values());
+    }
+
+    // 20A. Download da Planilha Excel (.xlsx) Estruturada por Fornecedor (1 Fornecedor ou Todos em Abas)
+    router.get('/supplier-consolidation/export-xlsx', authenticateToken, asyncSafe(async (req, res) => {
+        const mode = String(req.query.mode || 'BUY').toUpperCase();
+        const supplierKey = String(req.query.supplier_key || 'ALL').trim();
+        const rawIds = String(req.query.item_ids || '').trim();
+        const selectedIdsSet = rawIds
+            ? new Set(rawIds.split(',').map(x => parseInt(x.trim())).filter(n => !isNaN(n) && n > 0))
+            : null;
+
+        const baseOrigin = `${req.protocol}://${req.get('host')}`;
+        const buckets = await loadConsolidatedSupplierBuckets({
+            mode,
+            supplierKeyFilter: supplierKey,
+            selectedItemIdsSet: selectedIdsSet
+        });
+
+        if (buckets.length === 0) {
+            return res.status(404).json({ error: 'Nenhuma peça encontrada neste filtro para gerar a planilha.' });
+        }
+
+        const modeLabelPt = mode === 'QUOTE'
+            ? 'COTACAO_FORNECEDOR'
+            : (mode === 'ORDERED' ? 'PEDIDOS_EM_TRANSITO' : 'APROVADAS_PARA_COMPRA');
+        const modeTitleHuman = mode === 'QUOTE'
+            ? 'Cotação com Fornecedor (Etapa 2)'
+            : (mode === 'ORDERED' ? 'Pedidos Emitidos / Em Trânsito (Etapas 5 e 6)' : 'Peças Aprovadas Prontas p/ Compra (Etapa 5)');
+        const datePt = new Date().toLocaleDateString('pt-BR');
+        const dateIso = new Date().toISOString().slice(0, 10);
+
+        const wb = xlsx.utils.book_new();
+        const usedSheetNames = new Set();
+
+        const appendSupplierConsolidatedSheet = (bucket, customTabTitle) => {
+            const isIntl = bucket.channel !== 'NACIONAL';
+            const consolidatedRows = buildSupplierConsolidatedRowsForSheet(bucket, baseOrigin);
+            const aoa = [];
+
+            if (isIntl && mode === 'QUOTE') {
+                aoa.push(['GRUPO TECFAG — SPARE PARTS QUOTATION REQUEST (CONSOLIDATED LIST)']);
+                aoa.push([`Supplier: ${bucket.supplier_name}`, '', '', `Date: ${dateIso}`, '', `Cards: ${bucket.req_codes_set.size}`]);
+                aoa.push([]);
+                aoa.push(['#', 'Machine Original Model', 'Part Description (EN)', 'Part Code / Spec', 'Total Qty', 'Unit', 'Unit FOB (USD)', 'Subtotal FOB (USD)', 'Lead Time (Days)', 'Tecfag Ref.', 'Reference Photo URL']);
+            } else if (isIntl) {
+                aoa.push(['GRUPO TECFAG — CONSOLIDATED SPARE PARTS PURCHASE ORDER LIST']);
+                aoa.push([`Supplier: ${bucket.supplier_name}`, '', '', `Date: ${dateIso}`, '', `Cards: ${bucket.req_codes_set.size}`]);
+                aoa.push([]);
+                aoa.push(['#', 'Machine Original Model', 'Part Description (EN)', 'Part Code / Spec', 'Total Qty', 'Unit', 'Unit FOB (USD)', 'Subtotal FOB (USD)', 'Lead Time (Days)', 'Tecfag Ref.', 'Reference Photo URL']);
+            } else {
+                aoa.push([`GRUPO TECFAG — LISTA CONSOLIDADA DE PEÇAS (${modeTitleHuman.toUpperCase()})`]);
+                aoa.push([`Fornecedor: ${bucket.supplier_name}`, '', '', `Data: ${datePt}`, '', `Cards Agrupados: ${bucket.req_codes_set.size}`]);
+                aoa.push([]);
+                aoa.push(['#', 'Equipamento Ref.', 'Descrição Técnica da Peça', 'Especificação / Cód. Ref.', 'Qtd Total', 'Unid.', 'Custo Unit. (R$)', 'Subtotal (R$)', 'Prazo (Dias)', 'Solicitações', 'Link da Foto']);
+            }
+
+            let sumQty = 0;
+            let sumValue = 0;
+            consolidatedRows.forEach((row, idx) => {
+                const sub = +(row.total_qty * (row.unit_cost || 0)).toFixed(2);
+                sumQty = +(sumQty + row.total_qty).toFixed(3);
+                sumValue = +(sumValue + sub).toFixed(2);
+                aoa.push([
+                    idx + 1,
+                    row.machine_model,
+                    row.description,
+                    row.part_code || '-',
+                    row.total_qty,
+                    row.unit,
+                    row.unit_cost > 0 ? row.unit_cost : '',
+                    row.unit_cost > 0 ? sub : '',
+                    row.lead_days || '',
+                    row.req_codes.join(', '),
+                    row.photo_url || ''
+                ]);
+            });
+
+            aoa.push([]);
+            aoa.push([
+                '',
+                isIntl ? 'TOTAL CONSOLIDATED' : 'TOTAL CONSOLIDADO',
+                `${consolidatedRows.length} item(ns)`,
+                '',
+                sumQty,
+                '',
+                '',
+                sumValue > 0 ? sumValue : '',
+                '',
+                '',
+                ''
+            ]);
+
+            const ws = xlsx.utils.aoa_to_sheet(aoa);
+            ws['!cols'] = autoFitAoASheetCols(aoa);
+            const tabName = makeSafeExcelSheetName(customTabTitle, usedSheetNames);
+            xlsx.utils.book_append_sheet(wb, ws, tabName);
+        };
+
+        const appendInternalControlSheet = (targetBuckets, tabTitle) => {
+            const aoa = [
+                [`GRUPO TECFAG — CONTROLE INTERNO DE PEÇAS POR CARD / CLIENTE (${modeTitleHuman.toUpperCase()})`],
+                [`Gerado em: ${datePt}`, '', '', `Total de Fornecedores: ${targetBuckets.length}`],
+                [],
+                [
+                    'Fornecedor',
+                    'Canal',
+                    'Card (SOL-PEC)',
+                    'Cliente / Origem',
+                    'Urgência',
+                    'Solicitante',
+                    'SKU Oficial ERP',
+                    'Pré-SKU',
+                    'SKU Máquina Tecfag',
+                    'Cód. Antigo Máquina',
+                    'Descrição da Peça (PT)',
+                    'Descrição (EN)',
+                    'Part Number / Equiv.',
+                    'Qtd Card',
+                    'Unid.',
+                    'Moeda Custo',
+                    'Custo Unit.',
+                    'Subtotal Custo',
+                    'Venda Cliente Unit. (R$)',
+                    'Nº Pedido Cliente',
+                    'Nº OC / PO Compra',
+                    'Modalidade',
+                    'Rastreio',
+                    'ETA Chegada'
+                ]
+            ];
+
+            targetBuckets.forEach((bucket) => {
+                const isIntl = bucket.channel !== 'NACIONAL';
+                bucket.items.forEach((it) => {
+                    const unitCost = isIntl ? (parseFloat(it.intl_unit_fob) || 0) : (parseFloat(it.nat_unit_cost_brl) || 0);
+                    const qty = parseFloat(it.qty) || 1;
+                    aoa.push([
+                        bucket.supplier_name,
+                        isIntl ? 'Importação' : 'Nacional',
+                        it.req_code,
+                        it.request_type === 'REPOSICAO_SEGREGADO' ? `[SEGREGADO 0013] ${it.client_name}` : it.client_name,
+                        it.urgency,
+                        it.requester_name || '',
+                        it.erp_sku || 'PENDENTE',
+                        it.temp_sku,
+                        it.effective_machine_sku || '',
+                        it.effective_machine_vendor_model || '',
+                        it.part_name_pt,
+                        it.part_name_en || '',
+                        [it.vendor_part_number, it.national_equiv_spec].filter(Boolean).join(' | '),
+                        qty,
+                        it.unit || 'UN',
+                        bucket.currency,
+                        unitCost > 0 ? unitCost : '',
+                        unitCost > 0 ? +(unitCost * qty).toFixed(2) : '',
+                        (parseFloat(it.final_unit_price_brl) || 0) > 0 ? parseFloat(it.final_unit_price_brl) : '',
+                        it.erp_order_number || '',
+                        it.effective_po_reference || '',
+                        it.effective_purchase_modality || '',
+                        it.effective_tracking_code || '',
+                        (it.effective_eta_date || '').slice(0, 10)
+                    ]);
+                });
+            });
+
+            const ws = xlsx.utils.aoa_to_sheet(aoa);
+            ws['!cols'] = autoFitAoASheetCols(aoa, 10, 42);
+            const safeTab = makeSafeExcelSheetName(tabTitle, usedSheetNames);
+            xlsx.utils.book_append_sheet(wb, ws, safeTab);
+        };
+
+        if (buckets.length === 1 && supplierKey !== 'ALL') {
+            const b = buckets[0];
+            appendSupplierConsolidatedSheet(b, mode === 'QUOTE' ? 'COTACAO FORNECEDOR' : 'PEDIDO FORNECEDOR');
+            appendInternalControlSheet([b], 'CONTROLE INTERNO CARDS');
+
+            const safeFileSup = b.supplier_name.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'Fornecedor';
+            const filename = `Tecfag_Pecas_${modeLabelPt}_${safeFileSup}_${dateIso}.xlsx`;
+            const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+            res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+            return res.send(buf);
+        }
+
+        // Múltiplos fornecedores: Aba 1 = Resumo Executivo, Aba 2 = Controle Geral Cards, + 1 Aba p/ Cada Fornecedor!
+        const summaryAoA = [
+            [`GRUPO TECFAG — RESUMO GERAL DE PEÇAS POR FORNECEDOR (${modeTitleHuman.toUpperCase()})`],
+            [`Data: ${datePt}`, '', `Fornecedores Ativos: ${buckets.length}`],
+            [],
+            ['#', 'Fornecedor', 'Canal', 'Moeda', 'Qtd Cards (SOL-PEC)', 'Linhas de Peças', 'Volume Total Unidades', 'Custo Total Estimado']
+        ];
+        buckets.forEach((b, idx) => {
+            const isIntl = b.channel !== 'NACIONAL';
+            let vol = 0;
+            let costSum = 0;
+            b.items.forEach((it) => {
+                const q = parseFloat(it.qty) || 1;
+                const c = isIntl ? (parseFloat(it.intl_unit_fob) || 0) : (parseFloat(it.nat_unit_cost_brl) || 0);
+                vol = +(vol + q).toFixed(3);
+                costSum = +(costSum + q * c).toFixed(2);
+            });
+            summaryAoA.push([
+                idx + 1,
+                b.supplier_name,
+                isIntl ? 'Importação' : 'Compra Nacional',
+                b.currency,
+                b.req_codes_set.size,
+                b.items.length,
+                vol,
+                costSum > 0 ? costSum : ''
+            ]);
+        });
+        const wsSummary = xlsx.utils.aoa_to_sheet(summaryAoA);
+        wsSummary['!cols'] = autoFitAoASheetCols(summaryAoA);
+        xlsx.utils.book_append_sheet(wb, wsSummary, makeSafeExcelSheetName('RESUMO FORNECEDORES', usedSheetNames));
+
+        appendInternalControlSheet(buckets, 'TODOS OS CARDS (GERAL)');
+
+        buckets.forEach((b) => {
+            const prefix = b.channel === 'NACIONAL' ? 'BR ' : 'INT ';
+            appendSupplierConsolidatedSheet(b, `${prefix}${b.supplier_name}`);
+        });
+
+        const filename = `Tecfag_Pecas_Todos_Fornecedores_${modeLabelPt}_${dateIso}.xlsx`;
+        const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        return res.send(buf);
+    }));
+
+    // 20B. Salvar Preços de Cotação em Lote por Fornecedor (sem abrir card por card!)
+    router.post('/supplier-consolidation/batch-quote', authenticateToken, asyncSafe(async (req, res) => {
+        const stagePerm = await canUserActOnStage(req.user, '2_COTACAO_FORNECEDOR');
+        if (!stagePerm.allowed) {
+            return res.status(403).json({
+                error: `🔒 Apenas o responsável pela Etapa 2 (${stagePerm.ownerDisplay}) pode lançar cotações em lote.`
+            });
+        }
+
+        const { usd_rate, release_ready_cards = false, updates = [] } = req.body || {};
+        if (!Array.isArray(updates) || updates.length === 0) {
+            return res.status(400).json({ error: 'Nenhum item enviado para atualização de preço.' });
+        }
+
+        const rates = await getLiveExchangeRates(false);
+        const effUsd = parseFloat(usd_rate) > 0 ? parseFloat(usd_rate) : rates.usd;
+        const now = new Date().toISOString();
+        const touchedRequestIds = new Set();
+        let updatedItemsCount = 0;
+
+        for (const upd of updates) {
+            const itemId = parseInt(upd.item_id);
+            if (!itemId) continue;
+            const item = await pGet('SELECT * FROM parts_request_items WHERE id = ?', [itemId]);
+            if (!item || isExcludedFromSpecialOrder(item)) continue;
+
+            const channel = String(upd.channel || 'INTERNACIONAL').toUpperCase();
+            const unitCost = parseFloat(upd.unit_cost);
+            if (isNaN(unitCost) || unitCost < 0) continue;
+
+            const qty = parseFloat(item.qty) || 1;
+            const supNameClean = String(upd.supplier_name || '').trim();
+            const isPlaceholderSup = /a definir/i.test(supNameClean);
+            const cleanEn = upd.part_name_en !== undefined ? String(upd.part_name_en).trim() : item.part_name_en;
+
+            if (channel === 'NACIONAL') {
+                const leadDays = parseInt(upd.lead_days) || item.nat_lead_time_days || 5;
+                const mk = parseFloat(item.nat_markup_factor) || 2.0;
+                const natSale = computeNatSalePriceBrl({ costBrl: unitCost, markupFactor: mk });
+                const finalUnit = unitCost > 0 ? natSale : (parseFloat(item.final_unit_price_brl) || 0);
+                const finalTotal = +(finalUnit * qty).toFixed(2);
+                const finalNatSup = (!isPlaceholderSup && supNameClean) ? supNameClean : (item.nat_supplier_name || '');
+
+                await pRun(
+                    `UPDATE parts_request_items SET
+                        nat_supplier_name = ?,
+                        nat_unit_cost_brl = ?,
+                        nat_lead_time_days = ?,
+                        nat_unit_sale_brl = ?,
+                        selected_source = CASE WHEN ? > 0 THEN 'NACIONAL' ELSE selected_source END,
+                        final_unit_price_brl = ?,
+                        final_total_price_brl = ?,
+                        promised_lead_days = ?,
+                        part_name_en = COALESCE(NULLIF(?, ''), part_name_en)
+                     WHERE id = ?`,
+                    [finalNatSup, unitCost, leadDays, natSale, unitCost, finalUnit, finalTotal, leadDays, cleanEn, item.id]
+                );
+
+                if (item.catalog_part_id && unitCost > 0) {
+                    await pRun(
+                        `UPDATE parts_catalog SET
+                            national_supplier_name = COALESCE(NULLIF(?, ''), national_supplier_name),
+                            national_last_cost_brl = ?,
+                            updated_at = ?
+                         WHERE id = ?`,
+                        [finalNatSup, unitCost, now, item.catalog_part_id]
+                    );
+                }
+            } else {
+                const leadDays = parseInt(upd.lead_days) || item.intl_lead_time_days || 18;
+                const freightUsd = parseFloat(item.intl_freight_usd) || 0;
+                const f1 = parseFloat(item.intl_factor_1) || 2.0;
+                const f2 = parseFloat(item.intl_factor_2) || 2.0;
+                const intlCalc = computeIntlSalePriceBrl({ fobUsd: unitCost, freightUsd, usdRate: effUsd, factor1: f1, factor2: f2 });
+                const finalUnit = unitCost > 0 ? intlCalc.saleBrl : (parseFloat(item.final_unit_price_brl) || 0);
+                const finalTotal = +(finalUnit * qty).toFixed(2);
+                const finalIntlSup = (!isPlaceholderSup && supNameClean) ? supNameClean : (item.intl_supplier_name || '');
+
+                await pRun(
+                    `UPDATE parts_request_items SET
+                        intl_supplier_name = COALESCE(NULLIF(?, ''), intl_supplier_name),
+                        intl_unit_fob = ?,
+                        intl_usd_rate = ?,
+                        intl_lead_time_days = ?,
+                        intl_unit_sale_brl = ?,
+                        selected_source = CASE WHEN ? > 0 THEN 'IMPORTACAO' ELSE selected_source END,
+                        final_unit_price_brl = ?,
+                        final_total_price_brl = ?,
+                        promised_lead_days = ?,
+                        part_name_en = COALESCE(NULLIF(?, ''), part_name_en)
+                     WHERE id = ?`,
+                    [finalIntlSup, unitCost, effUsd, leadDays, intlCalc.saleBrl, unitCost, finalUnit, finalTotal, leadDays, cleanEn, item.id]
+                );
+
+                if (item.catalog_part_id && unitCost > 0) {
+                    await pRun(
+                        `UPDATE parts_catalog SET
+                            intl_supplier_name = COALESCE(NULLIF(?, ''), intl_supplier_name),
+                            intl_last_fob_usd = ?,
+                            name_en = COALESCE(NULLIF(?, ''), name_en),
+                            updated_at = ?
+                         WHERE id = ?`,
+                        [finalIntlSup, unitCost, cleanEn, now, item.catalog_part_id]
+                    );
+                }
+            }
+
+            touchedRequestIds.add(item.request_id);
+            updatedItemsCount += 1;
+        }
+
+        let releasedCardsCount = 0;
+        let partialCardsCount = 0;
+
+        for (const reqId of touchedRequestIds) {
+            await pRun(`UPDATE parts_requests SET usd_rate_snapshot = ?, updated_at = ? WHERE id = ?`, [effUsd, now, reqId]);
+            const newTotal = await recalculateRequestTotals(reqId);
+            await addTimelineEntry(
+                reqId,
+                req.user,
+                'BATCH_QUOTE_SAVED',
+                `💰 Preço(s) lançado(s) via Lista Consolidada por Fornecedor (Total atual do card: R$ ${Number(newTotal || 0).toFixed(2)}).`
+            );
+
+            if (release_ready_cards) {
+                const parentReq = await pGet('SELECT * FROM parts_requests WHERE id = ?', [reqId]);
+                if (parentReq && parentReq.stage === '2_COTACAO_FORNECEDOR') {
+                    const reqItems = await pAll('SELECT * FROM parts_request_items WHERE request_id = ?', [reqId]);
+                    const activeOrderItems = reqItems.filter(i => !isExcludedFromSpecialOrder(i));
+                    const allPriced = activeOrderItems.length > 0
+                        && activeOrderItems.every(i => (parseFloat(i.final_unit_price_brl) || 0) > 0);
+
+                    if (allPriced) {
+                        await pRun(
+                            `UPDATE parts_requests SET stage = '3_PROPOSTA_CLIENTE', stage_entry_at = ?, updated_at = ? WHERE id = ?`,
+                            [now, now, reqId]
+                        );
+                        await addTimelineEntry(
+                            reqId,
+                            req.user,
+                            'RELEASED_TO_SALES',
+                            `📤 Cotação 100% concluída via Lista por Fornecedor! Liberado para envio da proposta comercial ao cliente.`
+                        );
+                        releasedCardsCount += 1;
+                    } else {
+                        partialCardsCount += 1;
+                    }
+                }
+            }
+        }
+
+        res.json({
+            success: true,
+            updated_items_count: updatedItemsCount,
+            touched_cards_count: touchedRequestIds.size,
+            released_cards_count: releasedCardsCount,
+            partial_cards_count: partialCardsCount
+        });
+    }));
+
+    // 20C. Registrar Compra / OC / PO / Rastreio / Container em Lote para Peças Aprovadas de um Fornecedor
+    router.post('/supplier-consolidation/batch-purchase', authenticateToken, asyncSafe(async (req, res) => {
+        const stagePerm = await canUserActOnStage(req.user, '5_COMPRA_TRANSITO');
+        if (!stagePerm.allowed) {
+            return res.status(403).json({
+                error: `🔒 Apenas o responsável pela Etapa 5 (${stagePerm.ownerDisplay}) pode registrar compras em lote.`
+            });
+        }
+
+        const {
+            item_ids = [],
+            supplier_name = '',
+            purchase_modality = 'COURIER_AEREO',
+            po_reference = '',
+            tracking_code = '',
+            eta_date = '',
+            stock_order_id = null
+        } = req.body || {};
+
+        if (!Array.isArray(item_ids) || item_ids.length === 0) {
+            return res.status(400).json({ error: 'Selecione ao menos 1 peça para registrar a compra.' });
+        }
+
+        let linkedContainerOrder = null;
+        if (stock_order_id) {
+            linkedContainerOrder = await mrpGet('SELECT * FROM stock_orders WHERE id = ?', [parseInt(stock_order_id)]);
+            if (!linkedContainerOrder) {
+                return res.status(404).json({ error: 'Container/PO selecionado não foi encontrado no módulo de Importações.' });
+            }
+        }
+
+        const finalPoRef = String(po_reference || (linkedContainerOrder ? linkedContainerOrder.po_number : '')).trim();
+        if (!finalPoRef) {
+            return res.status(400).json({ error: 'Informe o Nº da Ordem de Compra / PO (ou selecione um Container aberto do Comex).' });
+        }
+
+        const finalModality = linkedContainerOrder ? 'CONTAINER_MARITIMO' : (purchase_modality || 'COURIER_AEREO');
+        const finalEta = String(eta_date || (linkedContainerOrder ? (linkedContainerOrder.eta_warehouse_date || '') : '')).trim();
+        const finalTracking = String(tracking_code || '').trim();
+        const cleanSupName = String(supplier_name || '').trim();
+        const isPlaceholderSup = /a definir/i.test(cleanSupName);
+        const now = new Date().toISOString();
+
+        const touchedRequestIds = new Set();
+        let updatedItemsCount = 0;
+        let injectedContainerCount = 0;
+
+        for (const rawId of item_ids) {
+            const itemId = parseInt(rawId);
+            if (!itemId) continue;
+            const it = await pGet('SELECT * FROM parts_request_items WHERE id = ?', [itemId]);
+            if (!it || isExcludedFromSpecialOrder(it)) continue;
+            const parentReq = await pGet('SELECT * FROM parts_requests WHERE id = ?', [it.request_id]);
+            if (!parentReq) continue;
+
+            const isNat = finalModality === 'NACIONAL' || it.selected_source === 'NACIONAL' || it.sourcing_route === 'NACIONAL';
+
+            await pRun(
+                `UPDATE parts_request_items SET
+                    item_po_reference = ?,
+                    item_purchase_modality = ?,
+                    item_tracking_code = COALESCE(NULLIF(?, ''), item_tracking_code),
+                    item_eta_date = COALESCE(NULLIF(?, ''), item_eta_date),
+                    item_purchased_at = COALESCE(item_purchased_at, ?),
+                    intl_supplier_name = CASE WHEN ? = 0 AND ? != '' THEN ? ELSE intl_supplier_name END,
+                    nat_supplier_name = CASE WHEN ? = 1 AND ? != '' THEN ? ELSE nat_supplier_name END
+                 WHERE id = ?`,
+                [
+                    finalPoRef,
+                    finalModality,
+                    finalTracking,
+                    finalEta,
+                    now,
+                    isNat ? 1 : 0, (!isPlaceholderSup ? cleanSupName : ''), cleanSupName,
+                    isNat ? 1 : 0, (!isPlaceholderSup ? cleanSupName : ''), cleanSupName,
+                    it.id
+                ]
+            );
+
+            if (linkedContainerOrder && !isNat) {
+                const skuToUse = it.erp_sku || it.temp_sku;
+                const itemMachSku = it.item_machine_sku || parentReq.machine_sku || '';
+                const descTag = `[PEÇA REPOSIÇÃO ${parentReq.req_code}] ${it.part_name_pt}${itemMachSku ? ' (Máq: ' + itemMachSku + ')' : ''}`;
+                const existingInContainer = await mrpGet(
+                    `SELECT id FROM stock_order_items WHERE order_id = ? AND description = ? LIMIT 1`,
+                    [linkedContainerOrder.id, descTag]
+                );
+                if (!existingInContainer) {
+                    const unitFob = parseFloat(it.intl_unit_fob) || 0;
+                    const qty = parseFloat(it.qty) || 1;
+                    await mrpRun(
+                        `INSERT INTO stock_order_items (
+                            order_id, sku, tecfag_sku, description, ncm,
+                            qty_ordered, qty_shipped, unit_price_fob, total_price_fob,
+                            status, is_project_item, client_name, notes, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, 'ORDERED', 0, ?, ?, ?)`,
+                        [
+                            linkedContainerOrder.id,
+                            it.vendor_part_number || skuToUse,
+                            it.erp_sku || null,
+                            descTag,
+                            it.suggested_ncm || '',
+                            qty,
+                            unitFob,
+                            +(unitFob * qty).toFixed(2),
+                            `PEÇA CLIENTE: ${parentReq.client_name}`,
+                            `Solicitação ${parentReq.req_code} • Solicitante: ${parentReq.requester_name}`,
+                            now
+                        ]
+                    );
+                    injectedContainerCount += 1;
+                }
+            }
+
+            touchedRequestIds.add(it.request_id);
+            updatedItemsCount += 1;
+        }
+
+        for (const reqId of touchedRequestIds) {
+            const reqItems = await pAll('SELECT * FROM parts_request_items WHERE request_id = ? ORDER BY id ASC', [reqId]);
+            const activeItems = reqItems.filter(i => !isExcludedFromSpecialOrder(i));
+            const distinctPos = Array.from(new Set(activeItems.map(i => String(i.item_po_reference || '').trim()).filter(Boolean)));
+            const combinedPo = distinctPos.join(' / ') || finalPoRef;
+
+            await pRun(
+                `UPDATE parts_requests SET
+                    purchase_modality = ?,
+                    po_reference = ?,
+                    tracking_code = COALESCE(NULLIF(?, ''), tracking_code),
+                    eta_date = COALESCE(NULLIF(?, ''), eta_date),
+                    linked_stock_order_id = COALESCE(?, linked_stock_order_id),
+                    linked_po_number = COALESCE(?, linked_po_number),
+                    updated_at = ?
+                 WHERE id = ?`,
+                [
+                    finalModality,
+                    combinedPo,
+                    finalTracking,
+                    finalEta,
+                    linkedContainerOrder ? linkedContainerOrder.id : null,
+                    linkedContainerOrder ? linkedContainerOrder.po_number : null,
+                    now,
+                    reqId
+                ]
+            );
+
+            await addTimelineEntry(
+                reqId,
+                req.user,
+                'BATCH_PURCHASE_REGISTERED',
+                `🛒 Compra registrada em lote por Fornecedor${!isPlaceholderSup && cleanSupName ? ` (${cleanSupName})` : ''} — OC/PO: "${finalPoRef}" • Modal: ${finalModality}${finalTracking ? ` • Rastreio: ${finalTracking}` : ''}${finalEta ? ` • ETA: ${finalEta}` : ''}${linkedContainerOrder ? ` • Carona Container: ${linkedContainerOrder.po_number}` : ''}!`
+            );
+        }
+
+        res.json({
+            success: true,
+            po_reference: finalPoRef,
+            updated_items_count: updatedItemsCount,
+            touched_cards_count: touchedRequestIds.size,
+            injected_container_items: injectedContainerCount
         });
     }));
 

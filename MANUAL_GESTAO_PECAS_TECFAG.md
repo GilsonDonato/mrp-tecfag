@@ -1,4 +1,4 @@
-# 📖 Manual Operacional v2.2 — Gestão de Peças Sob Encomenda & Reposição (`Tecfag MRP II`)
+# 📖 Manual Operacional v2.3 — Gestão de Peças Sob Encomenda & Reposição (`Tecfag MRP II`)
 
 - **Link Direto de Acesso:** `https://tecfag-mrp.onrender.com/pecas`
 - **Manual Web / Impressão:** `https://tecfag-mrp.onrender.com/manual-pecas`
@@ -7,8 +7,11 @@
 > [!IMPORTANT]
 > **Regra de Ouro #1 — Fim da Espera no Cadastro ERP Antes da Venda:** Quando um cliente pede uma peça sem estoque e sem cadastro, o sistema gera na hora um **Pré-SKU provisório (`TMP-PEC-XXXX`)** para cotação imediata no Brasil ou na China. O cadastro oficial no ERP **só ocorre depois que o cliente aprova o orçamento**.
 
+> [!TIP]
+> **Regra de Ouro #2 — Lista & Planilha Consolidada por Fornecedor (Zero Card por Card):** Na aba **`📦 Lista por Fornecedor (Compras & Planilha)`**, o sistema agrupa automaticamente todas as peças de todos os cards por fabricante, **soma quantidades de peças iguais**, gera a **Planilha Excel (`.xlsx`) por fornecedor (ou geral com abas separadas)** e permite lançar cotações e fechar **Pedidos de Compra (OC/PO / Container) em lote** sem precisar abrir card por card!
+
 > [!WARNING]
-> **Regra de Ouro #2 — Governança & Trava de Responsabilidade por Etapa:** Todos os usuários podem abrir os cards para **consultar dados, copiar SKUs/textos e enviar mensagens no Chat Interno**, mas **somente os responsáveis oficiais da etapa atual podem alterar campos ou avançar o card** (`✏️ Sua Etapa` vs `🔒 Consulta`). Administradores Master (**Gilson** e **Fernando**) possuem chave-mestra total e podem editar os responsáveis a qualquer momento no botão **`🛡️ Responsáveis por Etapa`**.
+> **Regra de Ouro #3 — Governança & Trava de Responsabilidade por Etapa:** Todos os usuários podem abrir os cards e consultar/baixar planilhas, mas **somente os responsáveis oficiais da etapa atual podem alterar campos, lançar preços ou registrar compras** (`✏️ Sua Etapa` vs `🔒 Consulta`). Administradores Master (**Gilson** e **Fernando**) possuem chave-mestra total e gerenciam permissões em **`🛡️ Responsáveis por Etapa`**.
 
 ---
 
@@ -17,58 +20,48 @@
 | Atividade / Etapa | Responsável(is) Autorizado(s) p/ Edição | Demais Usuários | Ação Principal |
 | :--- | :--- | :--- | :--- |
 | **➕ Abertura da Solicitação** | **Guilherme Bertola** (`vendas18@tecfag.com.br`), **Raiane Aguiar** (`assistencia@tecfag.com.br`), **Maria Vitória** (`assistencia4@tecfag.com.br`), **Keicy Cardoso** (`vendas21@tecfag.com.br`) e **Matheus Henrique** (`assistencia7@tecfag.com.br`) | 🔒 Bloqueado | Cadastrar Cliente + E-mail do Cliente + Máquina(s) + Foto(s). |
-| **1️⃣ Etapa 1 — Triagem Técnica** | **Jhenifer** (`jhenifer` / `adm@tecfag.com.br`) | 🔒 Somente Consulta + Chat | Revisar Cód. Antigo / Nome em Inglês, definir Brasil vs. Importação **ou isolar item já cadastrado e c/ estoque no ERP**. |
-| **2️⃣ Etapa 2 — Cotação & Preço** | **Jhenifer** (`jhenifer` / `adm@tecfag.com.br`) | 🔒 Somente Consulta + Chat | Disparar e-mail corporativo c/ fotos ao fornecedor e formar preço (`FOB×Dólar×2×2`). |
+| **1️⃣ Etapa 1 — Triagem Técnica** | **Jhenifer** (`jhenifer` / `adm@tecfag.com.br`) | 🔒 Somente Consulta + Chat | Revisar Cód. Antigo / Inglês, definir Brasil vs. Importação **ou isolar item já cadastrado e c/ estoque no ERP**. |
+| **2️⃣ Etapa 2 — Cotação & Preço** | **Jhenifer** (`jhenifer` / `adm@tecfag.com.br`) | 🔒 Somente Consulta + Chat | Cotar por card ou em lote na aba **`📦 Lista por Fornecedor`** (Excel `.xlsx` + `FOB×Dólar×2×2`). |
 | **3️⃣ Etapa 3 — Proposta & Decisão** | **Guilherme Bertola**, **Raiane Aguiar**, **Maria Vitória**, **Keicy Cardoso** e **Matheus Henrique** | 🔒 Somente Consulta + Chat | Enviar proposta oficial c/ logo Tecfag p/ e-mail do cliente e confirmar Aprovação/Declínio. |
 | **4️⃣ Etapa 4 — Fila Cadastro ERP** | **Jhenifer** (`jhenifer` / `adm@tecfag.com.br`) | 🔒 Somente Consulta + Chat | Cadastrar SKU Oficial no ERP (só vendas aprovadas sob encomenda!) e confirmar De-Para. |
-| **5️⃣ Etapa 5 — Compra & Trânsito** | **Jhenifer** (`jhenifer` / `adm@tecfag.com.br`) | 🔒 Somente Consulta + Chat | Registrar OC / Rastreio DHL ou incluir de carona em Container aberto no Comex. |
-| **6️⃣ Etapa 6 — Doca & NF Saída** | **Jhenifer** (`jhenifer` / `adm@tecfag.com.br`) | 🔒 Somente Consulta + Chat | Dar entrada na doca, emitir Etiqueta Reservada e informar NF de Saída. |
+| **5️⃣ Etapa 5 — Compra & Trânsito** | **Jhenifer** (`jhenifer` / `adm@tecfag.com.br`) | 🔒 Somente Consulta + Chat | Baixar Planilha de Compra por Fornecedor e registrar OC/PO, Rastreio ou Container **em lote**. |
+| **6️⃣ Etapa 6 — Doca & NF Saída** | **Jhenifer** (`jhenifer` / `adm@tecfag.com.br`) | 🔒 Somente Consulta + Chat | Dar entrada na doca, emitir Etiqueta Reservada por cliente e informar NF de Saída. |
 | **👑 Chave-Mestra Admin** | **Gilson Donato** (`gilson` / `admin`) e **Fernando** (`fernando`) | Acesso Total Irrestrito | Editar/destravar qualquer etapa, excluir cards e gerenciar `🛡️ Responsáveis por Etapa`. |
 
 ---
 
 ## 2. Passo a Passo Operacional Completo
 
-### Passo 1 — Abertura da Solicitação, Alerta Anti-Duplicidade & Multi-Máquinas (`Guilherme, Raiane, Maria Vitória, Keicy e Matheus`)
+### Passo 1 — Abertura da Solicitação, Alerta Anti-Duplicidade & Multi-Máquinas (`Equipe Comercial & Assistência`)
 1. No MRP Tecfag, acesse **⚙️ Peças & Reposição ↗** (`/pecas`) e clique em **➕ Nova Solicitação de Peça**.
-2. **Cliente & E-mail:** Busque o cliente pelo nome ou CNPJ — o sistema puxa automaticamente telefone e **📧 E-mail do Cliente** da base do ERP. Em emergências, marque **🔥 MÁQUINA PARADA NO CLIENTE!**.
-3. **Máquina Principal:** Pesquise pelo código ou modelo (ex.: `ARLM-160B` ou `PAMQIPMN084`). O sistema preenche sozinho o **🏷️ Cód. Antigo (Código Original no Fornecedor)** e o **🏭 Nome do Fabricante**.
-4. **Dica Automática de Peças Existentes ("Vacina contra Pesquisa Errada"):** Ao digitar 3 ou mais letras no nome da peça, o sistema busca automaticamente na **Árvore de Peças da Máquina** e na base do ERP (`PAPC...`), exibindo um alerta amarelo caso já exista item similar cadastrado — permitindo conferir o saldo físico no ERP antes de abrir card sem necessidade!
-5. **Mais de uma peça (Mesma Máquina ou OUTRAS Máquinas):**
-   - Clique em **➕ Adicionar Outra Peça** quantas vezes precisar.
-   - Se o cliente pedir no mesmo chamado peças de **outra máquina diferente**, clique em **🔄 Peça de OUTRA Máquina? Clique aqui** na linha daquela peça e selecione o segundo equipamento!
-6. Anexe a **📷 Foto da Peça** em cada item e deixe o SKU ERP vazio quando for peça nova.
+2. **Cliente & E-mail:** Busque pelo nome ou CNPJ (puxa telefone e **📧 E-mail do Cliente** do ERP). Em emergências, marque **🔥 MÁQUINA PARADA NO CLIENTE!**.
+3. **Máquina & Dica Anti-Pesquisa Errada:** Selecione a máquina (preenche automático **🏷️ Cód. Antigo** e **🏭 Fabricante**). Ao digitar 3+ letras no nome da peça, o sistema alerta automaticamente caso já exista item similar na Árvore da Máquina ou no ERP (`PAPC...`).
+4. Para peças de outra máquina no mesmo chamado, clique em **🔄 Peça de OUTRA Máquina? Clique aqui** na linha daquele item e anexe a **📷 Foto da Peça**.
 
-### Passo 2 — Triagem Técnica: Brasil vs. Importação vs. Peça Já em Estoque no ERP (`Jhenifer` — Etapa 1)
-1. Abra o card na Aba **1️⃣ Escopo, Máquina & Triagem**, revise a máquina/Cód. Antigo de cada peça e o **Nome em Inglês**.
-2. **Defina a Decisão Técnica individual de cada peça:**
-   - **🇧🇷 Compra Interna no Brasil**, **🌎 Cotar Ambos** ou **🇨🇳 Importação Obrigatória** para as peças que realmente serão compradas/cotadas.
-   - **📦 Já Cadastrado & C/ Estoque (Atender pelo ERP):** Use quando o vendedor incluiu no card uma peça que a Tecfag **já possui cadastrada e com estoque no ERP** (ex.: card com *Motor + Mola*, onde a *Mola* já tem estoque):
-     1. Pesquise e selecione o **🔎 SKU Oficial Existente no ERP** no campo verde que se abre na hora e preencha o **💬 Aviso p/ o Vendedor** (ex.: *"Temos 10 un na prateleira — pode faturar direto por este SKU"*).
-     2. **Isolamento Automático:** O sistema grava o aviso no Histórico, exibe no topo do card um **Banner Verde com botão `📋 Copiar SKU`** para o vendedor faturar imediatamente pelo ERP, vincula esse SKU na Árvore da Máquina para evitar futuras buscas erradas, e **segue o card nas etapas seguintes apenas com as demais peças sob encomenda** (sem enviar o item em estoque para cotação no fornecedor, fila de cadastro ERP ou container!).
-     3. **Card 100% em Estoque:** Se *todas* as peças do card já existirem em estoque no ERP, clique direto no botão verde **✅ Concluir Card — 100% Atendido pelo Estoque Atual** para encerrar o chamado na hora!
-   - **🚫 Item Cancelado / Desconsiderado:** Remove apenas aquele item específico do cálculo e das cotações, mantendo o registro de auditoria.
-3. Havendo peças pendentes de cotação externa, clique em **➡️ Concluir Triagem & Liberar p/ Cotação (Etapa 2)**.
+### Passo 2 — Triagem Técnica & Isolamento de Peça Já em Estoque no ERP (`Jhenifer` — Etapa 1)
+1. Na Aba **1️⃣ Escopo, Máquina & Triagem**, defina **🇧🇷 Compra Interna no Brasil**, **🌎 Cotar Ambos** ou **🇨🇳 Importação Obrigatória**.
+2. **Peça Já Cadastrada e Com Estoque no ERP:** Selecione **📦 Já Cadastrado & C/ Estoque (Atender pelo ERP)**, informe o **🔎 SKU Oficial Existente no ERP** e a orientação ao vendedor. O sistema cria um **Banner Verde com botão `📋 Copiar SKU`** para o vendedor faturar na hora pelo ERP e isola essa peça de todas as etapas e planilhas de compra, seguindo o card só com o restante! (Se 100% do card já tiver estoque, clique em **✅ Concluir Card — 100% Atendido pelo Estoque Atual**).
 
-### Passo 3 — E-mail Corporativo ao Fornecedor & Preço (`Jhenifer` — Etapa 2)
-1. Na Aba **2️⃣ Cotação Fornecedor**, apenas as peças ativas sob encomenda aparecem para cotação. Clique em **📧 Enviar E-mail c/ Fotos ao Fornecedor**:
-   - **Layout Corporativo Compatível com Outlook / Foxmail / Webmail:** E-mail estruturado em tabelas limpas com o **Logo Oficial Grupo Tecfag** no cabeçalho escuro e quadros individuais de fotos na proporção real.
-   - **Revisão Rápida em Inglês + Proteção de SKU Interno:** No próprio modal de envio você pode editar/traduzir a descrição em Inglês de cada item; o sistema **remove automaticamente códigos internos Tecfag (`PAPC...` / `TMP-PEC-...`)**, converte unidades (`UN ➔ PCS`) e exibe apenas o **🏷️ Cód. Antigo** original do fabricante (ex.: `ARLM-160B`, `FRB-770`).
-   - **Agrupamento Multi-Máquinas & Filtro por Fábrica:** Organiza descrições e fotos por máquina (`MACHINE 1`, `MACHINE 2`) e permite filtrar por fabricante (`🏭 Só Fornecedor A` / `🏭 Só Fornecedor B`).
-2. Digite o **Preço FOB Unit. (US\$)** (ou custo nacional em `R\$`). O sistema aplica automaticamente:
-   $$\text{Preço de Venda (R\$)} = \text{Preço FOB (US\$)} \times \text{Dólar} \times 2 \times 2$$
-3. Clique em **📤 Concluir & Liberar p/ Solicitante** (ou **⚡ Concluir & Já Enviar E-mail p/ Cliente**, que já envia com cópia e resposta para quem abriu a solicitação!).
+### Passo 3 — Como Usar a Aba `📦 Lista por Fornecedor (Compras & Planilha)` (Sem Abrir Card por Card!)
+Em vez de entrar de card em card, clique na aba **`📦 Lista por Fornecedor (Compras & Planilha)`**:
+1. **Escolha uma das 3 fases no topo:**
+   - **🛒 1. Prontas p/ Comprar (Aprovadas):** Todas as peças com venda aprovada e SKU ERP pronto aguardando emissão do pedido ao fornecedor.
+   - **🔎 2. Para Cotar no Fornecedor:** Todas as peças na Etapa 2 aguardando cotação.
+   - **🚚 3. Já Pedidas / Em Trânsito:** Todas as peças cujo pedido (`OC / PO`) já foi emitido.
+2. **Selecione o Fornecedor na coluna da esquerda:** O sistema exibe na direita **todas as peças daquele fornecedor** vindas de vários cards diferentes!
+3. **Gere a Planilha Excel (`.xlsx`) em 1 Clique:**
+   - **📥 Baixar Planilha deste Fornecedor (`.xlsx`):** Gera o Excel exclusivo daquele fornecedor com **2 abas**:
+     - *Aba 1 (`PEDIDO FORNECEDOR` / `COTACAO FORNECEDOR`)*: **Soma automaticamente peças iguais da mesma máquina**, oculta códigos internos Tecfag, usa `Cód. Antigo` e `PCS`/`UN` — pronta para enviar ao fornecedor!
+     - *Aba 2 (`CONTROLE INTERNO CARDS`)*: Relaciona cada unidade ao seu `SOL-PEC`, Cliente, Urgência e SKU Oficial ERP para conferência interna e separação na Doca.
+   - **📥 Planilha Geral — Todos os Fornecedores (`.xlsx`):** Gera um único arquivo Excel contendo **Resumo Geral + 1 aba separada pronta para cada Fornecedor**!
+4. **Atualize Todos os Cards em Lote no Rodapé da Tabela:**
+   - Na fase **🔎 Para Cotar**: digite os custos unitários (`US\$` FOB ou `R\$`) na própria lista e clique em **🚀 Salvar & Liberar Cards Prontos p/ Vendedor (Etapa 3)** — o sistema calcula `FOB × Dólar × 2 × 2` e avança automaticamente todos os cards 100% cotados!
+   - Na fase **🛒 Prontas p/ Comprar**: preencha uma única vez a **Modalidade**, o **Nº da OC/PO** (ou escolha um **🚢 Container Aberto do Comex**), Rastreio e ETA e clique em **✅ Confirmar Compra em Lote** — todos os cards daquele fornecedor são atualizados simultaneamente!
 
-### Passo 4 — Envio Direto da Proposta Oficial c/ Logo Tecfag & Decisão (`Guilherme, Raiane, Maria Vitória, Keicy e Matheus` — Etapa 3)
-1. Na Aba **3️⃣ Orçamento p/ Cliente & Decisão**, se o card possuir alguma peça marcada como **Já em Estoque ERP**, o banner verde no topo mostra o SKU oficial com o botão **📋 Copiar SKU** para faturamento imediato no ERP.
-2. Clique em **📧 Enviar Proposta Oficial p/ E-mail do Cliente Agora** (sem copiar e colar!):
-   - Por padrão, envia o orçamento das peças sob encomenda cotadas (com opção de marcar **`📦 Incluir também peça(s) de Estoque ("Pronta Entrega") neste mesmo e-mail`** caso queira mandar tudo junto ao cliente).
-   - O cliente recebe a proposta com o **Logo Oficial Grupo Tecfag no cabeçalho**, tabela comercial, fotos e assinatura, levando **Cópia (`CC`)** e **Resposta Direta (`Reply-To`) para o e-mail corporativo de quem solicitou/enviou**! (Opcional: conecte sua conta em **🔑 Meu E-mail** ou use **📋 Copiar p/ WhatsApp**).
-3. **Decisão do Cliente:** Se aprovar, clique em **✅ Confirmar Venda Aprovada!** (envia para a Fila ERP da Jhenifer *apenas* as peças sob encomenda que ainda não têm SKU oficial, ou avança direto para Compra). Se declinar, encerre sem gastar tempo no ERP!
+### Passo 4 — Envio Direto da Proposta Oficial c/ Logo Tecfag & Decisão (`Equipe Comercial & Assistência` — Etapa 3)
+1. Na Aba **3️⃣ Orçamento p/ Cliente & Decisão**, clique em **📧 Enviar Proposta Oficial p/ E-mail do Cliente Agora** (com Logo Oficial Grupo Tecfag no cabeçalho, fotos e `Reply-To` + `CC` automáticos para quem solicitou).
+2. Se o cliente aprovar, clique em **✅ Confirmar Venda Aprovada!**. Se declinar, encerre sem gastar tempo no ERP.
 
-### Passo 5 — Fila Expressa de Cadastro ERP (`Jhenifer` — Etapa 4)
-1. Acesse a aba superior **📋 Fila Expressa Cadastro ERP (Jhenifer)**, clique em **📋 Copiar Ficha Completa p/ ERP**, crie o item no ERP, digite o **SKU Oficial ERP** e clique em **✅ Confirmar SKU & Liberar Compra** (grava na Árvore da Máquina definitivamente).
-
-### Passo 6 — Compra, Carona Comex, Doca Carimbada & Entrega (`Jhenifer` — Etapas 5 e 6)
-1. Na Aba **4️⃣ ERP, Compra, Carona Comex & Doca**, registre OC/Rastreio ou clique em **🚢 Incluir no Container** para embarcar apenas os itens importados aprovados de carona no módulo *Importações & Estoque*.
-2. Na chegada física, clique em **📦 Chegou na Doca!**, imprima a **🏷️ Etiqueta de Reserva do Cliente** e, após faturar, informe a **NF de Saída** e clique em **✅ Marcar Faturado & Entregue**.
+### Passos 5 e 6 — Fila Expressa ERP & Recebimento Carimbado na Doca (`Jhenifer` — Etapas 4, 5 e 6)
+1. **Etapa 4 (Fila ERP):** Na aba **📋 Fila Expressa Cadastro ERP**, cadastre apenas as peças novas aprovadas e confirme o **SKU Oficial ERP** (liberando-as automaticamente para a lista **🛒 Prontas p/ Comprar**).
+2. **Etapa 6 (Doca & NF Saída):** Mesmo comprando vários cards juntos numa única PO por fornecedor, na chegada física basta marcar **📦 Chegou na Doca!**, imprimir a **🏷️ Etiqueta de Reserva por Cliente** e finalizar com a **NF de Saída**.
