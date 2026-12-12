@@ -588,7 +588,8 @@ module.exports = function registerFleetModule({
                     fuel_type: 'FLEX',
                     speed_limit_kmh: 110,
                     tracker_imei: '868018074176275',
-                    tracker_model: 'Teltonika FMC920 4G'
+                    tracker_model: 'Teltonika FMC920 4G',
+                    tracker_sim_phone: '(14) 99137-5128 | ICCID 89550532180067130133'
                 },
                 {
                     code: 'VEIC-02',
@@ -599,7 +600,8 @@ module.exports = function registerFleetModule({
                     fuel_type: 'FLEX',
                     speed_limit_kmh: 110,
                     tracker_imei: '868018074175913',
-                    tracker_model: 'Teltonika FMC920 4G'
+                    tracker_model: 'Teltonika FMC920 4G',
+                    tracker_sim_phone: '(14) 99137-2038 | ICCID 89550532180067130208'
                 },
                 {
                     code: 'VEIC-03',
@@ -610,7 +612,8 @@ module.exports = function registerFleetModule({
                     fuel_type: 'FLEX',
                     speed_limit_kmh: 110,
                     tracker_imei: '868018074174098',
-                    tracker_model: 'Teltonika FMC920 4G'
+                    tracker_model: 'Teltonika FMC920 4G',
+                    tracker_sim_phone: '(14) 99140-1830 | ICCID 89550532180067129663'
                 },
                 {
                     code: 'VEIC-04',
@@ -621,7 +624,8 @@ module.exports = function registerFleetModule({
                     fuel_type: 'GASOLINA',
                     speed_limit_kmh: 110,
                     tracker_imei: '868018076370611',
-                    tracker_model: 'Teltonika FMC920 4G'
+                    tracker_model: 'Teltonika FMC920 4G',
+                    tracker_sim_phone: '(14) 99136-1606 | ICCID 89550532180067130141'
                 },
                 {
                     code: 'VEIC-05',
@@ -632,7 +636,8 @@ module.exports = function registerFleetModule({
                     fuel_type: 'DIESEL',
                     speed_limit_kmh: 100,
                     tracker_imei: '868018074176564',
-                    tracker_model: 'Teltonika FMC920 4G'
+                    tracker_model: 'Teltonika FMC920 4G',
+                    tracker_sim_phone: '(14) 99138-2055 | ICCID 89550532180067130216'
                 },
                 {
                     code: 'VEIC-06',
@@ -643,20 +648,21 @@ module.exports = function registerFleetModule({
                     fuel_type: 'FLEX',
                     speed_limit_kmh: 110,
                     tracker_imei: '868018074174494',
-                    tracker_model: 'Teltonika FMC920 4G'
+                    tracker_model: 'Teltonika FMC920 4G',
+                    tracker_sim_phone: '(14) 99137-7076 | ICCID 89550532180067130190'
                 }
             ];
 
             for (const v of initialVehicles) {
                 await fRun(
                     `INSERT OR IGNORE INTO fleet_vehicles (
-                        code, name, brand_model, plate, category, fuel_type, speed_limit_kmh, tracker_imei, tracker_model, status, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'NO_PATIO', ?, ?)`,
-                    [v.code, v.name, v.brand_model, v.plate, v.category, v.fuel_type, v.speed_limit_kmh, v.tracker_imei, v.tracker_model, now, now]
+                        code, name, brand_model, plate, category, fuel_type, speed_limit_kmh, tracker_imei, tracker_model, tracker_sim_phone, status, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NO_PATIO', ?, ?)`,
+                    [v.code, v.name, v.brand_model, v.plate, v.category, v.fuel_type, v.speed_limit_kmh, v.tracker_imei, v.tracker_model, v.tracker_sim_phone, now, now]
                 );
                 await fRun(
-                    `UPDATE fleet_vehicles SET tracker_imei = COALESCE(tracker_imei, ?), tracker_model = COALESCE(tracker_model, ?) WHERE plate = ?`,
-                    [v.tracker_imei, v.tracker_model, v.plate]
+                    `UPDATE fleet_vehicles SET tracker_imei = COALESCE(tracker_imei, ?), tracker_model = COALESCE(tracker_model, ?), tracker_sim_phone = COALESCE(tracker_sim_phone, ?) WHERE plate = ?`,
+                    [v.tracker_imei, v.tracker_model, v.tracker_sim_phone, v.plate]
                 );
             }
 
