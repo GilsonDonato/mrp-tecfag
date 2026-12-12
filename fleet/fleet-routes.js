@@ -3066,8 +3066,24 @@ module.exports = function registerFleetModule({
         const pos = pkt.position || pkt;
         const lat = parseFloat(pos['position.latitude'] ?? pos.latitude ?? pos.lat);
         const lng = parseFloat(pos['position.longitude'] ?? pos.longitude ?? pos.lng);
-        if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) {
-            return { skipped: true, reason: 'invalid_coords' };
+        const hasValidCoords = !isNaN(lat) && !isNaN(lng) && !(lat === 0 && lng === 0);
+
+        const ignRaw = pkt['engine.ignition.status'] ?? pkt['din.1'] ?? (pos.attributes && pos.attributes.ignition) ?? pkt.ignition;
+        let recordedAt = new Date().toISOString();
+        if (pkt.timestamp && typeof pkt.timestamp === 'number') {
+            recordedAt = new Date(pkt.timestamp > 1e12 ? pkt.timestamp : pkt.timestamp * 1000).toISOString();
+        } else if (pos.fixTime || pkt.recorded_at) {
+            const d = new Date(pos.fixTime || pkt.recorded_at);
+            if (!isNaN(d.getTime())) recordedAt = d.toISOString();
+        }
+
+        if (!hasValidCoords) {
+            const ignHeartbeat = ignRaw === undefined ? veh.last_ignition : (ignRaw ? 1 : 0);
+            await fRun(
+                `UPDATE fleet_vehicles SET last_speed_kmh = 0, last_ignition = ?, last_telemetry_at = ?, updated_at = ? WHERE id = ?`,
+                [ignHeartbeat, recordedAt, new Date().toISOString(), veh.id]
+            );
+            return { ok: true, heartbeat_only: true, vehicle_id: veh.id, plate: veh.plate };
         }
 
         // No Traccar position.speed vem em nós (knots); no Flespi/J16 vem em km/h
@@ -3081,16 +3097,7 @@ module.exports = function registerFleetModule({
         speedKmh = Math.round(speedKmh * 10) / 10;
 
         const heading = parseFloat(pos['position.direction'] ?? pos.course ?? pos.heading ?? 0) || 0;
-        const ignRaw = pkt['engine.ignition.status'] ?? (pos.attributes && pos.attributes.ignition) ?? pkt.ignition;
         const ignition = ignRaw === undefined ? (speedKmh > 2 ? 1 : veh.last_ignition) : (ignRaw ? 1 : 0);
-
-        let recordedAt = new Date().toISOString();
-        if (pkt.timestamp && typeof pkt.timestamp === 'number') {
-            recordedAt = new Date(pkt.timestamp > 1e12 ? pkt.timestamp : pkt.timestamp * 1000).toISOString();
-        } else if (pos.fixTime || pkt.recorded_at) {
-            const d = new Date(pos.fixTime || pkt.recorded_at);
-            if (!isNaN(d.getTime())) recordedAt = d.toISOString();
-        }
 
         const source = pkt._source || (pkt.ident ? 'TRACKER_FLESPI' : (pkt.device ? 'TRACKER_TRACCAR' : 'TRACKER_4G'));
 
