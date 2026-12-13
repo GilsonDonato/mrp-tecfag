@@ -954,6 +954,14 @@
             const hdr = document.getElementById('selected-vehicle-header');
             const body = document.getElementById('selected-vehicle-body');
 
+            let immobBannerHtml = '';
+            if (Number(v.immobilizer_enabled) === 1) {
+                const isLocked = v.status === 'NO_PATIO' || Number(v.immobilizer_locked) === 1;
+                immobBannerHtml = isLocked
+                    ? `<div style="margin-top:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.38);color:#fde68a;padding:8px 10px;border-radius:9px;font-size:0.75rem;line-height:1.4;font-weight:700;">🔒 Partida protegida por QR Code: conclua sua retirada abaixo para destravar a partida automaticamente.</div>`
+                    : `<div style="margin-top:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.38);color:#6ee7b7;padding:8px 10px;border-radius:9px;font-size:0.75rem;line-height:1.4;font-weight:700;">🔓 Partida liberada para esta viagem (será travada automaticamente na devolução ao pátio).</div>`;
+            }
+
             hdr.innerHTML = `
                 <div class="panel-box">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
@@ -964,6 +972,7 @@
                         </div>
                         ${renderPlateHtml(v.plate)}
                     </div>
+                    ${immobBannerHtml}
                     <button type="button" onclick="openReserveForVehicle(${v.id})" style="margin-top:10px;width:100%;background:#0b0f19;border:1px dashed rgba(56,189,248,0.5);color:#38bdf8;padding:8px 12px;border-radius:9px;font-size:0.77rem;font-weight:800;cursor:pointer;">
                         📅 Precisa deste carro nos próximos dias? Solicitar Reserva ➔
                     </button>

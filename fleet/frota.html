@@ -993,6 +993,16 @@
                         </select>
                     </div>
                 </div>
+                <div style="background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:10px 12px;">
+                    <label class="lbl" style="color:#7dd3fc;">🔐 Relé de Bloqueio de Partida no QR Code (Fio Branco DOUT 1)</label>
+                    <select id="ev-immobilizer" class="input">
+                        <option value="0">⚪ Não instalado — Partida original livre</option>
+                        <option value="1">🔐 Relé Instalado — Travar no pátio e liberar partida via QR Code</option>
+                    </select>
+                    <div style="font-size:0.71rem;color:var(--muted);margin-top:5px;line-height:1.4;">
+                        Mantenha como <strong>Não instalado</strong> até o autoelétrico ligar o relé 5 pinos no fio do motor de partida.
+                    </div>
+                </div>
                 <div>
                     <label class="lbl">Avarias Antigas Já Conhecidas (Aparece p/ o motorista na saída)</label>
                     <input type="text" id="ev-damages" class="input" placeholder="Ex: Pequeno risco antigo no para-choque traseiro direito">
@@ -1012,15 +1022,29 @@
                 <h3 style="font-size:1.05rem;font-weight:900;">📡 Integração dos Rastreadores 4G & Cerca Virtual do Pátio</h3>
                 <button type="button" class="btn" onclick="document.getElementById('modal-tracker-config').style.display='none'">✕</button>
             </div>
-            <div style="background:#0b0f19;border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;font-size:0.8rem;line-height:1.55;">
-                <strong style="color:#38bdf8;">Passo a passo quando os 6 rastreadores (ex: J16 4G) estiverem instalados:</strong>
+            <div style="background:#0b0f19;border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;font-size:0.8rem;line-height:1.55;">
+                <strong style="color:#38bdf8;">1. Recepção 4G em Tempo Real (Teltonika FMC920 ➔ Flespi ➔ MRP):</strong>
                 <ol style="padding-left:18px;margin-top:6px;color:#cbd5e1;">
-                    <li>Cadastre o número <strong>IMEI</strong> de cada aparelho clicando em <em>"Editar / Rastreador"</em> no card de cada um dos 6 carros.</li>
-                    <li>No seu gateway gratuito (<strong>Flespi.io</strong> HTTP Stream ou <strong>Traccar</strong>), cole o endereço de Webhook seguro abaixo:</li>
+                    <li>O número <strong>IMEI</strong> de cada rastreador fica vinculado em <em>"Editar / Rastreador"</em> no card de cada carro.</li>
+                    <li>No seu Stream HTTP do <strong>Flespi.io</strong>, mantenha o endereço de Webhook seguro abaixo:</li>
                 </ol>
                 <div style="margin-top:10px;display:flex;gap:8px;">
                     <input type="text" id="cfg-webhook-url" class="input" readonly style="font-family:monospace;font-size:0.76rem;color:#34d399;">
                     <button type="button" class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('cfg-webhook-url').value);alert('URL copiada!')">📋 Copiar</button>
+                </div>
+            </div>
+
+            <div style="background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.28);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:0.79rem;line-height:1.5;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                    <strong style="color:#34d399;">2. Comando Remoto do Relé de Partida (Token Flespi):</strong>
+                    <span id="cfg-flespi-token-badge" class="badge b-amber">⚪ Token não configurado</span>
+                </div>
+                <div style="color:#cbd5e1;font-size:0.74rem;margin-bottom:8px;">
+                    Necessário apenas quando instalar os relés de partida: cole um Token permanente do Flespi (menu <em>Tokens ➔ +</em>) para o MRP destravar/travar o Fio Branco (<code>DOUT 1</code>) via QR Code.
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input type="password" id="cfg-flespi-token" class="input" style="flex:1;min-width:220px;font-family:monospace;font-size:0.76rem;" placeholder="Cole aqui o Token Flespi p/ salvar ou atualizar...">
+                    <button type="button" class="btn" style="border-color:rgba(52,211,153,0.5);color:#34d399;white-space:nowrap;" id="btn-sync-flespi" onclick="syncFlespiDevicesNow()">🔄 Salvar & Vincular 6 Carros</button>
                 </div>
             </div>
 
@@ -1484,13 +1508,33 @@
                     }
                 }
 
+                let immobBadge = '';
+                let immobActionBtn = '';
+                const canControlVehicles = !(dashState.managerProfile && dashState.managerProfile.isRhOnly);
+                if (Number(v.immobilizer_enabled) === 1) {
+                    const isLocked = Number(v.immobilizer_locked) === 1;
+                    const hwSyncTxt = (v.last_dout1 !== null && v.last_dout1 !== undefined)
+                        ? ` • DOUT1 físico reportado: ${Number(v.last_dout1) === 1 ? 'TRAVADO' : 'LIBERADO'}`
+                        : '';
+                    const actorTxt = v.immobilizer_updated_by ? ` (${v.immobilizer_updated_by})` : '';
+                    immobBadge = isLocked
+                        ? `<span class="badge b-red" title="Partida bloqueada até Check-in QR Code${actorTxt}${hwSyncTxt}">🔒 Partida Travada</span>`
+                        : `<span class="badge b-green" title="Partida liberada${actorTxt}${hwSyncTxt}">🔓 Partida Liberada</span>`;
+
+                    if (canControlVehicles) {
+                        immobActionBtn = isLocked
+                            ? `<button type="button" class="btn" style="padding:5px 10px;font-size:0.73rem;border-color:rgba(16,185,129,0.5);color:#34d399;" onclick="toggleVehicleImmobilizer(${v.id}, 'UNLOCK')">🔓 Liberar Partida</button>`
+                            : `<button type="button" class="btn" style="padding:5px 10px;font-size:0.73rem;border-color:rgba(245,158,11,0.5);color:#fde68a;" onclick="toggleVehicleImmobilizer(${v.id}, 'LOCK')">🔒 Travar Partida</button>`;
+                    }
+                }
+
                 return `
                     <div class="vehicle-card st-${v.status}">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
                             <div>
                                 <div style="font-size:0.7rem;color:var(--muted);font-weight:800;text-transform:uppercase;">${v.code} • ${v.category} • ${v.fuel_type}</div>
                                 <div style="font-size:1.12rem;font-weight:900;margin:2px 0 6px;">${v.name}</div>
-                                <div style="display:flex;gap:6px;flex-wrap:wrap;">${badgeHtml} ${oilWarn}</div>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">${badgeHtml} ${immobBadge} ${oilWarn}</div>
                             </div>
                             ${renderPlate(v.plate)}
                         </div>
@@ -1514,6 +1558,7 @@
                         <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.73rem;padding-top:2px;flex-wrap:wrap;gap:8px;">
                             ${trackerInfo}
                             <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                ${immobActionBtn}
                                 ${v.current_trip_id ? `<button type="button" class="btn" style="padding:5px 10px;font-size:0.73rem;" onclick="openTripCompareModal(${v.current_trip_id})">📸 Fotos Saída</button>` : ''}
                                 ${v.current_trip_id ? `<button type="button" class="btn btn-red" style="padding:5px 10px;font-size:0.73rem;" onclick="forceCloseTrip(${v.current_trip_id}, '${v.name}', ${v.current_km || 0})">⏹️ Dar Baixa</button>` : ''}
                                 <button type="button" class="btn" style="padding:5px 10px;font-size:0.73rem;" onclick="openEditVehicleModal(${v.id})">⚙️ Editar / Rastreador</button>
@@ -1536,6 +1581,7 @@
             document.getElementById('ev-fuel-type').value = v.fuel_type || 'FLEX';
             document.getElementById('ev-imei').value = v.tracker_imei || '';
             document.getElementById('ev-status').value = v.status === 'MANUTENCAO' ? 'MANUTENCAO' : 'NO_PATIO';
+            document.getElementById('ev-immobilizer').value = Number(v.immobilizer_enabled) === 1 ? '1' : '0';
             document.getElementById('ev-damages').value = v.known_damages_notes || '';
             document.getElementById('modal-edit-vehicle').style.display = 'flex';
         }
@@ -1543,7 +1589,7 @@
         async function saveVehicleEdit(e) {
             e.preventDefault();
             const id = document.getElementById('ev-id').value;
-            await apiFetch(`/api/fleet/vehicles/${id}`, {
+            const resp = await apiFetch(`/api/fleet/vehicles/${id}`, {
                 method: 'PUT',
                 body: JSON.stringify({
                     name: document.getElementById('ev-name').value.trim(),
@@ -1554,11 +1600,38 @@
                     fuel_type: document.getElementById('ev-fuel-type').value,
                     tracker_imei: document.getElementById('ev-imei').value.trim(),
                     status: document.getElementById('ev-status').value,
+                    immobilizer_enabled: Number(document.getElementById('ev-immobilizer').value),
                     known_damages_notes: document.getElementById('ev-damages').value.trim()
                 })
             });
             document.getElementById('modal-edit-vehicle').style.display = 'none';
+            if (resp && resp.immobilizer && resp.immobilizer.note && !resp.immobilizer.queued) {
+                alert(resp.immobilizer.note);
+            }
             refreshDashboard();
+        }
+
+        async function toggleVehicleImmobilizer(vehId, action) {
+            const v = dashState.vehicles.find(x => x.id === vehId);
+            if (!v) return;
+            if (action === 'LOCK') {
+                const warn = v.current_trip_id
+                    ? `⚠️ ATENÇÃO: ${v.name} (${v.plate}) consta EM USO com ${v.current_driver_name}.\n\nDeseja mesmo TRAVAR a próxima partida deste veículo remotamente?`
+                    : `Confirmar BLOQUEIO DE PARTIDA remoto de ${v.name} (${v.plate})?`;
+                if (!confirm(warn)) return;
+            } else {
+                if (!confirm(`Confirmar LIBERAÇÃO DE PARTIDA remota de ${v.name} (${v.plate})?`)) return;
+            }
+            try {
+                const resp = await apiFetch(`/api/fleet/vehicles/${vehId}/immobilizer`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action })
+                });
+                alert(resp.message || 'Comando registrado!');
+                refreshDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
         }
 
         async function forceCloseTrip(tripId, vehName, curKm) {
@@ -1719,7 +1792,42 @@
             document.getElementById('cfg-yard-radius').value = s.yard_radius_meters || '200';
             document.getElementById('cfg-retention').value = s.photo_retention_days || '45';
             document.getElementById('cfg-def-speed').value = s.default_speed_limit_kmh || '110';
+            document.getElementById('cfg-flespi-token').value = '';
+            const tokBadge = document.getElementById('cfg-flespi-token-badge');
+            if (tokBadge) {
+                if (s.has_flespi_token) {
+                    tokBadge.className = 'badge b-green';
+                    tokBadge.textContent = `✅ Token Ativo (${s.flespi_token_masked || 'configurado'})`;
+                } else {
+                    tokBadge.className = 'badge b-amber';
+                    tokBadge.textContent = '⚪ Token ainda não configurado';
+                }
+            }
             document.getElementById('modal-tracker-config').style.display = 'flex';
+        }
+
+        async function syncFlespiDevicesNow() {
+            const btn = document.getElementById('btn-sync-flespi');
+            const tokVal = document.getElementById('cfg-flespi-token').value.trim();
+            const origTxt = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '⏳ Sincronizando Flespi...';
+            try {
+                const resp = await apiFetch('/api/fleet/flespi/sync-devices', {
+                    method: 'POST',
+                    body: JSON.stringify({ flespi_token: tokVal || undefined })
+                });
+                if (resp.settings) dashState.settings = resp.settings;
+                document.getElementById('cfg-flespi-token').value = '';
+                openTrackerConfigModal();
+                alert(resp.message || 'Rastreadores sincronizados no Flespi!');
+                refreshDashboard();
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origTxt;
+            }
         }
 
         function fillCurrentGpsAsYard() {
@@ -1732,6 +1840,7 @@
 
         async function saveFleetSettings(e) {
             e.preventDefault();
+            const tokVal = document.getElementById('cfg-flespi-token').value.trim();
             await apiFetch('/api/fleet/settings', {
                 method: 'PUT',
                 body: JSON.stringify({
@@ -1739,7 +1848,8 @@
                     yard_lng: document.getElementById('cfg-yard-lng').value.trim(),
                     yard_radius_meters: document.getElementById('cfg-yard-radius').value,
                     photo_retention_days: document.getElementById('cfg-retention').value,
-                    default_speed_limit_kmh: document.getElementById('cfg-def-speed').value
+                    default_speed_limit_kmh: document.getElementById('cfg-def-speed').value,
+                    flespi_token: tokVal || undefined
                 })
             });
             document.getElementById('modal-tracker-config').style.display = 'none';

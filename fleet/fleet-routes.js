@@ -352,6 +352,12 @@ module.exports = function registerFleetModule({
                 last_speed_kmh REAL DEFAULT 0,
                 last_ignition INTEGER DEFAULT 0,
                 last_telemetry_at TEXT,
+                immobilizer_enabled INTEGER DEFAULT 0,
+                immobilizer_locked INTEGER DEFAULT 0,
+                last_dout1 INTEGER,
+                flespi_device_id INTEGER,
+                immobilizer_updated_at TEXT,
+                immobilizer_updated_by TEXT,
                 known_damages_notes TEXT DEFAULT '',
                 active INTEGER DEFAULT 1,
                 created_at TEXT NOT NULL,
@@ -549,6 +555,12 @@ module.exports = function registerFleetModule({
             fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_res_status ON fleet_reservations(status, start_at)`);
             fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN os_number TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN os_number TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN immobilizer_enabled INTEGER DEFAULT 0", () => {});
+            fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN immobilizer_locked INTEGER DEFAULT 0", () => {});
+            fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN last_dout1 INTEGER", () => {});
+            fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN flespi_device_id INTEGER", () => {});
+            fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN immobilizer_updated_at TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN immobilizer_updated_by TEXT", () => {});
 
             fleetDb.run(`CREATE TABLE IF NOT EXISTS fleet_settings (
                 key TEXT PRIMARY KEY,
@@ -1111,6 +1123,213 @@ module.exports = function registerFleetModule({
         return map;
     }
 
+    function resolveFlespiToken(settings) {
+        const raw = ((settings && settings.flespi_token) || process.env.FLESPI_TOKEN || '').trim();
+        return raw.replace(/^FlespiToken\s+/i, '').trim();
+    }
+
+    function sanitizeSettingsForClient(settings) {
+        const s = Object.assign({}, settings || {});
+        const tok = resolveFlespiToken(s);
+        delete s.flespi_token;
+        s.has_flespi_token = Boolean(tok);
+        s.flespi_token_masked = tok
+            ? (tok.length > 10 ? `${tok.slice(0, 5)}••••••••${tok.slice(-4)}` : '••••••••')
+            : '';
+        s.flespi_token_source = (settings && settings.flespi_token) ? 'DB' : (process.env.FLESPI_TOKEN ? 'ENV' : 'NONE');
+        return s;
+    }
+
+    let cachedTeltonikaFmc920TypeId = null;
+
+    async function discoverFlespiFmc920TypeId(flespiToken) {
+        if (cachedTeltonikaFmc920TypeId) return cachedTeltonikaFmc920TypeId;
+        try {
+            const resp = await fetch(
+                'https://flespi.io/gw/channel-protocols/name=teltonika/device-types/all?fields=id,name',
+                {
+                    headers: { Authorization: `FlespiToken ${flespiToken}` },
+                    signal: AbortSignal.timeout(6000)
+                }
+            );
+            if (resp.ok) {
+                const data = await resp.json();
+                const list = Array.isArray(data.result) ? data.result : [];
+                const exact = list.find(t => String(t.name || '').toUpperCase() === 'FMC920')
+                    || list.find(t => /FMC920|FMB920/i.test(String(t.name || '')))
+                    || list[0];
+                if (exact && exact.id) {
+                    cachedTeltonikaFmc920TypeId = Number(exact.id);
+                    return cachedTeltonikaFmc920TypeId;
+                }
+            }
+        } catch (e) {}
+        return 1338; // ID padrão Teltonika FMC920 no Flespi
+    }
+
+    async function ensureFlespiDeviceForVehicle(veh, flespiToken) {
+        const imei = String(veh.tracker_imei || '').trim();
+        if (!imei || !flespiToken) return null;
+        const headers = {
+            Authorization: `FlespiToken ${flespiToken}`,
+            'Content-Type': 'application/json'
+        };
+
+        if (veh.flespi_device_id) {
+            try {
+                const check = await fetch(
+                    `https://flespi.io/gw/devices/${encodeURIComponent(veh.flespi_device_id)}?fields=id,configuration`,
+                    { headers, signal: AbortSignal.timeout(5000) }
+                );
+                if (check.ok) {
+                    const cj = await check.json();
+                    if (Array.isArray(cj.result) && cj.result.length > 0) {
+                        return Number(cj.result[0].id);
+                    }
+                }
+            } catch (e) {}
+        }
+
+        // Procurar pelo IMEI caso já exista no Flespi
+        const findResp = await fetch(
+            `https://flespi.io/gw/devices/configuration.ident=${encodeURIComponent(imei)}?fields=id,name,configuration`,
+            { headers, signal: AbortSignal.timeout(6000) }
+        );
+        if (findResp.status === 401 || findResp.status === 403) {
+            throw new Error('Token Flespi inválido, expirado ou sem permissão em Devices.');
+        }
+        if (findResp.ok) {
+            const fj = await findResp.json();
+            if (Array.isArray(fj.result) && fj.result.length > 0 && fj.result[0].id) {
+                const foundId = Number(fj.result[0].id);
+                await fRun('UPDATE fleet_vehicles SET flespi_device_id = ? WHERE id = ?', [foundId, veh.id]).catch(() => {});
+                return foundId;
+            }
+        }
+
+        // Auto-cadastrar o rastreador Teltonika FMC920 no Flespi Devices (plano gratuito suporta até 10 devices)
+        const typeId = await discoverFlespiFmc920TypeId(flespiToken);
+        const createResp = await fetch('https://flespi.io/gw/devices', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify([
+                {
+                    name: `${veh.plate} - ${veh.name}`,
+                    device_type_id: typeId,
+                    configuration: { ident: imei },
+                    messages_ttl: 864000
+                }
+            ]),
+            signal: AbortSignal.timeout(6000)
+        });
+        const crJson = await createResp.json().catch(() => ({}));
+        if (!createResp.ok || !Array.isArray(crJson.result) || !crJson.result[0] || !crJson.result[0].id) {
+            const errMsg = (crJson.errors && crJson.errors[0] && crJson.errors[0].reason) || `HTTP ${createResp.status}`;
+            throw new Error(`Não foi possível criar o Device ${veh.plate} no Flespi: ${errMsg}`);
+        }
+        const createdId = Number(crJson.result[0].id);
+        await fRun('UPDATE fleet_vehicles SET flespi_device_id = ? WHERE id = ?', [createdId, veh.id]).catch(() => {});
+        return createdId;
+    }
+
+    // Controle remoto do Relé de Partida (Fio Branco DOUT 1 do Teltonika FMC920):
+    // shouldLock = false -> "setdigout 0" (DOUT1 desligado -> relé 30-87a fechado -> PARTIDA LIBERADA)
+    // shouldLock = true  -> "setdigout 1" (DOUT1 aterrado  -> relé abre 30-87a no pós-chave -> PARTIDA TRAVADA)
+    async function sendVehicleImmobilizerCommand(veh, shouldLock, actorLabel) {
+        const now = new Date().toISOString();
+        const lockInt = shouldLock ? 1 : 0;
+        const cmdText = shouldLock ? 'setdigout 1' : 'setdigout 0';
+
+        await fRun(
+            `UPDATE fleet_vehicles SET
+                immobilizer_locked = ?,
+                immobilizer_updated_at = ?,
+                immobilizer_updated_by = ?,
+                updated_at = ?
+             WHERE id = ?`,
+            [lockInt, now, actorLabel || 'SISTEMA', now, veh.id]
+        );
+
+        if (!veh.tracker_imei) {
+            return {
+                ok: true,
+                queued: false,
+                locked: lockInt,
+                command: cmdText,
+                reason: 'missing_imei',
+                note: 'Estado salvo no MRP (cadastre o IMEI do rastreador para envio 4G).'
+            };
+        }
+
+        const settings = await getSettingsMap();
+        const flespiToken = resolveFlespiToken(settings);
+        if (!flespiToken) {
+            return {
+                ok: true,
+                queued: false,
+                locked: lockInt,
+                command: cmdText,
+                reason: 'missing_flespi_token',
+                note: 'Estado salvo no MRP (configure o Token Flespi em Integração 4G para disparo remoto ao rastreador).'
+            };
+        }
+
+        try {
+            const devId = await ensureFlespiDeviceForVehicle(veh, flespiToken);
+            const headers = {
+                Authorization: `FlespiToken ${flespiToken}`,
+                'Content-Type': 'application/json'
+            };
+
+            // Limpar fila anterior pendente para garantir que apenas o estado mais recente seja executado
+            await fetch(`https://flespi.io/gw/devices/${devId}/commands-queue`, {
+                method: 'DELETE',
+                headers,
+                signal: AbortSignal.timeout(5000)
+            }).catch(() => {});
+
+            const qResp = await fetch(`https://flespi.io/gw/devices/${devId}/commands-queue`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify([
+                    {
+                        name: 'custom',
+                        properties: { text: cmdText },
+                        ttl: 86400
+                    }
+                ]),
+                signal: AbortSignal.timeout(6000)
+            });
+            const qJson = await qResp.json().catch(() => ({}));
+            if (!qResp.ok) {
+                const reason = (qJson.errors && qJson.errors[0] && qJson.errors[0].reason) || `HTTP ${qResp.status}`;
+                throw new Error(reason);
+            }
+
+            return {
+                ok: true,
+                queued: true,
+                locked: lockInt,
+                command: cmdText,
+                flespi_device_id: devId,
+                note: shouldLock
+                    ? 'Comando de bloqueio de partida (DOUT1=ON) enviado ao rastreador via 4G!'
+                    : 'Comando de liberação de partida (DOUT1=OFF) enviado ao rastreador via 4G!'
+            };
+        } catch (err) {
+            console.error(`[FROTA IMMOBILIZER WARN] Falha ao enfileirar ${cmdText} p/ ${veh.plate}:`, err.message);
+            return {
+                ok: true,
+                queued: false,
+                locked: lockInt,
+                command: cmdText,
+                reason: 'flespi_error',
+                error: err.message,
+                note: `Estado atualizado no MRP, mas Flespi retornou aviso: ${err.message}`
+            };
+        }
+    }
+
     function safeDeletePhotoFile(photoUrl) {
         if (!photoUrl || !photoUrl.includes('uploads_frota/')) return;
         const filename = path.basename(photoUrl);
@@ -1549,7 +1768,7 @@ module.exports = function registerFleetModule({
             name, brand_model, plate, category, color, year, fuel_type,
             current_km, current_fuel_level, next_oil_km, next_revision_km,
             speed_limit_kmh, tracker_imei, tracker_model, tracker_sim_phone,
-            known_damages_notes, status
+            known_damages_notes, status, immobilizer_enabled
         } = req.body;
 
         // Não permitir mudar manualmente para NO_PATIO se houver viagem aberta (usar encerramento forçado)
@@ -1560,13 +1779,19 @@ module.exports = function registerFleetModule({
 
         const cleanPlate = plate ? String(plate).toUpperCase().replace(/[^A-Z0-9]/g, '') : veh.plate;
         const cleanImei = tracker_imei !== undefined ? (String(tracker_imei).trim() || null) : veh.tracker_imei;
+        const prevImmobEnabled = Number(veh.immobilizer_enabled) === 1 ? 1 : 0;
+        const nextImmobEnabled = immobilizer_enabled !== undefined
+            ? ((immobilizer_enabled === 1 || immobilizer_enabled === '1' || immobilizer_enabled === true || immobilizer_enabled === 'true') ? 1 : 0)
+            : prevImmobEnabled;
+        // Se trocou de IMEI, limpar cache do flespi_device_id para vincular ao novo IMEI automaticamente
+        const nextFlespiDevId = cleanImei !== veh.tracker_imei ? null : veh.flespi_device_id;
 
         await fRun(
             `UPDATE fleet_vehicles SET
                 name = ?, brand_model = ?, plate = ?, category = ?, color = ?, year = ?, fuel_type = ?,
                 current_km = ?, current_fuel_level = ?, next_oil_km = ?, next_revision_km = ?,
                 speed_limit_kmh = ?, tracker_imei = ?, tracker_model = ?, tracker_sim_phone = ?,
-                known_damages_notes = ?, status = ?, updated_at = ?
+                known_damages_notes = ?, status = ?, immobilizer_enabled = ?, flespi_device_id = ?, updated_at = ?
              WHERE id = ?`,
             [
                 name || veh.name,
@@ -1586,13 +1811,36 @@ module.exports = function registerFleetModule({
                 tracker_sim_phone !== undefined ? tracker_sim_phone : veh.tracker_sim_phone,
                 known_damages_notes !== undefined ? known_damages_notes : veh.known_damages_notes,
                 nextStatus,
+                nextImmobEnabled,
+                nextFlespiDevId,
                 new Date().toISOString(),
                 veh.id
             ]
         );
 
+        let immobilizerSync = null;
+        const freshVeh = await fGet('SELECT * FROM fleet_vehicles WHERE id = ?', [veh.id]);
+        if (prevImmobEnabled !== nextImmobEnabled && freshVeh) {
+            if (nextImmobEnabled === 1) {
+                // Ao ativar o relé: se estiver em viagem ativa mantém DESTRAVADO; se estiver no pátio já TRAVA a partida!
+                const shouldLockNow = !freshVeh.current_trip_id;
+                immobilizerSync = await sendVehicleImmobilizerCommand(
+                    freshVeh,
+                    shouldLockNow,
+                    `ATIVACAO_RELE:${req.user.username}`
+                );
+            } else {
+                // Segurança: ao desativar o módulo de relé no cadastro, sempre envia destravamento (DOUT1=0)
+                immobilizerSync = await sendVehicleImmobilizerCommand(
+                    freshVeh,
+                    false,
+                    `DESATIVACAO_RELE:${req.user.username}`
+                );
+            }
+        }
+
         const updated = await fGet('SELECT * FROM fleet_vehicles WHERE id = ?', [veh.id]);
-        res.json({ success: true, vehicle: updated });
+        res.json({ success: true, vehicle: updated, immobilizer: immobilizerSync });
     }));
 
     router.post('/vehicles', authenticateFleet, requireFleetManager, asyncSafe(async (req, res) => {
@@ -1625,6 +1873,70 @@ module.exports = function registerFleetModule({
         );
         const created = await fGet('SELECT * FROM fleet_vehicles WHERE id = ?', [r.lastID]);
         res.json({ success: true, vehicle: created });
+    }));
+
+    // 3B. Comando Mestre Remoto de Bloqueio / Liberação da Partida (Fio Branco DOUT 1 via Flespi)
+    router.post('/vehicles/:id/immobilizer', authenticateFleet, requireVehicleReservationManager, asyncSafe(async (req, res) => {
+        const veh = await fGet('SELECT * FROM fleet_vehicles WHERE id = ? AND active = 1', [req.params.id]);
+        if (!veh) return res.status(404).json({ error: 'Veículo não encontrado.' });
+
+        const action = String(req.body.action || '').toUpperCase().trim();
+        if (!['LOCK', 'UNLOCK'].includes(action)) {
+            return res.status(400).json({ error: 'Ação inválida. Use LOCK (travar partida) ou UNLOCK (liberar partida).' });
+        }
+        const shouldLock = action === 'LOCK';
+        const result = await sendVehicleImmobilizerCommand(
+            veh,
+            shouldLock,
+            `MASTER:${req.user.username}`
+        );
+        const updated = await fGet('SELECT * FROM fleet_vehicles WHERE id = ?', [veh.id]);
+        res.json({
+            success: true,
+            vehicle: updated,
+            immobilizer: result,
+            message: result.queued
+                ? (shouldLock
+                    ? `🔒 Partida de ${veh.name} (${veh.plate}) TRAVADA via 4G!`
+                    : `🔓 Partida de ${veh.name} (${veh.plate}) LIBERADA via 4G!`)
+                : result.note
+        });
+    }));
+
+    // 3C. Sincronizar / Auto-cadastrar os 6 rastreadores Teltonika FMC920 no Flespi Devices em 1 clique
+    router.post('/flespi/sync-devices', authenticateFleet, requireVehicleReservationManager, asyncSafe(async (req, res) => {
+        if (req.body && typeof req.body.flespi_token === 'string' && req.body.flespi_token.trim()) {
+            const cleanTok = req.body.flespi_token.trim().replace(/^FlespiToken\s+/i, '').trim();
+            await fRun("INSERT OR REPLACE INTO fleet_settings (key, value) VALUES ('flespi_token', ?)", [cleanTok]);
+        }
+        const settings = await getSettingsMap();
+        const flespiToken = resolveFlespiToken(settings);
+        if (!flespiToken) {
+            return res.status(400).json({
+                error: 'Cole primeiro o seu Token permanente do Flespi no campo "Token Flespi" para sincronizar os 6 rastreadores.'
+            });
+        }
+
+        const vehicles = await fAll('SELECT * FROM fleet_vehicles WHERE active = 1 ORDER BY code ASC');
+        const results = [];
+        let syncedCount = 0;
+        for (const v of vehicles) {
+            if (!v.tracker_imei) {
+                results.push({ plate: v.plate, ok: false, reason: 'Sem IMEI cadastrado' });
+                continue;
+            }
+            const devId = await ensureFlespiDeviceForVehicle(v, flespiToken);
+            syncedCount++;
+            results.push({ plate: v.plate, name: v.name, imei: v.tracker_imei, ok: true, flespi_device_id: devId });
+        }
+
+        res.json({
+            success: true,
+            syncedCount,
+            results,
+            settings: sanitizeSettingsForClient(await getSettingsMap()),
+            message: `✅ ${syncedCount} rastreador(es) Teltonika vinculados com sucesso no Flespi Devices!`
+        });
     }));
 
     // 4. CHECK-IN DE RETIRADA DO VEÍCULO (Motorista saindo com o carro)
@@ -1846,7 +2158,21 @@ module.exports = function registerFleetModule({
             );
         }
 
-        res.json({ success: true, trip_id: tripId, message: `Boa viagem! ${veh.name} (${veh.plate}) vinculado a ${finalDriverName}.` });
+        let immobInfo = null;
+        let immobSuffix = '';
+        if (Number(veh.immobilizer_enabled) === 1) {
+            immobInfo = await sendVehicleImmobilizerCommand(veh, false, `QR_CHECKIN:${finalDriverName}`);
+            immobSuffix = immobInfo && immobInfo.queued
+                ? ' 🔓 Partida liberada!'
+                : ' 🔓 Partida liberada no sistema!';
+        }
+
+        res.json({
+            success: true,
+            trip_id: tripId,
+            immobilizer: immobInfo,
+            message: `Boa viagem! ${veh.name} (${veh.plate}) vinculado a ${finalDriverName}.${immobSuffix}`
+        });
     }));
 
     // 5. PERNOITE EM CASA (Chegada tarde da noite: foto do painel aceso + KM noturno + pino GPS)
@@ -2102,10 +2428,18 @@ module.exports = function registerFleetModule({
             }
         }
 
+        let immobCheckin = null;
+        let immobCheckinSuffix = '';
+        if (vehAfter && Number(vehAfter.immobilizer_enabled) === 1) {
+            immobCheckin = await sendVehicleImmobilizerCommand(vehAfter, true, `QR_DEVOLUCAO:${trip.driver_name}`);
+            immobCheckinSuffix = ' 🔒 Partida travada automaticamente no pátio.';
+        }
+
         res.json({
             success: true,
             distance_km: distanceKm,
-            message: `Veículo devolvido com sucesso! Distância percorrida: ${distanceKm.toLocaleString('pt-BR')} km.`
+            immobilizer: immobCheckin,
+            message: `Veículo devolvido com sucesso! Distância percorrida: ${distanceKm.toLocaleString('pt-BR')} km.${immobCheckinSuffix}`
         });
     }));
 
@@ -2147,7 +2481,18 @@ module.exports = function registerFleetModule({
             [Math.max(endKm, trip.start_km), now, trip.vehicle_id]
         );
 
-        res.json({ success: true, message: 'Posse encerrada e veículo liberado no pátio.' });
+        let immobForce = null;
+        if (veh && Number(veh.immobilizer_enabled) === 1) {
+            immobForce = await sendVehicleImmobilizerCommand(veh, true, `BAIXA_GESTAO:${req.user.username}`);
+        }
+
+        res.json({
+            success: true,
+            immobilizer: immobForce,
+            message: veh && Number(veh.immobilizer_enabled) === 1
+                ? 'Posse encerrada, veículo liberado no pátio e partida travada.'
+                : 'Posse encerrada e veículo liberado no pátio.'
+        });
     }));
 
     // 8. Travar/destravar fotos permanentemente + observação do gestor na viagem
@@ -2453,7 +2798,7 @@ module.exports = function registerFleetModule({
                 monthAvgKmL: monthFuel ? monthFuel.avg_km_l : null
             },
             disk,
-            settings,
+            settings: sanitizeSettingsForClient(settings),
             localLanIp,
             publicCloudUrl
         });
@@ -2975,19 +3320,25 @@ module.exports = function registerFleetModule({
         res.json({ success: true });
     }));
 
-    router.put('/settings', authenticateFleet, requireFleetManager, asyncSafe(async (req, res) => {
+    router.put('/settings', authenticateFleet, requireVehicleReservationManager, asyncSafe(async (req, res) => {
         const allowedKeys = ['yard_name', 'yard_lat', 'yard_lng', 'yard_radius_meters', 'default_speed_limit_kmh', 'photo_retention_days'];
         for (const k of allowedKeys) {
             if (req.body[k] !== undefined) {
                 await fRun('INSERT OR REPLACE INTO fleet_settings (key, value) VALUES (?, ?)', [k, String(req.body[k]).trim()]);
             }
         }
+        if (typeof req.body.flespi_token === 'string' && req.body.flespi_token.trim()) {
+            const cleanTok = req.body.flespi_token.trim().replace(/^FlespiToken\s+/i, '').trim();
+            await fRun("INSERT OR REPLACE INTO fleet_settings (key, value) VALUES ('flespi_token', ?)", [cleanTok]);
+        } else if (req.body.clear_flespi_token) {
+            await fRun("DELETE FROM fleet_settings WHERE key = 'flespi_token'");
+        }
         if (req.body.regenerate_secret) {
             const newSec = crypto.randomBytes(12).toString('hex');
             await fRun("INSERT OR REPLACE INTO fleet_settings (key, value) VALUES ('webhook_secret', ?)", [newSec]);
         }
         const settings = await getSettingsMap();
-        res.json({ success: true, settings });
+        res.json({ success: true, settings: sanitizeSettingsForClient(settings) });
     }));
 
     // 15. Consulta de Rota / Trecho Percorrido no Mapa (por veículo + data ou por viagem específica)
@@ -3069,6 +3420,8 @@ module.exports = function registerFleetModule({
         const hasValidCoords = !isNaN(lat) && !isNaN(lng) && !(lat === 0 && lng === 0);
 
         const ignRaw = pkt['engine.ignition.status'] ?? pkt['din.1'] ?? (pos.attributes && pos.attributes.ignition) ?? pkt.ignition;
+        const doutRaw = pkt['dout.1'] ?? pkt['output.status.1'] ?? (typeof pkt.dout === 'number' ? (pkt.dout & 1) : undefined);
+        const nextDout1 = doutRaw === undefined ? veh.last_dout1 : (doutRaw ? 1 : 0);
         let recordedAt = new Date().toISOString();
         if (pkt.timestamp && typeof pkt.timestamp === 'number') {
             recordedAt = new Date(pkt.timestamp > 1e12 ? pkt.timestamp : pkt.timestamp * 1000).toISOString();
@@ -3080,8 +3433,8 @@ module.exports = function registerFleetModule({
         if (!hasValidCoords) {
             const ignHeartbeat = ignRaw === undefined ? veh.last_ignition : (ignRaw ? 1 : 0);
             await fRun(
-                `UPDATE fleet_vehicles SET last_speed_kmh = 0, last_ignition = ?, last_telemetry_at = ?, updated_at = ? WHERE id = ?`,
-                [ignHeartbeat, recordedAt, new Date().toISOString(), veh.id]
+                `UPDATE fleet_vehicles SET last_speed_kmh = 0, last_ignition = ?, last_dout1 = ?, last_telemetry_at = ?, updated_at = ? WHERE id = ?`,
+                [ignHeartbeat, nextDout1, recordedAt, new Date().toISOString(), veh.id]
             );
             return { ok: true, heartbeat_only: true, vehicle_id: veh.id, plate: veh.plate };
         }
@@ -3113,9 +3466,9 @@ module.exports = function registerFleetModule({
 
         await fRun(
             `UPDATE fleet_vehicles SET
-                last_lat = ?, last_lng = ?, last_speed_kmh = ?, last_ignition = ?, last_telemetry_at = ?, updated_at = ?
+                last_lat = ?, last_lng = ?, last_speed_kmh = ?, last_ignition = ?, last_dout1 = ?, last_telemetry_at = ?, updated_at = ?
              WHERE id = ?`,
-            [lat, lng, speedKmh, ignition, recordedAt, new Date().toISOString(), veh.id]
+            [lat, lng, speedKmh, ignition, nextDout1, recordedAt, new Date().toISOString(), veh.id]
         );
 
         if (shouldInsertPoint) {
