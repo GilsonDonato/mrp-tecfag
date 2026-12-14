@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guia de Treinamento • Segregados (Local 0013) | Tecfag</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #475569;
+            --border: #cbd5e1;
+            --orange: #ea580c;
+            --green: #059669;
+            --blue: #0284c7;
+            --pink: #db2777;
+            --amber: #d97706;
+            --red: #dc2626;
+        }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body {
+            font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px 16px 60px;
+            line-height: 1.5;
+        }
+        .container { max-width: 960px; margin: 0 auto; }
+
+        .topbar {
+            position: sticky; top: 10px; z-index: 50;
+            background: #0f172a; color: #fff;
+            padding: 12px 18px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+            margin-bottom: 20px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+        }
+        .topbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 8px 14px; border-radius: 8px; font-size: 0.84rem; font-weight: 800;
+            text-decoration: none; border: none; cursor: pointer;
+        }
+        .btn-orange { background: #f97316; color: #fff; }
+        .btn-blue { background: #0284c7; color: #fff; }
+        .btn-ghost { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+
+        .hero {
+            background: var(--card); border: 2px solid #fdba74; border-radius: 14px;
+            padding: 20px 22px; margin-bottom: 18px;
+        }
+        .hero h1 { margin: 0 0 6px; font-size: 1.4rem; color: #0f172a; }
+        .hero p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+
+        .alert {
+            margin-top: 14px; padding: 12px 15px; border-radius: 10px;
+            background: #fff7ed; border-left: 5px solid var(--orange);
+            font-size: 0.88rem; color: #7c2d12;
+        }
+
+        .flow-strip {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;
+            margin-bottom: 20px;
+        }
+        .flow-node {
+            background: var(--card); border: 1.5px solid var(--border); border-radius: 10px;
+            padding: 10px 12px; font-size: 0.78rem; font-weight: 700;
+        }
+        .flow-node strong { display: block; font-size: 0.84rem; margin-bottom: 3px; }
+
+        .step-card {
+            background: var(--card); border: 1.5px solid var(--border); border-radius: 14px;
+            padding: 18px 20px; margin-bottom: 16px; page-break-inside: avoid; break-inside: avoid;
+        }
+        .step-card.done-card { opacity: 0.68; border-color: #86efac; background: #f0fdf4; }
+        .step-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px;
+        }
+        .step-check-label {
+            display: flex; align-items: center; gap: 10px; cursor: pointer;
+            font-size: 1.05rem; font-weight: 900; color: #0f172a;
+        }
+        .step-check-label input { width: 20px; height: 20px; accent-color: var(--green); cursor: pointer; }
+        .badge {
+            font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap;
+        }
+        .b-orange { background: #ffedd5; color: #c2410c; }
+        .b-pink { background: #fce7f3; color: #be185d; }
+        .b-amber { background: #fef3c7; color: #b45309; }
+        .b-blue { background: #e0f2fe; color: #0369a1; }
+        .b-green { background: #d1fae5; color: #047857; }
+        .b-red { background: #fee2e2; color: #b91c1c; }
+
+        ul, ol { margin: 6px 0 6px 20px; padding: 0; font-size: 0.9rem; }
+        li { margin-bottom: 6px; }
+        .pill-ui {
+            display: inline-block; background: #0f172a; color: #f8fafc;
+            padding: 1px 8px; border-radius: 5px; font-size: 0.8rem; font-weight: 700;
+        }
+        .branch-box {
+            background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+            padding: 11px 14px; margin-top: 10px; font-size: 0.87rem;
+        }
+        .branch-title { font-weight: 900; color: #1e293b; margin-bottom: 4px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.84rem; }
+        th, td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; }
+        th { background: #f1f5f9; font-size: 0.76rem; text-transform: uppercase; color: #334155; }
+        code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-weight: 800; color: #0369a1; }
+
+        @media print {
+            body { background: #fff; padding: 0; }
+            .no-print { display: none !important; }
+            .step-card { box-shadow: none; margin-bottom: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="topbar no-print">
+            <div>
+                <div style="font-weight:900; font-size:0.98rem;">🛠️ Roteiro Auxiliar do Treinamento (15h) — Segregados Local 0013</div>
+                <div style="font-size:0.76rem; color:#94a3b8;">Vá marcando as caixinhas conforme executa o exemplo real ao vivo</div>
+            </div>
+            <div class="topbar-actions">
+                <button class="btn btn-ghost" onclick="resetChecks()">↺ Desmarcar Tudo</button>
+                <a href="/segregados" target="_blank" class="btn btn-orange">🚀 Abrir Aba Segregados ↗</a>
+                <button class="btn btn-blue" onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
+            </div>
+        </div>
+
+        <div class="hero">
+            <h1>Guia Passo a Passo • Simulação Completa com Exemplo Real (Patrícia, Márcio e João)</h1>
+            <p>Com <strong>1 único card de teste de 3 unidades</strong> você percorre na tela todas as 5 etapas, todas as travas e ramificações, o celular do técnico no QR Code, o relatório de horas (R$ 37,00/h), a avaliação Nova vs. Show Room (0014) e no fim apaga tudo em 10 segundos.</p>
+            <div class="alert">
+                <strong>🔑 Importante antes de começar:</strong> Entre em <code>/segregados</code> com o seu login Master (<strong>gilson</strong>). Só o seu usuário Master exibe o botão vermelho <span class="pill-ui">🗑️ Excluir Card</span> para limpar no final tanto o card de teste e as horas quanto o card laranja gerado em Peças & Reposição.
+            </div>
+        </div>
+
+        <!-- FLUXO RESUMIDO -->
+        <div class="flow-strip">
+            <div class="flow-node" style="border-color:#f472b6;"><strong style="color:#be185d;">1. Entrada Bloqueada</strong>Solicitação nova (3 un.) trava na Coluna 1 p/ Patrícia/Márcio</div>
+            <div class="flow-node" style="border-color:#fbbf24;"><strong style="color:#b45309;">2. Diagnóstico & Lote</strong>Mapear peças, trava antidepenação e desmembrar 1 un.</div>
+            <div class="flow-node" style="border-color:#38bdf8;"><strong style="color:#0369a1;">3. Card Laranja Peças</strong>Gera SOL-PEC em 1 clique (pula orçamento externo)</div>
+            <div class="flow-node" style="border-color:#a78bfa;"><strong style="color:#6d28d9;">4. QR Code Técnico</strong>Início/Fim no celular c/ 4 díg. CPF + Relatório R$ 37/h</div>
+            <div class="flow-node" style="border-color:#34d399;"><strong style="color:#047857;">5. Saída Avaliada</strong>1 un. Máquina Nova + 1 un. Show Room 0014 c/ laudo</div>
+        </div>
+
+        <!-- PASSO 1 -->
+        <div class="step-card">
+            <div class="step-head">
+                <label class="step-check-label"><input type="checkbox" onchange="toggleCard(this)"> PASSO 1 — Visão Geral do Painel, Indicadores e Abas</label>
+                <span class="badge b-orange">3 min • Contexto</span>
+            </div>
+            <ol>
+                <li>Mostre onde fica a aba no menu lateral esquerdo do MRP (<span class="pill-ui">🛠️ Segregados ↗</span>) e comente que na <em>Matriz de SKUs</em> os itens com máquina presa no 0013 também mostram alerta laranja.</li>
+                <li>Aponte os <strong>6 KPIs no topo</strong>: destaque as <strong>259 máquinas / 131 SKUs (R$ 932.904,31)</strong> já carregadas do Local 0013 à esquerda e o <strong>Capital Recuperado</strong> verde à direita (clique em um KPI para mostrar que filtra na hora, depois clique em <span class="pill-ui">Limpar Filtros</span>).</li>
+                <li>Mostre rapidamente as abas: <strong>📊 Quadro Kanban</strong>, <strong>📑 Planilha Curva ABC</strong> (ordenada da máquina mais cara para a mais barata) e <strong>🏭 Agrupamento por Fabricante</strong> (junta peças da Brother, Hualian, Urban etc. para pegar carona em container da China).</li>
+                <li>Aponte no topo os botões <span class="pill-ui">📥 Sincronizar Planilha 0013</span> (atualiza planilha do ERP sem perder peças mapeadas) e <span class="pill-ui">🖨️ Relatório Local 0013</span>.</li>
+            </ol>
+        </div>
+
+        <!-- PASSO 2 -->
+        <div class="step-card">
+            <div class="step-head">
+                <label class="step-check-label"><input type="checkbox" onchange="toggleCard(this)"> PASSO 2 — Abrir o Exemplo Real de 3 Unidades (Trava na Entrada)</label>
+                <span class="badge b-pink">Coluna 1 • Governança</span>
+            </div>
+            <p style="margin:0 0 8px; font-size:0.88rem;">Na aba <strong>Quadro Kanban</strong>, clique em <span class="pill-ui">➕ Solicitar Retirada / Segregar</span> e preencha:</p>
+            <ul>
+                <li><strong>SKU ERP da Máquina:</strong> clique e digite <code>SELADORA</code> ou <code>FXJ</code> para mostrar a busca inteligente do catálogo ERP (ele preenche Descrição, Cód. Fábrica e Fabricante sozinho).</li>
+                <li><strong>Nº de Série:</strong> <code>SERIE-01, SERIE-02, SERIE-03</code> &nbsp;|&nbsp; <strong>Endereço (0013):</strong> <code>TREINAMENTO-15H</code></li>
+                <li><strong>Qtde Máquinas Segregadas:</strong> digite <code>3</code> <em>(essencial para testarmos todas as ramificações!)</em> &nbsp;|&nbsp; <strong>Custo Unitário:</strong> <code>10000</code></li>
+                <li><strong>Cliente / Pedido Atendido:</strong> <code>EXEMPLO TREINAMENTO 15H - VENDA URGENTE</code> &nbsp;|&nbsp; <strong>Motivo:</strong> <code>Retirada p/ fechar pedido urgente</code></li>
+                <li><strong>Peça Retirada:</strong> <code>CLP Principal IHM</code> | Qtd: <code>1</code> | Rota: <code>🇨🇳 Importação China</code> (deixe marcado o check de gerar SOL-PEC).</li>
+                <li>Clique em <span class="pill-ui">🚀 Registrar Solicitação</span>.</li>
+            </ul>
+            <div class="branch-box">
+                <div class="branch-title">🎯 O que mostrar que aconteceu:</div>
+                Mesmo aberto por um administrador, o card nasceu <strong>travado na Coluna 1 (⏳ Aguard. Patrícia / Márcio / Admin)</strong> e acendeu a faixa rosa de pendência no topo da tela. Nenhuma peça sai de máquina nova sem essa aprovação.
+            </div>
+        </div>
+
+        <!-- PASSO 3 -->
+        <div class="step-card">
+            <div class="step-head">
+                <label class="step-check-label"><input type="checkbox" onchange="toggleCard(this)"> PASSO 3 — As 3 Ramificações de Autorização (Patrícia & Márcio)</label>
+                <span class="badge b-pink">Decisão de Entrada</span>
+            </div>
+            <p style="margin:0 0 8px; font-size:0.88rem;">Clique no card recém-criado na <strong>Coluna 1</strong> e mostre os 3 botões exclusivos da Patrícia e do Márcio:</p>
+            <ul>
+                <li><strong>Ramificação A — <span class="pill-ui">🚫 Recusar</span>:</strong> <em>(Apenas explique)</em> Pede o motivo e cancela/arquiva o pedido caso não compense desmontar aquela máquina nova.</li>
+                <li><strong>Ramificação B — <span class="pill-ui">✅ Autorizar & Gerar Pedido de Peça</span>:</strong> <em>(Apenas explique)</em> Autoriza, já cria direto o pedido laranja em Peças & Reposição e pula para a Coluna 3.</li>
+                <li><strong>Ramificação C — <span class="pill-ui">✅ Apenas Autorizar</span> (👉 CLIQUE NESTA AGORA!):</strong> Move o nosso card para a <strong>Coluna 2 (📋 Mapear / Comprar Peça)</strong>, permitindo demonstrar exatamente como eles vão tratar as <strong>259 máquinas do passivo</strong> que estão na Coluna 2!</li>
+            </ul>
+        </div>
+
+        <!-- PASSO 4 -->
+        <div class="step-card">
+            <div class="step-head">
+                <label class="step-check-label"><input type="checkbox" onchange="toggleCard(this)"> PASSO 4 — Coluna 2: Mapeamento, Trava Antidepenação e Desmembrar Lote</label>
+                <span class="badge b-amber">Coluna 2 • Passivo 0013</span>
+            </div>
+            <ol>
+                <li><strong>Ramificação 4.1 (Mapear peça que já faltava no 0013):</strong> Com a 1ª bolinha marcada (<em>"📋 Mapear peça que já faltava no Passivo 0013"</em>), adicione <code>Sensor Fotocélula</code> (Qtd <code>1</code>, Unid. <code>Unid. 1</code>) e clique em <span class="pill-ui">Adicionar</span>. Ela já entra pronta como <code>🔴 Falta Comprar</code>.</li>
+                <li><strong>Ramificação 4.2 (Trava Antidepenação — 2ª retirada na mesma máquina):</strong> Aponte a 2ª bolinha rosa ao lado (<em>"🔧 Solicitar NOVA retirada hoje desta máquina"</em>). Explique que se alguém tentar tirar <em>outra peça</em> de uma máquina que já está segregada, ela bloqueia pedindo nova autorização de Patrícia/Márcio para a máquina não virar carcaça.</li>
+                <li><strong>Ramificação 4.3 (Desmembrar Lote Qtde > 1):</strong> Clique em <span class="pill-ui">✂️ Desmembrar 1 Unidade em Card Separado</span>, digite Série <code>SERIE-03</code> e dê OK!
+                    <br><em>Resultado:</em> Nasce um card separado de <strong>1 un. (SERIE-03)</strong> e o nosso card principal fica com <strong>2 unidades (R$ 20.000,00)</strong>. Feche o <code>SERIE-03</code> e reabra o card de <strong>2 unidades</strong>!</li>
+            </ol>
+        </div>
+
+        <!-- PASSO 5 -->
+        <div class="step-card">
+            <div class="step-head">
+                <label class="step-check-label"><input type="checkbox" onchange="toggleCard(this)"> PASSO 5 — Gerar Pedido Laranja em Peças & Reposição + Chegada na Doca</label>
+                <span class="badge b-blue">Coluna 3 ➔ Coluna 4</span>
+            </div>
+            <ol>
+                <li>Dentro do card de <strong>2 unidades</strong>, clique em <span class="pill-ui">🛒 Gerar Pedido Automático em Peças & Reposição (2 item(ns))</span> e confirme. <em>(Aponte ao lado o campo para vincular manualmente um SOL-PEC já existente, se precisar).</em></li>
+                <li>Mostre que o card avançou sozinho para a <strong>Coluna 3 (🚢 Aguardando Peça)</strong> e gerou o botão <span class="pill-ui">🔗 Abrir SOL-PEC-2026-XXXX em Peças & Reposição ↗</span>.</li>
+                <li><strong>Clique nesse link azul para abrir Peças & Reposição:</strong>
+                    <ul>
+                        <li>Mostre o <strong>Card Laranja-Cobre</strong> (<span class="pill-ui">🛠️ ORIGEM: MÁQUINA SEGREGADA 0013</span>) e o filtro <em>Origem: Segregados (0013)</em>.</li>
+                        <li>Explique que ele <strong>pula a etapa de orçamento comercial ao cliente</strong> e vai direto para Cadastro ERP / Compra / Carona China.</li>
+                        <li>Explique que quando a Jhenifer clica em <span class="pill-ui">📦 Chegou na Doca!</span> lá em Peças, a máquina avança <strong>sozinha</strong> para a Coluna 4 (Oficina) em Segregados!</li>
+                    </ul>
+                </li>
+                <li><strong>Volte para Segregados:</strong> no rodapé do Bloco 2 do nosso card, clique no atalho <span class="pill-ui">🔧 4. Peça na Casa / Oficina</span> para colocá-la na <strong>Coluna 4 (Oficina)</strong> agora.</li>
+            </ol>
+        </div>
+
+        <!-- PASSO 6 -->
+        <div class="step-card">
+            <div class="step-head">
+                <label class="step-check-label"><input type="checkbox" onchange="toggleCard(this)"> PASSO 6 — Etiquetas com QR Code (Individual e Lote) + Cadastro de Técnicos</label>
+                <span class="badge b-blue">Preparação Galpão</span>
+            </div>
+            <ol>
+                <li><strong>Etiqueta Individual Vermelha c/ QR Code:</strong> Com o card de 2 un. aberto, clique no topo dele em <span class="pill-ui">🏷️ Imprimir 2 Etiquetas</span>. Mostre que gera 1 etiqueta para cada unidade física (tarja <strong>VERMELHA</strong> <em>"NÃO EXPEDIR"</em> + peças faltantes + <strong>QR Code do Técnico</strong>). Feche a prévia.</li>
+                <li><strong>Impressão de QR Codes em Lote:</strong> No topo da tela principal, clique em <span class="pill-ui">🏷️ QR Codes em Lote</span>. Mostre ao Márcio como filtrar um corredor/etapa e imprimir <strong>6, 4 ou 2 etiquetas QR por folha A4</strong> de uma só vez.</li>
+                <li><strong>Cadastro de Técnicos & Taxa R$ 37,00/h:</strong> Clique em <span class="pill-ui">👷 Técnicos & Custo/h</span>. Mostre a taxa de <strong>R$ 37,00/hora</strong> e os <strong>8 técnicos já cadastrados</strong> com os 4 primeiros dígitos do CPF:</li>
+            </ol>
+            <table>
+                <thead>
+                    <tr><th>Técnico no Celular</th><th>PIN (4 Díg. CPF)</th><th>Técnico no Celular</th><th>PIN (4 Díg. CPF)</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>👷 Giovane Amarante</td><td><code>4346</code></td><td>👷 Guilherme Carminato</td><td><code>4842</code></td></tr>
+                    <tr><td>👷 Helison Silva</td><td><code>3687</code></td><td>👷 Renato Labadessa</td><td><code>4956</code></td></tr>
+                    <tr><td>👷 Jonathas Martins</td><td><code>3128</code></td><td>👷 Matheus Henrique</td><td><code>0966</code></td></tr>
+                    <tr><td>👷 Thiago Garcia</td><td><code>3422</code></td><td>👷 Rodrigo Henrique</td><td><code>3647</code></td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- PASSO 7 -->
+        <div class="step-card">
+            <div class="step-head">
+                <label class="step-check-label"><input type="checkbox" onchange="toggleCard(this)"> PASSO 7 — O Técnico no Celular: Todas as Ramificações do QR Code ao Vivo</label>
+                <span class="badge b-green">Momento "UAU" • Oficina</span>
+            </div>
+            <p style="margin:0 0 8px; font-size:0.88rem;">Abra o card de <strong>2 unidades</strong> (Coluna 4) e peça para o <strong>Márcio ou a Patrícia lerem o QR Code na sua tela com o celular</strong> <em>(clique também em <code>Abrir Tela do Técnico ↗</code> abaixo do QR Code para espelhar na TV)</em>:</p>
+            <ol>
+                <li><strong>Cena 7.1 — Trava de CPF + Iniciar Horas:</strong> Escolha <strong>Matheus Henrique</strong>, tente digitar <code>1111</code> (mostre que bloqueia!), depois digite <code>0966</code> + <code>⚙️ Montar / Recompor</code> + <span class="pill-ui">▶️ INICIAR HORAS AGORA</span>.
+                    <br><em>Destaque:</em> Zero valores em R$ no celular do técnico, e no Kanban do computador o card já acende verde ao vivo (<span class="pill-ui">⏱️ Matheus Henrique</span>)!</li>
+                <li><strong>Cena 7.2 — Ramificação Dupla (2 Técnicos Juntos na Mesma Máquina):</strong> Na tela do QR Code, toque em <span class="pill-ui">➕ Sou outro técnico (Iniciar junto nesta máquina)</span> ➔ escolha <strong>Rodrigo Henrique</strong> (<code>3647</code>) + <code>⚡ Testar / Regular</code> ➔ Iniciar! Mostre os 2 cronômetros rodando juntos.</li>
+                <li><strong>Cena 7.3 — Ramificação Pausa / Almoço / Fim do Turno:</strong> Selecione o cronômetro do <strong>Matheus</strong>, digite <code>0966</code> e toque no botão amarelo <span class="pill-ui">⏸️ PARAR HORAS (Continuar depois)</span>. Grava o tempo dele e mantém o Rodrigo trabalhando! <em>(Comente que se o técnico esquecer uma máquina aberta e ler outra, o celular oferece botão para encerrar a anterior na hora).</em></li>
+                <li><strong>Cena 7.4 — Ramificação Parar & Máquina 100% Pronta:</strong> No cronômetro do <strong>Rodrigo</strong>, digite <code>3647</code>, observação <code>Montada e testada OK</code> e toque no botão verde <span class="pill-ui">✅ PARAR & MÁQUINA 100% PRONTA</span>.
+                    <br><em>Reflexo imediato:</em> Marca peças instaladas, conclui o Passo A da Oficina e avisa Patrícia/Márcio no topo da tela!</li>
+                <li><strong>Cena 7.5 — Ramificação Ajuste / Esquecimento (>10h) por Patrícia e Márcio:</strong> No computador, dentro do card, clique no lápis <span class="pill-ui">✏️</span> do Rodrigo e ajuste para <code>120</code> minutos (2h), e no do Matheus ajuste para <code>60</code> minutos (1h). Mostre o cálculo imediato: <strong>03h 00m • Custo M.O.: R$ 111,00</strong> (3h × R$ 37,00/h) + formulário de lançamento manual logo abaixo.</li>
+            </ol>
+        </div>
+
+        <!-- PASSO 8 -->
+        <div class="step-card">
+            <div class="step-head">
+                <label class="step-check-label"><input type="checkbox" onchange="toggleCard(this)"> PASSO 8 — Nova Aba ⏱️ Horas Técnicas & Relatório (PDF + Excel)</label>
+                <span class="badge b-blue">Gestão João, Patrícia & Márcio</span>
+            </div>
+            <ul>
+                <li>Feche o card e clique na 4ª aba: <span class="pill-ui">⏱️ Horas Técnicas & Relatório</span>.</li>
+                <li>Mostre os <strong>4 KPIs</strong> (03h 00m, 2 técnicos, 1 máquina, R$ 111,00 de mão de obra — lembrando que R$ só aparece para Patrícia, Márcio e Admin).</li>
+                <li>Mostre as <strong>3 tabelas</strong>: <strong>1. Consolidado por Técnico</strong>, <strong>2. Consolidado por Máquina</strong> e <strong>3. Extrato Detalhado</strong>.</li>
+                <li>Aponte os filtros de período (<em>Hoje, 7 dias, Este Mês</em>) e os botões <span class="pill-ui">🖨️ Imprimir Relatório PDF</span> e <span class="pill-ui">📊 Exportar Excel (.xlsx)</span> (gera planilha com 3 abas).</li>
+            </ul>
+        </div>
+
+        <!-- PASSO 9 -->
+        <div class="step-card">
+            <div class="step-head">
+                <label class="step-check-label"><input type="checkbox" onchange="toggleCard(this)"> PASSO 9 — Avaliação Final: Máquina Nova vs. Show Room Local 0014</label>
+                <span class="badge b-green">Coluna 5 • Duas Saídas no Mesmo Card</span>
+            </div>
+            <p style="margin:0 0 8px; font-size:0.88rem;">Volte ao <strong>Quadro Kanban</strong>, abra o nosso card de <strong>2 unidades</strong> na Coluna 4 e vá ao <strong>🛡️ Passo B — Avaliação Estética & Destino ERP</strong>:</p>
+            <ol>
+                <li><strong>Saída A — 1ª Unidade Perfeita (Estoque de Máquinas Novas):</strong>
+                    <ul>
+                        <li>Escolha <code>📦 Estoque de Máquinas Novas (Sem marcas • Vender como Nova)</code>, mude <strong>Qtde</strong> de 2 para <code>1</code> e clique em <span class="pill-ui">✅ Autorizar Baixa</span>.</li>
+                        <li>Mostre que 1 un. (R$ 10.000,00) já foi recuperada como Nova e restou 1 un. no card para avaliar!</li>
+                    </ul>
+                </li>
+                <li><strong>Saída B — 2ª Unidade com Riscos (Máquina de Show Room — Local 0014):</strong>
+                    <ul>
+                        <li>Escolha <code>🏷️ Máquina de Show Room — Local 0014 (Com marcas / pequenos riscos)</code>.</li>
+                        <li>Mostre que o campo <strong>Laudo Estético</strong> fica amarelo e obrigatório! Preencha: <code>Pequenos riscos na lateral pelo tempo segregada</code> e Transf.: <code>0013 -> 0014</code>.</li>
+                        <li>Clique em <span class="pill-ui">✅ Autorizar Baixa</span>.</li>
+                    </ul>
+                </li>
+                <li><strong>Mostre o fechamento completo:</strong> O card vai para a <strong>Coluna 5</strong> mostrando <code>📦 1 Nova / 🏷️ 1 Show Room 0014</code>, o KPI verde no topo soma <strong>R$ 20.000,00 (1 Nova • 1 Show Room 0014)</strong>, e a etiqueta impressa agora sai <strong>VERDE</strong> (Nova) ou <strong>ÂMBAR</strong> (Show Room 0014 com o laudo estético impresso)!</li>
+            </ol>
+        </div>
+
+        <!-- PASSO 10 -->
+        <div class="step-card" style="border-color:#fca5a5;">
+            <div class="step-head">
+                <label class="step-check-label"><input type="checkbox" onchange="toggleCard(this)"> PASSO 10 — Limpeza Final Pós-Treinamento (10 Segundos • Banco 100% Limpo)</label>
+                <span class="badge b-red">Limpar Exemplos de Teste</span>
+            </div>
+            <ol>
+                <li>Abra o card principal do nosso exemplo (na <strong>Coluna 5</strong>) e clique no botão vermelho <span class="pill-ui">🗑️ Excluir Card</span> no topo direito do modal:
+                    <ul>
+                        <li><strong>1ª janela:</strong> clique em <strong>OK</strong> (apaga o card e todas as horas simuladas do relatório).</li>
+                        <li><strong>2ª janela (<em>"Deseja excluir TAMBÉM o card SOL-PEC-... lá em Peças & Reposição?"</em>):</strong> clique em <strong>OK</strong> (apaga automaticamente o card laranja de teste lá em Peças também!).</li>
+                    </ul>
+                </li>
+                <li>Abra o card individual <code>SERIE-03</code> (desmembrado no Passo 4.3, na <strong>Coluna 2</strong>) ➔ clique em <span class="pill-ui">🗑️ Excluir Card</span> ➔ <strong>OK</strong>.</li>
+                <li><strong>Pronto!</strong> Confira no topo: o painel voltou exatamente para as <strong>259 máquinas / 131 SKUs (R$ 932.904,31)</strong> originais, pronto para uso oficial!</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        function toggleCard(chk) {
+            const card = chk.closest('.step-card');
+            if (card) card.classList.toggle('done-card', chk.checked);
+        }
+        function resetChecks() {
+            document.querySelectorAll('.step-card input[type="checkbox"]').forEach(c => {
+                c.checked = false;
+                toggleCard(c);
+            });
+        }
+    </script>
+</body>
+</html>
