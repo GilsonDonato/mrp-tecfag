@@ -815,11 +815,87 @@ module.exports = function registerSegregatedModule({
                 await seedInitialLocal0013IfNeeded();
                 await ensureAllMachinesHaveQrTokens();
                 await seedInitialTechniciansAndLaborRate();
+                await runOneTimeSeg0001WorkshopUndoFix();
             });
         });
 
         runSegregatedBackup();
         setInterval(runSegregatedBackup, 24 * 60 * 60 * 1000);
+    }
+
+    // Correção única e idempotente para reverter o clique acidental de "Montada & Testada" no card SEG-0001 (FUSION 1200)
+    async function runOneTimeSeg0001WorkshopUndoFix() {
+        try {
+            const done = await sGet(`SELECT meta_val FROM segregated_meta WHERE meta_key = 'fix_seg0001_undo_workshop_v1'`);
+            if (done && done.meta_val === '1') return;
+
+            const now = new Date().toISOString();
+            const seg1 = await sGet(`SELECT * FROM segregated_machines WHERE UPPER(seg_code) = 'SEG-0001'`);
+            if (seg1 && seg1.stage !== '4_RECOMPOSTA_ESTOQUE') {
+                let targetStage = '1_DIAGNOSTICO_PECAS';
+                let targetPartStatus = 'FALTA_COMPRAR';
+
+                if (seg1.linked_parts_req_id || seg1.linked_parts_req_code) {
+                    targetStage = '2_AGUARDANDO_CHEGADA';
+                    targetPartStatus = 'PEDIDO_EM_ANDAMENTO';
+                    try {
+                        const liveReq = await withPartsDb(async (pdb) => {
+                            if (!pdb) return null;
+                            if (seg1.linked_parts_req_id) {
+                                const byId = await pdb.pGet('SELECT stage, arrived_at FROM parts_requests WHERE id = ?', [seg1.linked_parts_req_id]);
+                                if (byId) return byId;
+                            }
+                            if (seg1.linked_parts_req_code) {
+                                return pdb.pGet('SELECT stage, arrived_at FROM parts_requests WHERE UPPER(req_code) = ?', [String(seg1.linked_parts_req_code).toUpperCase()]);
+                            }
+                            return null;
+                        });
+                        if (liveReq) {
+                            const arrived = liveReq.stage === '6_DOCA_EXPEDICAO' || liveReq.stage === '6_DOCA_ENTREGUE' || liveReq.stage === '7_CONCLUIDO' || !!liveReq.arrived_at;
+                            if (arrived) {
+                                targetStage = '3_PECA_NA_CASA_OFICINA';
+                                targetPartStatus = 'NA_CASA_AGUARDANDO_MONTAGEM';
+                            } else {
+                                targetStage = '2_AGUARDANDO_CHEGADA';
+                                targetPartStatus = 'PEDIDO_EM_ANDAMENTO';
+                            }
+                        }
+                    } catch (e) {}
+                }
+
+                await sRun(
+                    `UPDATE segregated_machines
+                     SET stage = ?, workshop_ready_by = NULL, workshop_ready_at = NULL, workshop_notes = NULL,
+                         stage_entry_at = ?, updated_at = ?
+                     WHERE id = ?`,
+                    [targetStage, now, now, seg1.id]
+                );
+                await sRun(
+                    `UPDATE segregated_missing_parts
+                     SET part_status = CASE WHEN part_status = 'AGUARDANDO_AUTORIZACAO' THEN part_status ELSE ? END,
+                         installed_by = NULL, installed_at = NULL
+                     WHERE machine_id = ?`,
+                    [targetPartStatus, seg1.id]
+                );
+                await sRun(
+                    `INSERT INTO segregated_timeline (machine_id, username, user_display, event_type, message, created_at)
+                     VALUES (?, 'sistema', 'Ajuste Solicitado (Gilson)', 'WORKSHOP_UNDO', ?, ?)`,
+                    [
+                        seg1.id,
+                        `↩️ Marcação de "Montada & Testada" desfeita: o técnico ainda não montou a máquina (card reposicionado em ${targetStage === '2_AGUARDANDO_CHEGADA' ? 'Aguardando Peça' : (targetStage === '3_PECA_NA_CASA_OFICINA' ? 'Peça na Casa • Oficina (Aguardando Montagem)' : 'Mapear / Comprar Peça')}).`,
+                        now
+                    ]
+                );
+                console.log(`[SEGREGADOS AUTO-FIX] Card SEG-0001 revertido de Montada & Testada para ${targetStage} (técnico ainda não montou).`);
+            }
+
+            await sRun(
+                `INSERT OR REPLACE INTO segregated_meta (meta_key, meta_val, updated_at) VALUES ('fix_seg0001_undo_workshop_v1', '1', ?)`,
+                [now]
+            );
+        } catch (err) {
+            console.error('[SEGREGADOS AUTO-FIX SEG-0001 ERROR]:', err.message);
+        }
     }
 
     // Sincronismo vivo com Peças & Reposição (tecfag_pecas.db)
@@ -2477,6 +2553,70 @@ module.exports = function registerSegregatedModule({
         res.json({ success: true });
     }));
 
+    // 16.B Desfazer Conclusão da Oficina ("Montada & Testada") caso clicado por engano
+    router.post('/machines/:id/workshop-undo', authenticateToken, asyncSafe(async (req, res) => {
+        const machine = await sGet('SELECT * FROM segregated_machines WHERE id = ?', [req.params.id]);
+        if (!machine) return res.status(404).json({ error: 'Máquina não encontrada.' });
+        if (machine.stage === '4_RECOMPOSTA_ESTOQUE') {
+            return res.status(400).json({ error: 'Esta máquina já teve baixa finalizada do Local 0013.' });
+        }
+
+        const { target_stage } = req.body || {};
+        const validBackStages = ['1_DIAGNOSTICO_PECAS', '2_AGUARDANDO_CHEGADA', '3_PECA_NA_CASA_OFICINA'];
+        let nextStage = validBackStages.includes(target_stage) ? target_stage : machine.stage;
+
+        if (!target_stage && (machine.linked_parts_req_id || machine.linked_parts_req_code)) {
+            // Verifica se a peça já chegou na Doca ou ainda está em andamento
+            let arrivedAtDock = false;
+            try {
+                const liveReq = await withPartsDb(async (pdb) => {
+                    if (!pdb) return null;
+                    if (machine.linked_parts_req_id) {
+                        const r = await pdb.pGet('SELECT stage, arrived_at FROM parts_requests WHERE id = ?', [machine.linked_parts_req_id]);
+                        if (r) return r;
+                    }
+                    if (machine.linked_parts_req_code) {
+                        return pdb.pGet('SELECT stage, arrived_at FROM parts_requests WHERE UPPER(req_code) = ?', [String(machine.linked_parts_req_code).toUpperCase()]);
+                    }
+                    return null;
+                });
+                if (liveReq) {
+                    arrivedAtDock = liveReq.stage === '6_DOCA_EXPEDICAO' || liveReq.stage === '6_DOCA_ENTREGUE' || liveReq.stage === '7_CONCLUIDO' || !!liveReq.arrived_at;
+                }
+            } catch (e) {}
+            nextStage = arrivedAtDock ? '3_PECA_NA_CASA_OFICINA' : '2_AGUARDANDO_CHEGADA';
+        }
+
+        const nextPartStatus = nextStage === '3_PECA_NA_CASA_OFICINA'
+            ? 'NA_CASA_AGUARDANDO_MONTAGEM'
+            : ((nextStage === '2_AGUARDANDO_CHEGADA' || machine.linked_parts_req_code) ? 'PEDIDO_EM_ANDAMENTO' : 'FALTA_COMPRAR');
+
+        const now = new Date().toISOString();
+        await sRun(
+            `UPDATE segregated_machines
+             SET stage = ?, workshop_ready_by = NULL, workshop_ready_at = NULL, workshop_notes = NULL,
+                 stage_entry_at = ?, updated_at = ?
+             WHERE id = ?`,
+            [nextStage, now, now, machine.id]
+        );
+        await sRun(
+            `UPDATE segregated_missing_parts
+             SET part_status = CASE WHEN part_status = 'AGUARDANDO_AUTORIZACAO' THEN part_status ELSE ? END,
+                 installed_by = NULL, installed_at = NULL
+             WHERE machine_id = ? AND part_status = 'INSTALADA_OK'`,
+            [nextPartStatus, machine.id]
+        );
+
+        await addSegTimeline(
+            machine.id,
+            req.user,
+            'WORKSHOP_UNDO',
+            `↩️ Marcação de "Montada & Testada" desfeita por ${getFriendlyUserName(req.user.username)} (o técnico ainda não montou a máquina).`
+        );
+        await refreshCachedSkuSegregatedMap();
+        res.json({ success: true, stage: nextStage });
+    }));
+
     // 17. Autorizar Baixa / Retorno ao Estoque com Avaliação Obrigatória (Patrícia / Márcio): Máquina Nova vs Show Room (Local 0014)
     router.post('/machines/:id/release-to-stock', authenticateToken, asyncSafe(async (req, res) => {
         if (!(await canAuthorizeSegregation(req.user))) {
@@ -2646,12 +2786,33 @@ module.exports = function registerSegregatedModule({
                 `UPDATE segregated_missing_parts SET part_status = 'NA_CASA_AGUARDANDO_MONTAGEM' WHERE machine_id = ? AND part_status IN ('FALTA_COMPRAR', 'PEDIDO_EM_ANDAMENTO')`,
                 [machine.id]
             );
+            await sRun(
+                `UPDATE segregated_machines SET stage = ?, stage_entry_at = ?, updated_at = ? WHERE id = ?`,
+                [target_stage, now, now, machine.id]
+            );
+        } else if (target_stage === '1_DIAGNOSTICO_PECAS' || target_stage === '2_AGUARDANDO_CHEGADA') {
+            const backPartStatus = (target_stage === '2_AGUARDANDO_CHEGADA' || machine.linked_parts_req_code)
+                ? 'PEDIDO_EM_ANDAMENTO'
+                : 'FALTA_COMPRAR';
+            await sRun(
+                `UPDATE segregated_missing_parts
+                 SET part_status = ?, installed_by = NULL, installed_at = NULL
+                 WHERE machine_id = ? AND part_status = 'INSTALADA_OK'`,
+                [backPartStatus, machine.id]
+            );
+            await sRun(
+                `UPDATE segregated_machines
+                 SET stage = ?, workshop_ready_by = NULL, workshop_ready_at = NULL, workshop_notes = NULL,
+                     stage_entry_at = ?, updated_at = ?
+                 WHERE id = ?`,
+                [target_stage, now, now, machine.id]
+            );
+        } else {
+            await sRun(
+                `UPDATE segregated_machines SET stage = ?, stage_entry_at = ?, updated_at = ? WHERE id = ?`,
+                [target_stage, now, now, machine.id]
+            );
         }
-
-        await sRun(
-            `UPDATE segregated_machines SET stage = ?, stage_entry_at = ?, updated_at = ? WHERE id = ?`,
-            [target_stage, now, now, machine.id]
-        );
         await addSegTimeline(machine.id, req.user, 'STAGE_CHANGE', `➡️ Etapa alterada para: ${target_stage}.`);
         await refreshCachedSkuSegregatedMap();
         res.json({ success: true });

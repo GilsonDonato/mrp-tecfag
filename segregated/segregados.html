@@ -2302,7 +2302,10 @@
                                     ? `✅ Concluído por <strong>${esc(m.workshop_ready_by)}</strong> em ${fmtDate(m.workshop_ready_at)}${m.workshop_notes ? ' (' + esc(m.workshop_notes) + ')' : ''}.`
                                     : 'Quando a peça chegar e a máquina for remontada e testada, clique abaixo para avisar a Patrícia:'}
                             </p>
-                            <button class="btn btn-purple btn-sm" onclick="markWorkshopComplete(${m.id})">🔧 Confirmar Máquina Remontada & Testada OK</button>
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <button class="btn btn-purple btn-sm" onclick="markWorkshopComplete(${m.id})">🔧 Confirmar Máquina Remontada & Testada OK</button>
+                                ${m.workshop_ready_at ? `<button class="btn btn-amber btn-sm" onclick="undoWorkshopComplete(${m.id})" title="Remover marcação de Montada & Testada caso o técnico ainda não tenha montado">↩️ Desfazer (Ainda Não Montada)</button>` : ''}
+                            </div>
                         </div>
                         <div style="padding:11px; background:rgba(16,185,129,0.1); border:1px solid rgba(52,211,153,0.4); border-radius:8px; display:flex; flex-direction:column; gap:8px;">
                             <div style="font-size:0.76rem; font-weight:800; color:#86efac;">🛡️ Passo B — Avaliação Estética & Destino ERP (Patrícia / Márcio)</div>
@@ -2728,6 +2731,21 @@
                     body: JSON.stringify({ workshop_notes: notes })
                 });
                 showToast('🔧 Máquina marcada como Remontada & Testada! Aguardando baixa da Patrícia.', '#8b5cf6');
+                await openMachineDetail(id);
+                await loadDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function undoWorkshopComplete(id) {
+            if (!confirm('Desfazer a marcação de "Montada & Testada" e voltar o card para o status de que o técnico ainda NÃO montou esta máquina?')) return;
+            try {
+                await api(`/api/segregated/machines/${id}/workshop-undo`, {
+                    method: 'POST',
+                    body: JSON.stringify({})
+                });
+                showToast('↩️ Marcação desfeita! Máquina voltou para status de "Ainda não montada".', '#f59e0b');
                 await openMachineDetail(id);
                 await loadDashboard();
             } catch (err) {
