@@ -2116,6 +2116,7 @@ module.exports = function registerSegregatedModule({
                 }
             }
 
+            await sRun('DELETE FROM segregated_work_logs WHERE machine_id = ?', [machine.id]);
             await sRun('DELETE FROM segregated_missing_parts WHERE machine_id = ?', [machine.id]);
             await sRun('DELETE FROM segregated_releases WHERE machine_id = ?', [machine.id]);
             await sRun('DELETE FROM segregated_timeline WHERE machine_id = ?', [machine.id]);
