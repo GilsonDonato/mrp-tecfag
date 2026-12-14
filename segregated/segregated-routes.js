@@ -107,6 +107,7 @@ module.exports = function registerSegregatedModule({
         'gilson@tecfag.com.br': 'Gilson (Diretoria)',
         'vendas6': 'Patrícia (Gestão Segregados & Frota)',
         'vendas6@tecfag.com.br': 'Patrícia (Gestão Segregados & Frota)',
+        'contato@tecfag.com.br': 'Patrícia (Gestão Segregados & Frota)',
         'patricia': 'Patrícia (Gestão Segregados & Frota)',
         'patrícia': 'Patrícia (Gestão Segregados & Frota)',
         'marcio': 'Márcio Floriano (Líder de Estoque)',
@@ -169,7 +170,7 @@ module.exports = function registerSegregatedModule({
     function isPatriciaUser(user) {
         if (!user) return false;
         const u = String(user.username || '').toLowerCase().trim();
-        return u === 'vendas6' || u === 'vendas6@tecfag.com.br' || u === 'patricia' || u === 'patrícia';
+        return u === 'vendas6' || u === 'vendas6@tecfag.com.br' || u === 'contato@tecfag.com.br' || u === 'patricia' || u === 'patrícia';
     }
 
     function isMarcioUser(user) {
@@ -1472,7 +1473,7 @@ module.exports = function registerSegregatedModule({
                 can_authorize: canAuth
             },
             governance: {
-                primary_authorizer: 'Patrícia (vendas6@tecfag.com.br) & Márcio Floriano (almoxarifado2@tecfag.com.br)',
+                primary_authorizer: 'Patrícia (contato@tecfag.com.br) & Márcio Floriano (almoxarifado2@tecfag.com.br)',
                 extra_authorizers: extraAuths
             }
         });

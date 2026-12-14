@@ -102,6 +102,7 @@ module.exports = function registerFleetModule({
         'vendas4': 'Lucas (Vendas)',
         'vendas6': 'Patrícia (Gestão de Frota)',
         'vendas6@tecfag.com.br': 'Patrícia (Gestão de Frota)',
+        'contato@tecfag.com.br': 'Patrícia (Gestão de Frota)',
         'patricia': 'Patrícia (Gestão de Frota)',
         'heilio': 'Heilio (Assistência)',
         'assistencia6@tecfag.com.br': 'Heilio (Assistência)',
@@ -158,6 +159,7 @@ module.exports = function registerFleetModule({
             uname === 'patricia' ||
             uname === 'vendas6' ||
             uname === 'vendas6@tecfag.com.br' ||
+            uname === 'contato@tecfag.com.br' ||
             uname === 'adm@tecfag.com.br' ||
             uname === 'jhenifer' ||
             uname === 'admin'

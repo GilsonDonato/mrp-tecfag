@@ -130,8 +130,10 @@ module.exports = function registerPartsModule({
         'vendas2': 'Jhordan (Vendas)',
         'vendas3': 'Nardeli (Vendas)',
         'vendas4': 'Lucas (Vendas)',
-        'vendas6': 'Patrícia (Vendas / Frota)',
-        'vendas6@tecfag.com.br': 'Patrícia (Vendas / Frota)',
+        'vendas6': 'Patrícia (Segregados / Frota)',
+        'vendas6@tecfag.com.br': 'Patrícia (Segregados / Frota)',
+        'contato@tecfag.com.br': 'Patrícia (Segregados / Frota)',
+        'patricia': 'Patrícia (Segregados / Frota)',
         'joao.lanza': 'João Lanza (Diretor)',
         'gerente': 'Gerente de Projetos',
         'gerente_comercial': 'Gerente Comercial',
@@ -232,10 +234,11 @@ module.exports = function registerPartsModule({
             set.add('suporte2');
             set.add('suporte2@tecfag.com.br');
         }
-        if (['vendas6', 'patricia', 'vendas6@tecfag.com.br'].includes(clean)) {
+        if (['vendas6', 'patricia', 'vendas6@tecfag.com.br', 'contato@tecfag.com.br'].includes(clean)) {
             set.add('vendas6');
             set.add('patricia');
             set.add('vendas6@tecfag.com.br');
+            set.add('contato@tecfag.com.br');
         }
         return set;
     }
@@ -403,8 +406,9 @@ module.exports = function registerPartsModule({
             'vendas2': 'vendas4@tecfag.com.br',
             'vendas3': 'vendas17@tecfag.com.br',
             'vendas4': 'vendas19@tecfag.com.br',
-            'vendas6': 'vendas6@tecfag.com.br',
-            'patricia': 'vendas6@tecfag.com.br',
+            'vendas6': 'contato@tecfag.com.br',
+            'patricia': 'contato@tecfag.com.br',
+            'contato@tecfag.com.br': 'contato@tecfag.com.br',
             'heilio': 'assistencia6@tecfag.com.br',
             'suporte2': 'suporte2@tecfag.com.br'
         };
@@ -1138,7 +1142,7 @@ module.exports = function registerPartsModule({
             else if (['fernando', 'fernando@tecfag.com.br'].includes(clean)) canonicalKey = 'fernando';
             else if (['heilio', 'assistencia6@tecfag.com.br'].includes(clean)) canonicalKey = 'heilio';
             else if (['suporte2', 'suporte2@tecfag.com.br'].includes(clean)) canonicalKey = 'suporte2';
-            else if (['vendas6', 'vendas6@tecfag.com.br'].includes(clean)) canonicalKey = 'vendas6';
+            else if (['vendas6', 'vendas6@tecfag.com.br', 'contato@tecfag.com.br'].includes(clean)) canonicalKey = 'vendas6';
 
             if (!uniqueUsersMap.has(canonicalKey)) {
                 uniqueUsersMap.set(canonicalKey, {

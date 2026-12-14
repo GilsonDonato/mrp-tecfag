@@ -1558,8 +1558,9 @@ function seedDefaultUsers() {
         { username: 'vendas4', password: 'vend@tecfag05', role: 'VENDAS' },
         { username: 'heilio', password: 'heilio#tecfag99', role: 'ALL' },
         { username: 'assistencia6@tecfag.com.br', password: 'heilio#tecfag99', role: 'ALL' },
-        { username: 'vendas6', password: 'patricia#tecfag99', role: 'TECNICO' },
-        { username: 'vendas6@tecfag.com.br', password: 'patricia#tecfag99', role: 'TECNICO' },
+        { username: 'vendas6', email: 'contato@tecfag.com.br', password: 'patricia#tecfag99', role: 'TECNICO' },
+        { username: 'contato@tecfag.com.br', email: 'contato@tecfag.com.br', password: 'patricia#tecfag99', role: 'TECNICO' },
+        { username: 'vendas6@tecfag.com.br', email: 'contato@tecfag.com.br', password: 'patricia#tecfag99', role: 'TECNICO' },
         { username: 'suporte2', password: 'tarcisio#tecfag99', role: 'ALL' },
         { username: 'suporte2@tecfag.com.br', password: 'tarcisio#tecfag99', role: 'ALL' },
         { username: 'adm@tecfag.com.br', email: 'adm@tecfag.com.br', password: 'jhenifer#tecfag99', role: 'COMPRAS' },
@@ -1582,7 +1583,7 @@ function seedDefaultUsers() {
                         userEmail
                     ]);
                 } else {
-                    db.run('UPDATE users SET password_hash = ?, salt = ?, role = ?, phone = COALESCE(phone, ?), email = COALESCE(email, ?), must_change_password = 0 WHERE username = ?', [
+                    db.run('UPDATE users SET password_hash = ?, salt = ?, role = ?, phone = COALESCE(phone, ?), email = COALESCE(?, email), must_change_password = 0 WHERE username = ?', [
                         hash,
                         salt,
                         u.role,
@@ -2666,6 +2667,8 @@ app.post('/api/auth/login', async (req, res) => {
             'lucas': 'vendas4',
             'patricia': 'vendas6',
             'patrícia': 'vendas6',
+            'contato@tecfag.com.br': 'vendas6',
+            'vendas6@tecfag.com.br': 'vendas6',
             'guilherme': 'vendas18@tecfag.com.br',
             'bertola': 'vendas18@tecfag.com.br',
             'raiane': 'assistencia@tecfag.com.br',
@@ -2747,7 +2750,7 @@ app.post('/api/auth/forgot-password', async (req, res) => {
             cleanUser = 'willian';
         } else if (cleanUser === 'almoxarifado2@tecfag.com.br' || cleanUser === 'almoxarifado2' || cleanUser === 'marcio.floriano' || cleanUser === 'márcio') {
             cleanUser = 'marcio';
-        } else if (cleanUser === 'patricia' || cleanUser === 'patrícia') {
+        } else if (cleanUser === 'patricia' || cleanUser === 'patrícia' || cleanUser === 'contato@tecfag.com.br' || cleanUser === 'vendas6@tecfag.com.br') {
             cleanUser = 'vendas6';
         } else if (cleanUser === 'joao' || cleanUser === 'joão') {
             cleanUser = 'joao.lanza';
@@ -2977,7 +2980,9 @@ app.get('/api/users/:username/phone', authenticateToken, async (req, res) => {
                 'nardeli': 'vendas3',
                 'lucas': 'vendas4',
                 'patricia': 'vendas6',
-                'patrícia': 'vendas6'
+                'patrícia': 'vendas6',
+                'contato@tecfag.com.br': 'vendas6',
+                'vendas6@tecfag.com.br': 'vendas6'
             };
             const mapped = aliasMap[uName.toLowerCase()];
             if (mapped) {
@@ -3086,7 +3091,7 @@ function getUserEmail(username) {
     if (u === 'vendas2' || u === 'vendas4@tecfag.com.br') return 'vendas4@tecfag.com.br';
     if (u === 'vendas3' || u === 'vendas17@tecfag.com.br') return 'vendas17@tecfag.com.br';
     if (u === 'vendas4' || u === 'vendas19@tecfag.com.br') return 'vendas19@tecfag.com.br';
-    if (u === 'vendas6' || u === 'vendas6@tecfag.com.br') return 'vendas6@tecfag.com.br';
+    if (u === 'vendas6' || u === 'vendas6@tecfag.com.br' || u === 'contato@tecfag.com.br' || u === 'patricia' || u === 'patrícia') return 'contato@tecfag.com.br';
     if (u === 'vendas18' || u === 'vendas18@tecfag.com.br' || u === 'guilherme') return 'vendas18@tecfag.com.br';
     if (u === 'suporte2' || u === 'suporte2@tecfag.com.br') return 'suporte2@tecfag.com.br';
     if (u === 'heilio' || u === 'assistencia6@tecfag.com.br') return 'assistencia6@tecfag.com.br';
