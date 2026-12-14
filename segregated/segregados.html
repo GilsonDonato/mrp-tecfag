@@ -573,6 +573,12 @@
                 🔄 Atualizar
             </button>
             <a href="/pecas" target="_blank" class="btn" style="color:#fbbf24; border-color:rgba(251,191,36,0.35);" title="Abrir Módulo de Peças & Reposição">⚙️ Peças & Reposição ↗</a>
+            <button class="btn" id="btn-manage-techs" style="display:none; color:#6ee7b7; border-color:rgba(16,185,129,0.4);" onclick="openTechniciansModal()" title="Cadastrar técnicos, 4 dígitos do CPF e custo/hora (R$ 37,00/h)">
+                👷 Técnicos & Custo/h
+            </button>
+            <button class="btn" style="color:#c4b5fd; border-color:rgba(167,139,250,0.4);" onclick="openBatchQrModal()" title="Imprimir várias etiquetas com QR Code de uma só vez para colar nas máquinas">
+                🏷️ QR Codes em Lote
+            </button>
             <button class="btn" id="btn-sync-sheet" style="display:none; color:#7dd3fc; border-color:rgba(56,189,248,0.35);" onclick="document.getElementById('erp-sheet-file-input').click()" title="Importar ou atualizar relatório CSV/XLSX do Local 0013 do ERP">
                 📥 Sincronizar Planilha 0013
             </button>
@@ -667,12 +673,15 @@
                 <button class="tab-btn active" id="tabbtn-kanban" onclick="switchView('kanban')">📊 Quadro Kanban (Ciclo de Recomposição)</button>
                 <button class="tab-btn" id="tabbtn-table" onclick="switchView('table')">📑 Planilha Curva ABC • Local 0013</button>
                 <button class="tab-btn" id="tabbtn-manufacturers" onclick="switchView('manufacturers')">🏭 Agrupamento por Fabricante (Carona Comex)</button>
+                <button class="tab-btn" id="tabbtn-labor" onclick="switchView('labor')">
+                    ⏱️ Horas Técnicas & Relatório <span id="tab-labor-live-badge" style="display:none; background:#10b981; color:#052e16; font-weight:900; padding:1px 6px; border-radius:999px; font-size:0.68rem; margin-left:4px;">0</span>
+                </button>
             </div>
             <div style="font-size:0.75rem; color:var(--muted);" id="filtered-summary-label"></div>
         </div>
 
         <!-- BARRA DE FILTROS -->
-        <div class="filter-bar">
+        <div class="filter-bar" id="main-filter-bar">
             <input type="search" id="f-search" class="form-control" style="flex:1; min-width:240px;" placeholder="🔍 Buscar por SKU, Máquina, Cód. Fábrica (NJP1200, YL-2...), Endereço (M-4-1, AREA TESTE), Peça faltante ou SOL-PEC..." oninput="renderAllViews()">
             <select id="f-manufacturer" class="form-control" onchange="renderAllViews()">
                 <option value="">🏭 Todos os Fabricantes</option>
@@ -680,6 +689,9 @@
             <select id="f-slice" class="form-control" onchange="renderAllViews()">
                 <option value="ALL">📌 Todos os Registros</option>
                 <option value="PATRICIA">🛡️ Pendências Patrícia / Márcio (Autorizar / Liberar)</option>
+                <option value="ACTIVE_TIMER">⏱️ Em Bancada Agora (Cronômetro Ativo)</option>
+                <option value="WITH_LABOR">👷 Máquinas c/ Horas Trabalhadas</option>
+                <option value="OVERTIME_ALERT">⚠️ Alerta > 10h Seguidas (Conferir Saída)</option>
                 <option value="CURVA_A">💎 Curva A (Valor >= R$ 10.000)</option>
                 <option value="WITH_PARTS">🔩 Já com Peças Faltantes Mapeadas</option>
                 <option value="NO_PARTS">📋 Ainda sem Peças Mapeadas (Diagnóstico)</option>
@@ -768,7 +780,234 @@
         <section class="tab-pane" id="pane-manufacturers">
             <div id="manufacturers-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(380px, 1fr)); gap:14px;"></div>
         </section>
+
+        <!-- VIEW 4: RELATÓRIO GERENCIAL DE HORAS TÉCNICAS & CUSTO DE MÃO DE OBRA -->
+        <section class="tab-pane" id="pane-labor">
+            <div class="section-box" style="background:var(--surface); margin-bottom:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                    <div>
+                        <div style="font-size:0.95rem; font-weight:900; color:#f8fafc;">⏱️ Relatório de Horas Trabalhadas por Técnico & por Máquina Segregada</div>
+                        <div style="font-size:0.75rem; color:var(--muted);">Apontamentos registrados via leitura de QR Code nas etiquetas físicas das máquinas (início e parada pelo CPF do técnico)</div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-sm" onclick="setLaborPeriodPreset('TODAY')">Hoje</button>
+                        <button type="button" class="btn btn-sm" onclick="setLaborPeriodPreset('7D')">Últimos 7 dias</button>
+                        <button type="button" class="btn btn-sm" onclick="setLaborPeriodPreset('MONTH')">Este Mês</button>
+                        <button type="button" class="btn btn-sm" onclick="setLaborPeriodPreset('ALL')">Todo Período</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="printLaborReportPdf()">🖨️ Imprimir Relatório PDF</button>
+                        <button type="button" class="btn btn-green btn-sm" onclick="exportLaborReportExcel()">📊 Exportar Excel (.xlsx)</button>
+                    </div>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap:10px; align-items:end;">
+                    <div class="fg">
+                        <label>Data Inicial</label>
+                        <input type="date" id="lr-from" class="form-control" onchange="loadLaborReport()">
+                    </div>
+                    <div class="fg">
+                        <label>Data Final</label>
+                        <input type="date" id="lr-to" class="form-control" onchange="loadLaborReport()">
+                    </div>
+                    <div class="fg">
+                        <label>Técnico</label>
+                        <select id="lr-tech" class="form-control" onchange="loadLaborReport()">
+                            <option value="">👷 Todos os Técnicos</option>
+                        </select>
+                    </div>
+                    <div class="fg">
+                        <label>Etapa da Máquina</label>
+                        <select id="lr-stage" class="form-control" onchange="loadLaborReport()">
+                            <option value="ALL">📌 Todas as Etapas</option>
+                            <option value="1_DIAGNOSTICO_PECAS">📋 Mapear / Comprar Peça</option>
+                            <option value="2_AGUARDANDO_CHEGADA">🚢 Aguardando Peça</option>
+                            <option value="3_PECA_NA_CASA_OFICINA">🔧 Peça na Casa • Oficina</option>
+                            <option value="4_RECOMPOSTA_ESTOQUE">✅ Recomposta & Liberada</option>
+                        </select>
+                    </div>
+                    <div class="fg">
+                        <label>Buscar Máquina / SKU</label>
+                        <input type="search" id="lr-q" class="form-control" placeholder="Ex: SEG-0005, SKU..." oninput="debouncedLoadLaborReport()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPIs DO RELATÓRIO DE HORAS -->
+            <div class="kpi-row" id="lr-kpis-row" style="margin-bottom:14px;"></div>
+
+            <!-- TABELAS: 1. POR TÉCNICO / 2. POR MÁQUINA -->
+            <div class="grid-2" style="margin-bottom:14px; align-items:start;">
+                <div class="section-box" style="background:var(--surface);">
+                    <div class="section-title" style="color:#6ee7b7;">
+                        <span>👷 1. Consolidado por Técnico</span>
+                        <span id="lr-tech-count-lbl" style="font-size:0.72rem; color:var(--muted);"></span>
+                    </div>
+                    <div class="table-wrap" style="overflow-x:auto;">
+                        <table>
+                            <thead id="lr-by-tech-head"></thead>
+                            <tbody id="lr-by-tech-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="section-box" style="background:var(--surface);">
+                    <div class="section-title" style="color:#7dd3fc;">
+                        <span>🛠️ 2. Consolidado por Máquina Segregada</span>
+                        <span id="lr-mach-count-lbl" style="font-size:0.72rem; color:var(--muted);"></span>
+                    </div>
+                    <div class="table-wrap" style="overflow-x:auto;">
+                        <table>
+                            <thead id="lr-by-mach-head"></thead>
+                            <tbody id="lr-by-mach-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TABELA 3: EXTRATO DETALHADO DE APONTAMENTOS -->
+            <div class="section-box" style="background:var(--surface);">
+                <div class="section-title" style="color:#fbbf24;">
+                    <span>📜 3. Extrato Detalhado de Todos os Apontamentos (Início & Fim)</span>
+                    <span id="lr-logs-count-lbl" style="font-size:0.72rem; color:var(--muted);"></span>
+                </div>
+                <div class="table-wrap" style="overflow-x:auto;">
+                    <table>
+                        <thead id="lr-logs-head"></thead>
+                        <tbody id="lr-logs-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
     </main>
+
+    <!-- MODAL 3: CADASTRO DE TÉCNICOS & CUSTO/HORA (R$ 37,00/H) -->
+    <div class="modal-overlay" id="modal-technicians">
+        <div class="modal-card" style="max-width:780px;">
+            <div class="modal-head">
+                <div>
+                    <h3 style="font-size:1rem; font-weight:900;">👷 Técnicos da Oficina & Custo de Mão de Obra</h3>
+                    <p style="font-size:0.74rem; color:var(--muted);">Os técnicos validam o início e parada de horas no QR Code usando os 4 primeiros dígitos do CPF.</p>
+                </div>
+                <button class="btn btn-sm" onclick="closeModal('modal-technicians')">✕ Fechar</button>
+            </div>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+                <div class="section-box" style="border-color:rgba(16,185,129,0.4); background:rgba(16,185,129,0.07);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <div style="font-weight:800; color:#6ee7b7; font-size:0.86rem;">💵 Custo de Mão de Obra por Hora Trabalhada</div>
+                            <div style="font-size:0.73rem; color:var(--muted);">Valor aplicado automaticamente nos apontamentos (visível apenas para Patrícia, Márcio e Admin).</div>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span style="font-size:0.82rem; font-weight:800;">R$</span>
+                            <input type="number" id="tech-hourly-rate" class="form-control" style="width:110px; font-weight:800;" step="0.01" min="1" value="37.00">
+                            <span style="font-size:0.76rem; color:var(--muted);">/ hora</span>
+                            <button type="button" class="btn btn-green btn-sm" onclick="saveLaborHourlyRate()">💾 Salvar Taxa</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section-box">
+                    <div class="section-title" style="color:#38bdf8;">➕ Cadastrar Novo Técnico</div>
+                    <div style="display:grid; grid-template-columns: 1.1fr 1.6fr 1fr 1fr auto; gap:8px; align-items:end;">
+                        <div class="fg">
+                            <label>Nome no Celular *</label>
+                            <input type="text" id="nt-short" class="form-control" placeholder="Ex: Rodrigo Silva">
+                        </div>
+                        <div class="fg">
+                            <label>Nome Completo *</label>
+                            <input type="text" id="nt-full" class="form-control" placeholder="Nome completo do colaborador">
+                        </div>
+                        <div class="fg">
+                            <label>Setor / Função</label>
+                            <input type="text" id="nt-role" class="form-control" value="Técnico / Oficina">
+                        </div>
+                        <div class="fg">
+                            <label>CPF (ou 4 1ºs dígitos) *</label>
+                            <input type="text" id="nt-cpf" class="form-control" placeholder="Ex: 3647">
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="createNewTechnician()">➕ Adicionar</button>
+                    </div>
+                </div>
+
+                <div class="section-box">
+                    <div class="section-title" style="color:#fbbf24;">📋 Técnicos Cadastrados (<span id="tech-total-cnt">0</span>)</div>
+                    <div class="table-wrap" style="overflow-x:auto; max-height:330px; overflow-y:auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nome no QR Code</th>
+                                    <th>Nome Completo</th>
+                                    <th>Função</th>
+                                    <th style="text-align:center;">PIN (4 Díg. CPF)</th>
+                                    <th style="text-align:center;">Status</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tech-list-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: IMPRESSÃO DE ETIQUETAS COM QR CODE EM LOTE -->
+    <div class="modal-overlay" id="modal-batch-qr">
+        <div class="modal-card" style="max-width:860px;">
+            <div class="modal-head">
+                <div>
+                    <h3 style="font-size:1rem; font-weight:900;">🏷️ Imprimir Etiquetas com QR Code em Lote</h3>
+                    <p style="font-size:0.74rem; color:var(--muted);">Selecione as máquinas para gerar e imprimir os QR Codes de apontamento de horas de uma só vez.</p>
+                </div>
+                <button class="btn btn-sm" onclick="closeModal('modal-batch-qr')">✕ Fechar</button>
+            </div>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+                <div style="display:grid; grid-template-columns: 1.4fr 1fr 1fr 1.3fr; gap:8px;">
+                    <input type="search" id="bqr-search" class="form-control" placeholder="🔍 Filtrar SKU, Máquina, Endereço (ex: M-4)..." oninput="renderBatchQrList()">
+                    <select id="bqr-stage" class="form-control" onchange="renderBatchQrList()">
+                        <option value="ACTIVE">📌 Todas Segregadas Ativas</option>
+                        <option value="3_PECA_NA_CASA_OFICINA">🔧 Etapa 4: Peça na Casa • Oficina</option>
+                        <option value="1_DIAGNOSTICO_PECAS">📋 Etapa 2: Mapear / Comprar Peça</option>
+                        <option value="2_AGUARDANDO_CHEGADA">🚢 Etapa 3: Aguardando Peça</option>
+                    </select>
+                    <select id="bqr-manuf" class="form-control" onchange="renderBatchQrList()">
+                        <option value="">🏭 Todos Fabricantes</option>
+                    </select>
+                    <select id="bqr-format" class="form-control">
+                        <option value="grid6">📐 6 Etiquetas QR por folha A4 (Compacto)</option>
+                        <option value="grid4">📐 4 Etiquetas QR por folha A4 (Médio)</option>
+                        <option value="grid2">📄 2 Etiquetas Grandes por folha A4</option>
+                    </select>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:6px 10px; background:var(--surface-3); border-radius:8px; font-size:0.78rem;">
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <button type="button" class="btn btn-sm" onclick="toggleBatchQrSelectAll(true)">☑️ Marcar Filtradas</button>
+                        <button type="button" class="btn btn-sm" onclick="toggleBatchQrSelectAll(false)">⬜ Desmarcar Todas</button>
+                        <span id="bqr-selected-lbl" style="font-weight:800; color:#7dd3fc; margin-left:6px;">0 máquinas selecionadas</span>
+                    </div>
+                    <button type="button" class="btn btn-orange" id="btn-run-batch-qr" onclick="executeBatchQrPrint()">
+                        🖨️ Gerar & Imprimir QR Codes Selecionados
+                    </button>
+                </div>
+
+                <div class="table-wrap" style="max-height:360px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:38px; text-align:center;">✓</th>
+                                <th>Código</th>
+                                <th>SKU ERP</th>
+                                <th>Máquina</th>
+                                <th>Endereço</th>
+                                <th style="text-align:center;">Qtde</th>
+                                <th>Etapa</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bqr-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- MODAL 1: NOVA SOLICITAÇÃO DE RETIRADA / SEGREGAR MÁQUINA -->
     <div class="modal-overlay" id="modal-new-seg">
@@ -1016,6 +1255,8 @@
                 document.getElementById('main-app').style.display = 'block';
                 document.getElementById('btn-logout').style.display = 'inline-flex';
                 document.getElementById('btn-sync-sheet').style.display = permissions.can_authorize ? 'inline-flex' : 'none';
+                const btnTechs = document.getElementById('btn-manage-techs');
+                if (btnTechs) btnTechs.style.display = permissions.can_authorize ? 'inline-flex' : 'none';
 
                 const pill = document.getElementById('logged-user-pill');
                 const icon = (permissions.is_patricia || permissions.is_marcio) ? '🛡️ ' : (permissions.is_master_admin ? '👑 ' : '👤 ');
@@ -1023,8 +1264,9 @@
                 pill.style.display = 'inline-flex';
 
                 await loadDashboard();
+                loadTechniciansCache();
                 const savedView = sessionStorage.getItem('tecfag_seg_active_view');
-                if (savedView && ['kanban', 'table', 'manufacturers'].includes(savedView)) {
+                if (savedView && ['kanban', 'table', 'manufacturers', 'labor'].includes(savedView)) {
                     sessionStorage.removeItem('tecfag_seg_active_view');
                     switchView(savedView);
                 }
@@ -1035,7 +1277,7 @@
         }
 
         function refreshSegregatedPage() {
-            const activeView = ['kanban', 'table', 'manufacturers'].find(v => document.getElementById('tabbtn-' + v)?.classList.contains('active')) || 'kanban';
+            const activeView = ['kanban', 'table', 'manufacturers', 'labor'].find(v => document.getElementById('tabbtn-' + v)?.classList.contains('active')) || 'kanban';
             try { sessionStorage.setItem('tecfag_seg_active_view', activeView); } catch (e) {}
             const btn = document.getElementById('btn-top-refresh');
             if (btn) {
@@ -1401,9 +1643,27 @@
                     : `${Math.round(kpis.recovered_units || 0)} máquinas liberadas`;
 
             const zeroInfo = document.getElementById('hud-zero-cost-info');
-            zeroInfo.innerHTML = kpis.zero_cost_cards > 0
-                ? `⚠️ <strong style="color:#fbbf24;">${kpis.zero_cost_cards} itens</strong> no Local 0013 estão com Custo R$ 0,00 no ERP`
-                : '';
+            const hudParts = [];
+            if ((kpis.active_timers_count || 0) > 0) {
+                hudParts.push(`⏱️ <strong style="color:#6ee7b7;">${kpis.active_timers_count} técnico(s) trabalhando agora</strong>`);
+            }
+            if ((kpis.overtime_alerts_count || 0) > 0) {
+                hudParts.push(`⚠️ <strong style="color:#fbbf24;">${kpis.overtime_alerts_count} apontamento(s) >10h p/ conferir</strong>`);
+            }
+            if (kpis.zero_cost_cards > 0) {
+                hudParts.push(`⚠️ <strong style="color:#fbbf24;">${kpis.zero_cost_cards} itens</strong> c/ Custo R$ 0,00 no ERP`);
+            }
+            zeroInfo.innerHTML = hudParts.join(' &nbsp;•&nbsp; ');
+
+            const liveBadge = document.getElementById('tab-labor-live-badge');
+            if (liveBadge) {
+                if ((kpis.active_timers_count || 0) > 0) {
+                    liveBadge.textContent = `${kpis.active_timers_count} ao vivo`;
+                    liveBadge.style.display = 'inline-block';
+                } else {
+                    liveBadge.style.display = 'none';
+                }
+            }
 
             const banner = document.getElementById('patricia-inbox-banner');
             if (totalPatricia > 0) {
@@ -1415,11 +1675,30 @@
             }
         }
 
+        function fmtDuration(sec) {
+            const total = Math.max(0, Math.floor(Number(sec) || 0));
+            const h = Math.floor(total / 3600);
+            const m = Math.floor((total % 3600) / 60);
+            const s = total % 60;
+            if (h > 0) return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
+            if (m > 0) return `${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+            return `${s}s`;
+        }
+
         function switchView(view) {
-            ['kanban', 'table', 'manufacturers'].forEach(v => {
-                document.getElementById('tabbtn-' + v).classList.toggle('active', v === view);
-                document.getElementById('pane-' + v).classList.toggle('active', v === view);
+            ['kanban', 'table', 'manufacturers', 'labor'].forEach(v => {
+                const btn = document.getElementById('tabbtn-' + v);
+                const pane = document.getElementById('pane-' + v);
+                if (btn) btn.classList.toggle('active', v === view);
+                if (pane) pane.classList.toggle('active', v === view);
             });
+            const fb = document.getElementById('main-filter-bar');
+            const sumLbl = document.getElementById('filtered-summary-label');
+            if (fb) fb.style.display = view === 'labor' ? 'none' : '';
+            if (sumLbl) sumLbl.style.display = view === 'labor' ? 'none' : '';
+            if (view === 'labor') {
+                loadLaborReport();
+            }
         }
 
         function applyQuickKpiFilter(slice) {
@@ -1446,7 +1725,10 @@
                 if (slice === 'PATRICIA') {
                     const needsAuth = m.stage === '0_AGUARDANDO_PATRICIA' || m.auth_status === 'PENDENTE_PATRICIA' || m.has_pending_extra_auth || (m.stage === '3_PECA_NA_CASA_OFICINA' && m.workshop_ready_at);
                     if (!needsAuth) return false;
-                } else if (slice === 'CURVA_A' && (parseFloat(m.total_cost_brl) || 0) < 10000) return false;
+                } else if (slice === 'ACTIVE_TIMER' && (!m.active_timers || m.active_timers.length === 0)) return false;
+                else if (slice === 'WITH_LABOR' && !(m.total_labor_seconds > 0)) return false;
+                else if (slice === 'OVERTIME_ALERT' && !m.has_overtime_alert) return false;
+                else if (slice === 'CURVA_A' && (parseFloat(m.total_cost_brl) || 0) < 10000) return false;
                 else if (slice === 'WITH_PARTS' && (!m.missing_parts || m.missing_parts.length === 0)) return false;
                 else if (slice === 'NO_PARTS' && (m.missing_parts && m.missing_parts.length > 0)) return false;
                 else if (slice === 'ZERO_COST' && ((parseFloat(m.unit_cost_brl) || 0) > 0 || m.stage === '4_RECOMPOSTA_ESTOQUE')) return false;
@@ -1569,6 +1851,25 @@
                            </div>`
                         : '';
 
+                    let laborBannerHtml = '';
+                    if (m.active_timers && m.active_timers.length > 0) {
+                        const techNames = m.active_timers.map(t => t.technician_name).join(', ');
+                        laborBannerHtml = `
+                            <div style="margin-top:6px; font-size:0.69rem; background:rgba(16,185,129,0.22); border:1px solid rgba(52,211,153,0.6); color:#6ee7b7; padding:4px 7px; border-radius:6px; font-weight:800; display:flex; justify-content:space-between; align-items:center;">
+                                <span>⏱️ ${esc(techNames)}</span>
+                                <span>${fmtDuration(m.total_labor_seconds)}${m.has_overtime_alert ? ' ⚠️' : ''}</span>
+                            </div>`;
+                    } else if ((m.total_labor_seconds || 0) > 0) {
+                        const costTxt = (permissions.can_authorize && m.total_labor_cost_brl !== null && m.total_labor_cost_brl !== undefined)
+                            ? ` • ${fmtBrl(m.total_labor_cost_brl)}`
+                            : '';
+                        laborBannerHtml = `
+                            <div style="margin-top:6px; font-size:0.68rem; background:rgba(148,163,184,0.12); border:1px solid rgba(148,163,184,0.25); color:#cbd5e1; padding:3px 7px; border-radius:5px; display:flex; justify-content:space-between;">
+                                <span>👷 Horas técnicas (${m.work_logs_count || 1}x):</span>
+                                <strong>${fmtDuration(m.total_labor_seconds)}${costTxt}${m.has_overtime_alert ? ' ⚠️' : ''}</strong>
+                            </div>`;
+                    }
+
                     const displayQty = c.key === '4_RECOMPOSTA_ESTOQUE' ? m.qty_recovered : m.qty_segregated;
                     const displayVal = c.key === '4_RECOMPOSTA_ESTOQUE' ? m.recovered_value_brl : m.total_cost_brl;
                     const cardAccentColor = (c.key === '4_RECOMPOSTA_ESTOQUE' && m.release_destination === 'SHOWROOM_0014') ? '#f59e0b' : c.color;
@@ -1596,6 +1897,7 @@
                             </div>
                             ${partsSummaryHtml}
                             ${linkedHtml}
+                            ${laborBannerHtml}
                             ${workshopBanner}
                             ${releaseDestBanner}
                         </div>
@@ -1795,7 +2097,7 @@
         // MODAL DETALHES DA MÁQUINA SEGREGADA
         async function openMachineDetail(id) {
             try {
-                const data = await api(`/api/segregated/machines/${id}`);
+                const data = await api(`/api/segregated/machines/${id}?origin=${encodeURIComponent(window.location.origin)}`);
                 activeDetailData = data;
                 renderMachineDetailModal();
                 document.getElementById('modal-detail').classList.add('active');
@@ -2102,6 +2404,113 @@
                 </div>
             `;
 
+            const workLogs = activeDetailData.work_logs || [];
+            const laborSum = activeDetailData.labor_summary || { total_seconds: 0, total_cost_brl: null, hourly_rate_brl: null };
+            const qrInfo = activeDetailData.qr || null;
+
+            const techOptsHtml = (techniciansCache || []).filter(t => t.active).map(t =>
+                `<option value="${t.id}">${esc(t.short_name)}</option>`
+            ).join('');
+
+            const laborAndQrHtml = `
+                <div class="section-box" style="border-color:rgba(14,165,233,0.4);">
+                    <div class="section-title" style="color:#6ee7b7;">
+                        <span>⏱️ Horas Técnicas Trabalhadas & QR Code da Máquina (${workLogs.length} apontamento(s))</span>
+                        <span style="font-size:0.78rem; color:#f8fafc;">
+                            Total: <strong style="color:#6ee7b7;">${fmtDuration(laborSum.total_seconds || 0)}</strong>
+                            ${canAuth && laborSum.total_cost_brl !== null ? ` • Custo M.O.: <strong style="color:#fbbf24;">${fmtBrl(laborSum.total_cost_brl)}</strong> <small style="color:var(--muted);">(${fmtBrl(laborSum.hourly_rate_brl || 37)}/h)</small>` : ''}
+                        </span>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns: 1fr 190px; gap:14px; align-items:start;">
+                        <div>
+                            ${workLogs.length === 0
+                                ? `<div style="padding:14px; background:rgba(15,23,42,0.5); border:1px dashed var(--border); border-radius:8px; font-size:0.77rem; color:var(--muted); text-align:center;">
+                                       Nenhum apontamento de horas registrado ainda nesta máquina.<br>
+                                       <span>Imprima a etiqueta com QR Code ao lado para o técnico ler com o celular ao iniciar e ao parar.</span>
+                                   </div>`
+                                : `<div class="table-wrap" style="overflow-x:auto; max-height:210px; overflow-y:auto;">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Técnico</th>
+                                                <th>Atividade</th>
+                                                <th>Início / Fim</th>
+                                                <th>Tempo</th>
+                                                ${canAuth ? '<th>Custo M.O.</th><th>Ações</th>' : ''}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${workLogs.map(wl => `
+                                                <tr>
+                                                    <td style="font-weight:700;">
+                                                        👷 ${esc(wl.technician_name)}
+                                                        ${wl.status === 'EM_ANDAMENTO' ? '<div style="font-size:0.66rem; color:#34d399; font-weight:800;">● EM ANDAMENTO</div>' : ''}
+                                                        ${wl.is_overtime ? '<div style="font-size:0.65rem; color:#fbbf24; font-weight:800;">⚠️ >10h seguidas</div>' : ''}
+                                                    </td>
+                                                    <td style="font-size:0.73rem;">
+                                                        <div>${esc(wl.activity_label)}</div>
+                                                        ${wl.notes ? `<div style="font-size:0.68rem; color:var(--muted);">💬 ${esc(wl.notes)}</div>` : ''}
+                                                    </td>
+                                                    <td style="font-size:0.7rem; color:var(--muted);">
+                                                        <div>Início: ${new Date(wl.started_at).toLocaleString('pt-BR')}</div>
+                                                        <div>Fim: ${wl.ended_at ? new Date(wl.ended_at).toLocaleString('pt-BR') : '<strong style="color:#34d399;">Rodando...</strong>'}</div>
+                                                    </td>
+                                                    <td style="font-family:monospace; font-weight:900; color:#e2e8f0;">${fmtDuration(wl.duration_seconds)}</td>
+                                                    ${canAuth ? `
+                                                        <td style="font-weight:800; color:#fbbf24;">${wl.labor_cost_brl !== null ? fmtBrl(wl.labor_cost_brl) : '-'}</td>
+                                                        <td>
+                                                            <div style="display:flex; gap:4px;">
+                                                                <button type="button" class="btn btn-sm" onclick="editWorkLogPrompt(${wl.id}, ${Math.max(1, Math.round((wl.duration_seconds || 60) / 60))}, '${esc(wl.technician_name)}', '${wl.status}')" title="${wl.status === 'EM_ANDAMENTO' ? 'Encerrar e ajustar tempo' : 'Ajustar minutos'}">✏️</button>
+                                                                <button type="button" class="btn btn-red btn-sm" onclick="deleteWorkLogAction(${wl.id}, ${m.id})" title="Excluir apontamento">🗑️</button>
+                                                            </div>
+                                                        </td>
+                                                    ` : ''}
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                   </div>`
+                            }
+
+                            ${canAuth ? `
+                                <div style="margin-top:10px; padding:9px 10px; background:rgba(30,41,59,0.5); border:1px solid rgba(255,255,255,0.07); border-radius:8px;">
+                                    <div style="font-size:0.72rem; font-weight:800; color:#7dd3fc; margin-bottom:6px;">➕ Lançar Horas Manualmente (Exclusivo Patrícia / Márcio / Admin)</div>
+                                    <div style="display:grid; grid-template-columns: 1.2fr 1.2fr 95px 1.3fr auto; gap:6px; align-items:center;">
+                                        <select id="ml-tech" class="form-control" style="padding:5px 7px; font-size:0.73rem;">
+                                            <option value="">-- Técnico --</option>
+                                            ${techOptsHtml}
+                                        </select>
+                                        <select id="ml-act" class="form-control" style="padding:5px 7px; font-size:0.73rem;">
+                                            <option value="MONTAGEM_RECOMPOSICAO">⚙️ Montagem / Recomposição</option>
+                                            <option value="TESTE_AJUSTE">⚡ Teste Funcional & Ajuste</option>
+                                            <option value="RETIRADA_PECA">🔧 Retirada de Peça</option>
+                                            <option value="DIAGNOSTICO_LIMPEZA">🔍 Diagnóstico / Limpeza</option>
+                                        </select>
+                                        <input type="number" id="ml-mins" class="form-control" style="padding:5px 7px; font-size:0.73rem;" placeholder="Minutos *" min="1">
+                                        <input type="text" id="ml-notes" class="form-control" style="padding:5px 7px; font-size:0.73rem;" placeholder="Observação (opc.)">
+                                        <button type="button" class="btn btn-primary btn-sm" onclick="addManualWorkLog(${m.id})">Lançar</button>
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div style="background:#fff; color:#0f172a; border-radius:10px; padding:10px; text-align:center; border:2px solid #38bdf8;">
+                            <div style="font-size:0.68rem; font-weight:900; color:#0284c7; margin-bottom:4px;">📱 QR CODE DO TÉCNICO</div>
+                            <div style="width:138px; height:138px; margin:0 auto;">
+                                ${qrInfo && qrInfo.svg ? qrInfo.svg.replace('<svg ', '<svg style="width:100%;height:100%;display:block;" ') : ''}
+                            </div>
+                            <div style="font-family:monospace; font-weight:900; font-size:0.8rem; margin-top:4px;">${esc(m.seg_code)}</div>
+                            ${qrInfo && qrInfo.url ? `
+                                <a href="${esc(qrInfo.url)}" target="_blank" style="display:inline-block; margin-top:6px; font-size:0.7rem; font-weight:800; color:#0284c7; text-decoration:none; border:1px solid #bae6fd; background:#f0f9ff; padding:4px 8px; border-radius:6px;">
+                                    Abrir Tela do Técnico ↗
+                                </a>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+
             document.getElementById('det-body-content').innerHTML =
                 authBannerHtml +
                 `<div class="section-box">
@@ -2113,6 +2522,7 @@
                     ${partsIntegrationBar}
                     ${addPartFormHtml}
                 </div>` +
+                laborAndQrHtml +
                 workshopAndReleaseHtml +
                 metadataAndTimelineHtml;
         }
@@ -2531,6 +2941,26 @@
                     ? `${esc(m.erp_sku)} • UNIDADE ${unitIdx} DE ${tagsCount} <span style="font-size:12px; font-weight:600; color:#64748b;">(Card: ${qtyShown} un.)</span>`
                     : `${esc(m.erp_sku)} • ${qtyShown} UN.`;
 
+                const qrSvgRaw = (activeDetailData.qr && activeDetailData.qr.svg)
+                    ? activeDetailData.qr.svg.replace('<svg ', '<svg style="width:94px;height:94px;display:block;" ')
+                    : '';
+                const qrBlockHtml = qrSvgRaw ? `
+                    <div class="box" style="grid-column:span 2; display:flex; align-items:center; justify-content:space-between; gap:14px; background:#f8fafc; border:2px solid #0284c7;">
+                        <div>
+                            <div class="lbl" style="color:#0369a1;">📱 APONTAMENTO DE HORAS TÉCNICAS (QR CODE DA OFICINA)</div>
+                            <div style="font-size:13px; font-weight:800; color:#0f172a; margin-top:3px;">
+                                Técnico: Leia este QR Code com o celular ao <u>INICIAR</u> e ao <u>PARAR</u> o serviço nesta máquina.
+                            </div>
+                            <div style="font-size:11px; color:#475569; margin-top:2px;">
+                                Confirmação rápida pelos 4 primeiros dígitos do seu CPF • Código: <strong>${esc(m.seg_code)}</strong>
+                            </div>
+                        </div>
+                        <div style="background:#fff; padding:4px; border:1px solid #cbd5e1; border-radius:6px; flex-shrink:0;">
+                            ${qrSvgRaw}
+                        </div>
+                    </div>
+                ` : '';
+
                 tagsHtmlList.push(`
                     <div class="tag-wrap" data-unit="${unitIdx}">
                         <div class="tag">
@@ -2563,6 +2993,7 @@
                                 <div class="box"><div class="lbl">Avaliação / Autorização</div><div class="val">${esc(m.release_authorized_by || m.authorized_by_display || 'Patrícia / Márcio')}</div></div>
                                 <div class="box"><div class="lbl">${isReleased ? 'Destino Classificado no ERP' : 'Pedido Reposição / ETA'}</div><div class="val">${isReleased ? (isShowroom ? 'LOCAL 0014 (SHOW ROOM)' : 'ESTOQUE MÁQUINAS NOVAS') : (esc(m.linked_parts_req_code || m.linked_po_or_container || 'Pendente') + (m.eta_date ? ' • ETA ' + fmtDate(m.eta_date) : ''))}</div></div>
                                 ${m.release_condition_notes ? `<div class="box" style="grid-column:span 2; background:#fffbeb; border-color:#f59e0b;"><div class="lbl">Laudo Estético de Saída</div><div class="val" style="font-size:14px;">${esc(m.release_condition_notes)}</div></div>` : ''}
+                                ${qrBlockHtml}
                             </div>
                             <div class="lbl" style="margin-top:8px;">PEÇAS RETIRADAS / FALTANTES PARA RECOMPOSIÇÃO:</div>
                             <table>
@@ -2749,6 +3180,699 @@
                                     <td>${(m.missing_parts || []).length > 0 ? esc(m.missing_parts.map(p => p.qty + 'x ' + p.part_name_pt).join(', ')) : 'Pendente diagnóstico'} ${m.linked_parts_req_code ? '[' + esc(m.linked_parts_req_code) + ']' : ''}</td>
                                 </tr>
                             `).join('')}
+                        </tbody>
+                    </table>
+                </body></html>
+            `);
+            w.document.close();
+        }
+
+        // =========================================================================
+        // GESTÃO DE TÉCNICOS, HORAS TRABALHADAS, QR CODES EM LOTE & RELATÓRIOS
+        // =========================================================================
+        var techniciansCache = [];
+        var currentLaborHourlyRate = 37.00;
+        var batchQrSelectedIds = new Set();
+        var laborReportData = null;
+        var laborSearchDebounce = null;
+
+        async function loadTechniciansCache() {
+            try {
+                const data = await api('/api/segregated/technicians');
+                techniciansCache = data.technicians || [];
+                if (data.labor_hourly_rate_brl !== null && data.labor_hourly_rate_brl !== undefined) {
+                    currentLaborHourlyRate = parseFloat(data.labor_hourly_rate_brl) || 37.00;
+                }
+                populateReportTechniciansDropdown();
+                return data;
+            } catch (e) {
+                console.warn('Erro ao carregar técnicos:', e);
+                return { technicians: [] };
+            }
+        }
+
+        function populateReportTechniciansDropdown() {
+            const sel = document.getElementById('lr-tech');
+            if (!sel) return;
+            const prev = sel.value;
+            const opts = ['<option value="">👷 Todos os Técnicos</option>'];
+            techniciansCache.forEach(t => {
+                opts.push(`<option value="${t.id}">${esc(t.short_name)} (${esc(t.full_name)})</option>`);
+            });
+            sel.innerHTML = opts.join('');
+            sel.value = prev;
+        }
+
+        async function openTechniciansModal() {
+            await loadTechniciansCache();
+            const rateInp = document.getElementById('tech-hourly-rate');
+            if (rateInp) rateInp.value = currentLaborHourlyRate.toFixed(2);
+            renderTechniciansTable();
+            document.getElementById('modal-technicians').classList.add('active');
+        }
+
+        function renderTechniciansTable() {
+            const tbody = document.getElementById('tech-list-tbody');
+            const cntEl = document.getElementById('tech-total-cnt');
+            if (cntEl) cntEl.textContent = techniciansCache.length;
+            if (!tbody) return;
+
+            if (techniciansCache.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:18px; color:var(--muted);">Nenhum técnico cadastrado.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = techniciansCache.map(t => `
+                <tr style="opacity:${t.active ? '1' : '0.55'};">
+                    <td style="font-weight:800; color:#f8fafc;">👷 ${esc(t.short_name)}</td>
+                    <td>${esc(t.full_name)}</td>
+                    <td style="color:var(--muted); font-size:0.74rem;">${esc(t.role_title || 'Técnico / Oficina')}</td>
+                    <td style="text-align:center;">
+                        <span style="font-family:monospace; font-weight:900; background:rgba(14,165,233,0.18); border:1px solid rgba(56,189,248,0.4); color:#7dd3fc; padding:2px 8px; border-radius:6px;">
+                            ${esc(t.cpf_pin || '----')}
+                        </span>
+                    </td>
+                    <td style="text-align:center;">
+                        ${t.active
+                            ? '<span class="status-badge" style="background:rgba(16,185,129,0.2); color:#86efac;">Ativo</span>'
+                            : '<span class="status-badge" style="background:rgba(148,163,184,0.2); color:#cbd5e1;">Inativo</span>'}
+                    </td>
+                    <td>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" class="btn btn-sm" onclick="editTechnicianPrompt(${t.id})">✏️ Editar / PIN</button>
+                            <button type="button" class="btn btn-sm" onclick="toggleTechnicianActive(${t.id}, ${!t.active})">
+                                ${t.active ? '⏸️ Inativar' : '▶️ Ativar'}
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function saveLaborHourlyRate() {
+            const val = parseFloat(document.getElementById('tech-hourly-rate').value);
+            if (isNaN(val) || val <= 0) return alert('Informe um valor por hora válido (ex: 37.00).');
+            try {
+                const res = await api('/api/segregated/labor-settings', {
+                    method: 'PUT',
+                    body: JSON.stringify({ hourly_rate_brl: val })
+                });
+                currentLaborHourlyRate = res.hourly_rate_brl;
+                showToast(`💵 Custo de mão de obra atualizado para <strong>${fmtBrl(currentLaborHourlyRate)}/hora</strong>!`, '#10b981');
+                await loadDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function createNewTechnician() {
+            const shortName = document.getElementById('nt-short').value.trim();
+            const fullName = document.getElementById('nt-full').value.trim() || shortName;
+            const roleTitle = document.getElementById('nt-role').value.trim() || 'Técnico / Oficina';
+            const cpf = document.getElementById('nt-cpf').value.replace(/\D/g, '');
+            if (!shortName) return alert('Informe o nome curto do técnico (como aparecerá no celular).');
+            if (cpf.length < 4) return alert('Informe o CPF ou os 4 primeiros dígitos do CPF do técnico.');
+
+            try {
+                await api('/api/segregated/technicians', {
+                    method: 'POST',
+                    body: JSON.stringify({ short_name: shortName, full_name: fullName, role_title: roleTitle, cpf })
+                });
+                document.getElementById('nt-short').value = '';
+                document.getElementById('nt-full').value = '';
+                document.getElementById('nt-cpf').value = '';
+                showToast(`👷 Técnico <strong>${esc(shortName)}</strong> cadastrado com sucesso!`, '#10b981');
+                await loadTechniciansCache();
+                renderTechniciansTable();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function editTechnicianPrompt(id) {
+            const t = techniciansCache.find(x => x.id === id);
+            if (!t) return;
+            const newShort = prompt('Nome do técnico no celular (QR Code):', t.short_name);
+            if (newShort === null || !newShort.trim()) return;
+            const newFull = prompt('Nome completo:', t.full_name);
+            if (newFull === null || !newFull.trim()) return;
+            const newPin = prompt('4 primeiros dígitos do CPF (PIN de confirmação no celular):', t.cpf_pin || '');
+            if (newPin === null) return;
+            const digits = newPin.replace(/\D/g, '');
+            if (digits.length < 4) return alert('Informe ao menos 4 dígitos numéricos.');
+
+            try {
+                await api(`/api/segregated/technicians/${id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ short_name: newShort.trim(), full_name: newFull.trim(), cpf: digits })
+                });
+                showToast('✏️ Cadastro do técnico atualizado!', '#10b981');
+                await loadTechniciansCache();
+                renderTechniciansTable();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function toggleTechnicianActive(id, nextActive) {
+            try {
+                await api(`/api/segregated/technicians/${id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ active: nextActive })
+                });
+                await loadTechniciansCache();
+                renderTechniciansTable();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // APONTAMENTOS MANUAIS / AJUSTES (PATRÍCIA / MÁRCIO / ADMIN)
+        async function addManualWorkLog(machineId) {
+            const techId = document.getElementById('ml-tech')?.value;
+            const act = document.getElementById('ml-act')?.value || 'MONTAGEM_RECOMPOSICAO';
+            const mins = parseFloat(document.getElementById('ml-mins')?.value);
+            const notes = document.getElementById('ml-notes')?.value.trim() || '';
+            if (!techId) return alert('Selecione o técnico.');
+            if (isNaN(mins) || mins <= 0) return alert('Informe a quantidade de minutos trabalhados (ex: 90 para 1h30).');
+
+            try {
+                await api(`/api/segregated/machines/${machineId}/work-logs`, {
+                    method: 'POST',
+                    body: JSON.stringify({ technician_id: techId, activity_type: act, duration_minutes: mins, notes })
+                });
+                showToast('⏱️ Apontamento manual registrado com sucesso!', '#10b981');
+                await openMachineDetail(machineId);
+                await loadDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function editWorkLogPrompt(logId, currentMins, techName, status, reloadReport = false) {
+            const label = status === 'EM_ANDAMENTO'
+                ? `Este cronômetro de ${techName} está EM ANDAMENTO (decorridos ~${currentMins} min).\nDigite a duração real em MINUTOS para encerrar e consolidar este apontamento:`
+                : `Ajustar tempo trabalhado de ${techName}.\nDigite a nova duração total em MINUTOS (ex: 60 = 1h, 90 = 1h30):`;
+            const ans = prompt(label, String(currentMins));
+            if (ans === null) return;
+            const mins = parseFloat(ans.replace(',', '.'));
+            if (isNaN(mins) || mins <= 0) return alert('Informe uma quantidade válida de minutos.');
+
+            try {
+                await api(`/api/segregated/work-logs/${logId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ duration_minutes: mins })
+                });
+                showToast('✏️ Tempo trabalhado atualizado e recalculado!', '#10b981');
+                if (activeDetailData && activeDetailData.machine && document.getElementById('modal-detail').classList.contains('active')) {
+                    await openMachineDetail(activeDetailData.machine.id);
+                }
+                await loadDashboard();
+                if (reloadReport || document.getElementById('tabbtn-labor')?.classList.contains('active')) {
+                    await loadLaborReport();
+                }
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function deleteWorkLogAction(logId, machineId, reloadReport = false) {
+            if (!confirm('Confirma a exclusão deste apontamento de horas?')) return;
+            try {
+                await api(`/api/segregated/work-logs/${logId}`, { method: 'DELETE' });
+                showToast('🗑️ Apontamento removido.', '#ef4444');
+                if (machineId && document.getElementById('modal-detail').classList.contains('active')) {
+                    await openMachineDetail(machineId);
+                }
+                await loadDashboard();
+                if (reloadReport || document.getElementById('tabbtn-labor')?.classList.contains('active')) {
+                    await loadLaborReport();
+                }
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // IMPRESSÃO DE ETIQUETAS COM QR CODE EM LOTE
+        function openBatchQrModal() {
+            const manufSel = document.getElementById('bqr-manuf');
+            if (manufSel) {
+                const opts = ['<option value="">🏭 Todos Fabricantes</option>'];
+                manufacturersStats.forEach(m => {
+                    opts.push(`<option value="${esc(m.manufacturer)}">${esc(m.manufacturer)} (${Math.round(m.units)} un.)</option>`);
+                });
+                manufSel.innerHTML = opts.join('');
+            }
+            // Se não havia nada selecionado ainda, pré-seleciona as máquinas da Oficina (ou as primeiras 24 ativas)
+            if (batchQrSelectedIds.size === 0) {
+                const workshopList = allMachines.filter(m => m.stage === '3_PECA_NA_CASA_OFICINA');
+                const seedList = workshopList.length > 0
+                    ? workshopList
+                    : allMachines.filter(m => m.stage !== '4_RECOMPOSTA_ESTOQUE' && m.stage !== '5_RECUSADA_CANCELADA').slice(0, 24);
+                seedList.forEach(m => batchQrSelectedIds.add(m.id));
+            }
+            renderBatchQrList();
+            document.getElementById('modal-batch-qr').classList.add('active');
+        }
+
+        function getBatchQrFilteredMachines() {
+            const q = (document.getElementById('bqr-search')?.value || '').toLowerCase().trim();
+            const st = document.getElementById('bqr-stage')?.value || 'ACTIVE';
+            const mf = document.getElementById('bqr-manuf')?.value || '';
+
+            return allMachines.filter(m => {
+                if (m.stage === '5_RECUSADA_CANCELADA') return false;
+                if (st === 'ACTIVE' && m.stage === '4_RECOMPOSTA_ESTOQUE') return false;
+                if (st !== 'ACTIVE' && m.stage !== st) return false;
+                if (mf && (m.manufacturer || 'SEM FABRICANTE INFORMADO').trim() !== mf) return false;
+                if (q) {
+                    const hay = `${m.seg_code} ${m.erp_sku} ${m.machine_name} ${m.shelf_address || ''} ${m.vendor_model || ''} ${m.manufacturer || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+        }
+
+        function updateBatchQrCounter() {
+            const lbl = document.getElementById('bqr-selected-lbl');
+            if (lbl) lbl.textContent = `${batchQrSelectedIds.size} máquina(s) selecionada(s)`;
+        }
+
+        function renderBatchQrList() {
+            const list = getBatchQrFilteredMachines();
+            const tbody = document.getElementById('bqr-tbody');
+            updateBatchQrCounter();
+            if (!tbody) return;
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:22px; color:var(--muted);">Nenhuma máquina encontrada neste filtro.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map(m => {
+                const checked = batchQrSelectedIds.has(m.id);
+                return `
+                    <tr style="cursor:pointer;" onclick="toggleBatchQrItem(${m.id})">
+                        <td style="text-align:center;" onclick="event.stopPropagation();">
+                            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBatchQrItem(${m.id})" style="width:16px; height:16px; accent-color:#f97316; cursor:pointer;">
+                        </td>
+                        <td style="font-family:monospace; font-weight:900; color:#fb923c;">${esc(m.seg_code)}</td>
+                        <td><span class="sku-pill">${esc(m.erp_sku)}</span></td>
+                        <td style="font-weight:700; max-width:260px;">${esc(m.machine_name)}</td>
+                        <td>${m.shelf_address ? `<span class="addr-tag">📍 ${esc(m.shelf_address)}</span>` : '-'}</td>
+                        <td style="text-align:center; font-weight:800;">${Math.round(m.qty_segregated)} un.</td>
+                        <td>${stageLabel(m.stage, m)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function toggleBatchQrItem(id) {
+            if (batchQrSelectedIds.has(id)) batchQrSelectedIds.delete(id);
+            else batchQrSelectedIds.add(id);
+            renderBatchQrList();
+        }
+
+        function toggleBatchQrSelectAll(selectFiltered) {
+            if (!selectFiltered) {
+                batchQrSelectedIds.clear();
+            } else {
+                getBatchQrFilteredMachines().forEach(m => batchQrSelectedIds.add(m.id));
+            }
+            renderBatchQrList();
+        }
+
+        async function executeBatchQrPrint() {
+            if (batchQrSelectedIds.size === 0) {
+                return alert('Selecione ao menos 1 máquina na lista para imprimir os QR Codes.');
+            }
+            const btn = document.getElementById('btn-run-batch-qr');
+            const format = document.getElementById('bqr-format')?.value || 'grid6';
+            btn.disabled = true;
+            const prevTxt = btn.innerHTML;
+            btn.innerHTML = '⏳ Gerando QR Codes...';
+
+            try {
+                const res = await api('/api/segregated/qr-batch', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        machine_ids: Array.from(batchQrSelectedIds),
+                        origin: window.location.origin
+                    })
+                });
+                const items = res.items || [];
+                if (items.length === 0) return alert('Nenhum QR Code retornado.');
+
+                const cols = format === 'grid2' ? 1 : 2;
+                const qrPx = format === 'grid6' ? 102 : (format === 'grid4' ? 132 : 155);
+                const cardPad = format === 'grid6' ? '10px 12px' : '14px 16px';
+                const perPage = format === 'grid6' ? 6 : (format === 'grid4' ? 4 : 2);
+                const baseOrigin = window.location.origin;
+                const logoEmblemUrl = `${baseOrigin}/media/tecfag_emblem.png`;
+
+                const pages = [];
+                for (let i = 0; i < items.length; i += perPage) {
+                    pages.push(items.slice(i, i + perPage));
+                }
+
+                const pagesHtml = pages.map((pageItems, pIdx) => `
+                    <div class="qr-page ${pIdx < pages.length - 1 ? 'page-break' : ''}">
+                        <div class="qr-grid" style="grid-template-columns: repeat(${cols}, 1fr);">
+                            ${pageItems.map(it => {
+                                const svgStyled = (it.qr_svg || '').replace('<svg ', `<svg style="width:${qrPx}px;height:${qrPx}px;display:block;" `);
+                                return `
+                                    <div class="qr-label-card" style="padding:${cardPad};">
+                                        <div style="flex:1; min-width:0; display:flex; flex-direction:column; justify-content:space-between; gap:6px;">
+                                            <div>
+                                                <div style="display:flex; align-items:center; gap:7px; margin-bottom:4px;">
+                                                    <img src="${logoEmblemUrl}" alt="" style="height:20px; width:auto;">
+                                                    <span style="background:#dc2626; color:#fff; font-weight:900; font-size:10px; padding:2px 7px; border-radius:4px;">SEGREGADO • LOCAL ${esc(it.erp_warehouse || '0013')}</span>
+                                                </div>
+                                                <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;">
+                                                    <span style="font-family:monospace; font-size:19px; font-weight:900; color:#0f172a;">${esc(it.seg_code)}</span>
+                                                    <span style="font-family:monospace; font-size:12px; font-weight:800; color:#0369a1; background:#e0f2fe; padding:2px 6px; border-radius:4px;">${esc(it.erp_sku)}</span>
+                                                    <span style="font-size:11px; font-weight:800; color:#475569;">(${Math.round(it.qty_segregated)} un.)</span>
+                                                </div>
+                                                <div style="font-size:12.5px; font-weight:800; color:#1e293b; margin-top:4px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
+                                                    ${esc(it.machine_name)}
+                                                </div>
+                                            </div>
+                                            <div style="font-size:11px; color:#334155; border-top:1px dashed #cbd5e1; padding-top:5px;">
+                                                <div>📍 Endereço: <strong>${esc(it.shelf_address || 'Local 0013')}</strong> ${it.vendor_model ? `• Mod: <strong>${esc(it.vendor_model)}</strong>` : ''}</div>
+                                                <div style="color:#0284c7; font-weight:800; margin-top:2px;">📱 Técnico: Leia no INÍCIO e ao PARAR (4 díg. CPF)</div>
+                                            </div>
+                                        </div>
+                                        <div style="flex-shrink:0; text-align:center; border:1.5px solid #0284c7; border-radius:8px; padding:5px; background:#fff;">
+                                            ${svgStyled}
+                                            <div style="font-size:9px; font-weight:900; color:#0369a1; margin-top:2px;">APONTAR HORAS</div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `).join('');
+
+                const w = window.open('', '_blank', 'width=960,height=800');
+                if (!w) return alert('Permita pop-ups no navegador para abrir a folha de impressão de QR Codes.');
+                w.document.write(`
+                    <!DOCTYPE html>
+                    <html><head><meta charset="utf-8"><title>Lote QR Codes Segregados (${items.length} máquinas)</title>
+                    <style>
+                        * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                        body { font-family: Arial, sans-serif; margin: 0; padding: 14px; background: #f1f5f9; color: #0f172a; }
+                        .top-bar { max-width: 900px; margin: 0 auto 14px; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+                        .top-bar button { background: #f97316; color: #fff; border: none; padding: 7px 16px; border-radius: 6px; font-weight: 800; cursor: pointer; }
+                        .qr-page { max-width: 900px; margin: 0 auto 16px; background: #fff; padding: 10px; }
+                        .qr-grid { display: grid; gap: 12px; }
+                        .qr-label-card { border: 2.5px solid #0f172a; border-radius: 10px; display: flex; align-items: stretch; justify-content: space-between; gap: 10px; background: #fff; break-inside: avoid; page-break-inside: avoid; }
+                        .page-break { page-break-after: always; break-after: page; }
+                        @media print {
+                            body { background: #fff; padding: 0; }
+                            .no-print { display: none !important; }
+                            .qr-page { margin: 0; padding: 6mm; max-width: none; }
+                        }
+                    </style></head>
+                    <body>
+                        <div class="top-bar no-print">
+                            <div><strong>🏷️ Lote Pronto:</strong> ${items.length} etiquetas com QR Code geradas (${pages.length} página(s) A4).</div>
+                            <button onclick="window.print()">🖨️ Imprimir Agora</button>
+                        </div>
+                        ${pagesHtml}
+                        <script>window.addEventListener('load', function(){ setTimeout(function(){ window.print(); }, 250); });<\/script>
+                    </body></html>
+                `);
+                w.document.close();
+            } catch (err) {
+                alert('Erro ao gerar lote de QR Codes: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = prevTxt;
+            }
+        }
+
+        // RELATÓRIO GERENCIAL DE HORAS TÉCNICAS & CUSTO DE MÃO DE OBRA (ABA 4)
+        function setLaborPeriodPreset(preset) {
+            const fromEl = document.getElementById('lr-from');
+            const toEl = document.getElementById('lr-to');
+            const now = new Date();
+            const isoDate = (d) => d.toISOString().split('T')[0];
+
+            if (preset === 'TODAY') {
+                fromEl.value = isoDate(now);
+                toEl.value = isoDate(now);
+            } else if (preset === '7D') {
+                const d = new Date(now);
+                d.setDate(d.getDate() - 6);
+                fromEl.value = isoDate(d);
+                toEl.value = isoDate(now);
+            } else if (preset === 'MONTH') {
+                const first = new Date(now.getFullYear(), now.getMonth(), 1);
+                fromEl.value = isoDate(first);
+                toEl.value = isoDate(now);
+            } else {
+                fromEl.value = '';
+                toEl.value = '';
+            }
+            loadLaborReport();
+        }
+
+        function debouncedLoadLaborReport() {
+            clearTimeout(laborSearchDebounce);
+            laborSearchDebounce = setTimeout(loadLaborReport, 260);
+        }
+
+        function getLaborReportQueryString() {
+            const params = new URLSearchParams();
+            const from = document.getElementById('lr-from')?.value || '';
+            const to = document.getElementById('lr-to')?.value || '';
+            const tech = document.getElementById('lr-tech')?.value || '';
+            const stage = document.getElementById('lr-stage')?.value || 'ALL';
+            const q = document.getElementById('lr-q')?.value.trim() || '';
+            if (from) params.set('from', from);
+            if (to) params.set('to', to);
+            if (tech) params.set('technician_id', tech);
+            if (stage && stage !== 'ALL') params.set('stage', stage);
+            if (q) params.set('q', q);
+            return params.toString();
+        }
+
+        async function loadLaborReport() {
+            try {
+                const qs = getLaborReportQueryString();
+                laborReportData = await api('/api/segregated/labor-report' + (qs ? '?' + qs : ''));
+                renderLaborReport();
+            } catch (err) {
+                console.error('Erro ao carregar relatório de horas:', err);
+            }
+        }
+
+        function renderLaborReport() {
+            if (!laborReportData) return;
+            const { summary: s, by_technician: byTech, by_machine: byMach, logs, can_view_costs: showCosts } = laborReportData;
+
+            const kpiBox = document.getElementById('lr-kpis-row');
+            kpiBox.innerHTML = `
+                <div class="kpi-card" style="--kpi-c:#10b981; cursor:default;">
+                    <div class="kpi-label">⏱️ Total Horas Trabalhadas</div>
+                    <div class="kpi-val" style="color:#34d399;">${fmtDuration(s.total_seconds || 0)}</div>
+                    <div class="kpi-sub">${s.total_logs_count || 0} apontamentos (${s.active_running_count || 0} em andamento)</div>
+                </div>
+                <div class="kpi-card" style="--kpi-c:#0ea5e9; cursor:default;">
+                    <div class="kpi-label">👷 Técnicos c/ Registro</div>
+                    <div class="kpi-val" style="color:#38bdf8;">${s.technicians_worked_count || 0}</div>
+                    <div class="kpi-sub">${s.active_running_count > 0 ? `${s.active_running_count} em bancada agora` : 'Nenhum cronômetro aberto agora'}</div>
+                </div>
+                <div class="kpi-card" style="--kpi-c:#8b5cf6; cursor:default;">
+                    <div class="kpi-label">🛠️ Máquinas Trabalhadas</div>
+                    <div class="kpi-val" style="color:#a78bfa;">${s.machines_worked_count || 0}</div>
+                    <div class="kpi-sub">Média: ${s.machines_worked_count > 0 ? fmtDuration(Math.round(s.total_seconds / s.machines_worked_count)) : '0s'} / máquina</div>
+                </div>
+                ${showCosts ? `
+                    <div class="kpi-card" style="--kpi-c:#f59e0b; cursor:default;">
+                        <div class="kpi-label">💵 Custo Total Mão de Obra</div>
+                        <div class="kpi-val" style="color:#fbbf24;">${fmtBrl(s.total_labor_cost_brl || 0)}</div>
+                        <div class="kpi-sub">Base vigente: ${fmtBrl(s.hourly_rate_brl || 37)} / hora</div>
+                    </div>
+                ` : ''}
+            `;
+
+            // 1. Por Técnico
+            document.getElementById('lr-tech-count-lbl').textContent = `${byTech.length} técnico(s)`;
+            document.getElementById('lr-by-tech-head').innerHTML = `
+                <tr>
+                    <th>Técnico</th>
+                    <th style="text-align:center;">Máquinas</th>
+                    <th style="text-align:center;">Apont.</th>
+                    <th>Tempo Total</th>
+                    <th>Média/Máq.</th>
+                    ${showCosts ? '<th style="text-align:right;">Custo M.O.</th>' : ''}
+                </tr>
+            `;
+            document.getElementById('lr-by-tech-body').innerHTML = byTech.length === 0
+                ? `<tr><td colspan="${showCosts ? 6 : 5}" style="text-align:center; padding:18px; color:var(--muted);">Nenhum apontamento neste período.</td></tr>`
+                : byTech.map(t => `
+                    <tr>
+                        <td>
+                            <div style="font-weight:800;">👷 ${esc(t.technician_name)}</div>
+                            <div style="font-size:0.68rem; color:var(--muted);">${esc(t.full_name)}</div>
+                            ${t.active_now_count > 0 ? `<span style="font-size:0.66rem; color:#34d399; font-weight:800;">● Trabalhando agora</span>` : ''}
+                        </td>
+                        <td style="text-align:center; font-weight:800;">${t.machines_count}</td>
+                        <td style="text-align:center;">${t.sessions_count}</td>
+                        <td style="font-family:monospace; font-weight:900; color:#6ee7b7;">${fmtDuration(t.total_seconds)}</td>
+                        <td style="font-family:monospace; color:var(--muted);">${fmtDuration(t.avg_seconds_per_machine)}</td>
+                        ${showCosts ? `<td style="text-align:right; font-weight:800; color:#fbbf24;">${fmtBrl(t.total_labor_cost_brl || 0)}</td>` : ''}
+                    </tr>
+                `).join('');
+
+            // 2. Por Máquina
+            document.getElementById('lr-mach-count-lbl').textContent = `${byMach.length} máquina(s)`;
+            document.getElementById('lr-by-mach-head').innerHTML = `
+                <tr>
+                    <th>Máquina</th>
+                    <th>Técnicos</th>
+                    <th>Tempo Total</th>
+                    ${showCosts ? '<th style="text-align:right;">Custo M.O.</th>' : ''}
+                    <th>Etapa</th>
+                </tr>
+            `;
+            document.getElementById('lr-by-mach-body').innerHTML = byMach.length === 0
+                ? `<tr><td colspan="${showCosts ? 5 : 4}" style="text-align:center; padding:18px; color:var(--muted);">Nenhuma máquina com horas no período.</td></tr>`
+                : byMach.map(m => `
+                    <tr style="cursor:pointer;" onclick="openMachineDetail(${m.machine_id})">
+                        <td>
+                            <div><span style="font-family:monospace; font-weight:900; color:#fb923c;">${esc(m.seg_code)}</span> <span class="sku-pill">${esc(m.erp_sku)}</span></div>
+                            <div style="font-size:0.74rem; font-weight:700; max-width:230px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(m.machine_name)}</div>
+                        </td>
+                        <td style="font-size:0.74rem;">${esc(m.technicians.join(', '))} <small style="color:var(--muted);">(${m.sessions_count}x)</small></td>
+                        <td style="font-family:monospace; font-weight:900; color:#7dd3fc;">${fmtDuration(m.total_seconds)}</td>
+                        ${showCosts ? `<td style="text-align:right; font-weight:800; color:#fbbf24;">${fmtBrl(m.total_labor_cost_brl || 0)}</td>` : ''}
+                        <td>${stageLabel(m.stage, m)}</td>
+                    </tr>
+                `).join('');
+
+            // 3. Extrato Detalhado
+            document.getElementById('lr-logs-count-lbl').textContent = `${logs.length} registro(s)`;
+            document.getElementById('lr-logs-head').innerHTML = `
+                <tr>
+                    <th>Início</th>
+                    <th>Término</th>
+                    <th>Técnico</th>
+                    <th>Máquina</th>
+                    <th>Atividade / Obs.</th>
+                    <th>Tempo</th>
+                    ${showCosts ? '<th style="text-align:right;">Custo M.O.</th><th>Ações</th>' : ''}
+                </tr>
+            `;
+            document.getElementById('lr-logs-body').innerHTML = logs.length === 0
+                ? `<tr><td colspan="${showCosts ? 8 : 6}" style="text-align:center; padding:22px; color:var(--muted);">Nenhum apontamento encontrado.</td></tr>`
+                : logs.map(l => `
+                    <tr>
+                        <td style="font-size:0.73rem;">${new Date(l.started_at).toLocaleString('pt-BR')}</td>
+                        <td style="font-size:0.73rem;">${l.ended_at ? new Date(l.ended_at).toLocaleString('pt-BR') : '<strong style="color:#34d399;">● Em andamento</strong>'}</td>
+                        <td style="font-weight:800;">👷 ${esc(l.technician_name)}</td>
+                        <td style="cursor:pointer;" onclick="openMachineDetail(${l.machine_id})">
+                            <span style="font-family:monospace; font-weight:800; color:#fb923c;">${esc(l.seg_code)}</span>
+                            <span class="sku-pill">${esc(l.erp_sku)}</span>
+                            <div style="font-size:0.7rem; color:var(--muted); max-width:210px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(l.machine_name)}</div>
+                        </td>
+                        <td style="font-size:0.74rem;">
+                            <div>${esc(l.activity_label)}</div>
+                            ${l.notes ? `<div style="font-size:0.69rem; color:var(--muted);">💬 ${esc(l.notes)}</div>` : ''}
+                            ${l.is_overtime ? `<div style="font-size:0.68rem; color:#fbbf24; font-weight:800;">⚠️ >10h seguidas — conferir saída</div>` : ''}
+                        </td>
+                        <td style="font-family:monospace; font-weight:900;">${fmtDuration(l.duration_seconds)}</td>
+                        ${showCosts ? `
+                            <td style="text-align:right; font-weight:800; color:#fbbf24;">${fmtBrl(l.labor_cost_brl || 0)}</td>
+                            <td>
+                                <div style="display:flex; gap:5px;">
+                                    <button type="button" class="btn btn-sm" onclick="editWorkLogPrompt(${l.id}, ${Math.max(1, Math.round((l.duration_seconds || 60) / 60))}, '${esc(l.technician_name)}', '${l.status}', true)" title="Ajustar / Encerrar">✏️</button>
+                                    <button type="button" class="btn btn-red btn-sm" onclick="deleteWorkLogAction(${l.id}, ${l.machine_id}, true)" title="Excluir">🗑️</button>
+                                </div>
+                            </td>
+                        ` : ''}
+                    </tr>
+                `).join('');
+        }
+
+        async function exportLaborReportExcel() {
+            try {
+                const qs = getLaborReportQueryString();
+                const res = await fetch('/api/segregated/labor-report/export.xlsx' + (qs ? '?' + qs : ''), {
+                    headers: { 'Authorization': 'Bearer ' + getToken() }
+                });
+                if (!res.ok) throw new Error('Falha ao exportar planilha Excel.');
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `relatorio_horas_segregados_${new Date().toISOString().split('T')[0]}.xlsx`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function printLaborReportPdf() {
+            if (!laborReportData) return alert('Aguarde o carregamento do relatório.');
+            const { summary: s, by_technician: byTech, by_machine: byMach, logs, can_view_costs: showCosts } = laborReportData;
+            const from = document.getElementById('lr-from')?.value || 'Início';
+            const to = document.getElementById('lr-to')?.value || 'Hoje';
+
+            const w = window.open('', '_blank', 'width=1100,height=820');
+            if (!w) return alert('Permita pop-ups para imprimir o relatório.');
+            w.document.write(`
+                <!DOCTYPE html>
+                <html><head><meta charset="utf-8"><title>Relatório de Horas Técnicas - Segregados Local 0013</title>
+                <style>
+                    body { font-family: Arial, sans-serif; padding: 20px; color: #0f172a; font-size: 11px; }
+                    h2 { margin: 0 0 4px; }
+                    h3 { margin: 18px 0 6px; font-size: 13px; color: #1e293b; border-bottom: 2px solid #cbd5e1; padding-bottom: 3px; }
+                    .kpis { display: flex; gap: 18px; margin: 12px 0; padding: 10px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px; flex-wrap: wrap; }
+                    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+                    th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; }
+                    th { background: #e2e8f0; font-size: 10px; text-transform: uppercase; }
+                </style></head>
+                <body onload="window.print()">
+                    <h2>⏱️ Relatório de Horas Trabalhadas & Mão de Obra • Máquinas Segregadas (Local 0013)</h2>
+                    <div>Período filtrado: <strong>${esc(from)} até ${esc(to)}</strong> • Emitido em ${new Date().toLocaleString('pt-BR')} por ${esc(currentUser ? currentUser.display_name : '')}</div>
+                    <div class="kpis">
+                        <div><strong>Tempo Total Trabalhado:</strong> ${fmtDuration(s.total_seconds || 0)}</div>
+                        <div><strong>Técnicos Atuantes:</strong> ${s.technicians_worked_count || 0}</div>
+                        <div><strong>Máquinas Trabalhadas:</strong> ${s.machines_worked_count || 0}</div>
+                        <div><strong>Total de Apontamentos:</strong> ${s.total_logs_count || 0}</div>
+                        ${showCosts ? `<div><strong>Custo Total Mão de Obra (${fmtBrl(s.hourly_rate_brl || 37)}/h):</strong> ${fmtBrl(s.total_labor_cost_brl || 0)}</div>` : ''}
+                    </div>
+
+                    <h3>1. Consolidado por Técnico</h3>
+                    <table>
+                        <thead>
+                            <tr><th>Técnico</th><th>Função</th><th>Máquinas Atendidas</th><th>Nº Apontamentos</th><th>Tempo Total</th><th>Média p/ Máquina</th>${showCosts ? '<th>Custo M.O.</th>' : ''}</tr>
+                        </thead>
+                        <tbody>
+                            ${byTech.map(t => `<tr><td><strong>${esc(t.full_name)}</strong> (${esc(t.technician_name)})</td><td>${esc(t.role_title)}</td><td>${t.machines_count}</td><td>${t.sessions_count}</td><td><strong>${fmtDuration(t.total_seconds)}</strong></td><td>${fmtDuration(t.avg_seconds_per_machine)}</td>${showCosts ? `<td><strong>${fmtBrl(t.total_labor_cost_brl || 0)}</strong></td>` : ''}</tr>`).join('') || '<tr><td colspan="7">Sem apontamentos</td></tr>'}
+                        </tbody>
+                    </table>
+
+                    <h3>2. Consolidado por Máquina Segregada</h3>
+                    <table>
+                        <thead>
+                            <tr><th>Código</th><th>SKU ERP</th><th>Máquina</th><th>Técnicos que Atuaram</th><th>Apont.</th><th>Tempo Total</th>${showCosts ? '<th>Custo M.O.</th>' : ''}</tr>
+                        </thead>
+                        <tbody>
+                            ${byMach.map(m => `<tr><td><strong>${esc(m.seg_code)}</strong></td><td>${esc(m.erp_sku)}</td><td>${esc(m.machine_name)}</td><td>${esc(m.technicians.join(', '))}</td><td>${m.sessions_count}</td><td><strong>${fmtDuration(m.total_seconds)}</strong></td>${showCosts ? `<td><strong>${fmtBrl(m.total_labor_cost_brl || 0)}</strong></td>` : ''}</tr>`).join('') || '<tr><td colspan="7">Sem máquinas no período</td></tr>'}
+                        </tbody>
+                    </table>
+
+                    <h3>3. Extrato Detalhado de Apontamentos</h3>
+                    <table>
+                        <thead>
+                            <tr><th>Início</th><th>Término</th><th>Técnico</th><th>Máquina</th><th>Atividade / Obs.</th><th>Tempo</th>${showCosts ? '<th>Custo M.O.</th>' : ''}</tr>
+                        </thead>
+                        <tbody>
+                            ${logs.map(l => `<tr><td>${new Date(l.started_at).toLocaleString('pt-BR')}</td><td>${l.ended_at ? new Date(l.ended_at).toLocaleString('pt-BR') : 'Em andamento'}</td><td><strong>${esc(l.technician_name)}</strong></td><td>${esc(l.seg_code)} (${esc(l.erp_sku)})</td><td>${esc(l.activity_label)}${l.notes ? ' • ' + esc(l.notes) : ''}</td><td><strong>${fmtDuration(l.duration_seconds)}</strong></td>${showCosts ? `<td>${fmtBrl(l.labor_cost_brl || 0)}</td>` : ''}</tr>`).join('') || '<tr><td colspan="7">Sem registros</td></tr>'}
                         </tbody>
                     </table>
                 </body></html>

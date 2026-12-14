@@ -4,7 +4,9 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
+const crypto = require('crypto');
 const xlsx = require('xlsx');
+const QRCode = require('qrcode');
 
 module.exports = function registerSegregatedModule({
     app,
@@ -527,6 +529,117 @@ module.exports = function registerSegregatedModule({
         }
     }
 
+    const DEFAULT_LABOR_HOURLY_RATE_BRL = 37.00;
+
+    const LABOR_ACTIVITY_LABELS = {
+        'MONTAGEM_RECOMPOSICAO': '⚙️ Montagem / Recomposição',
+        'TESTE_AJUSTE': '⚡ Teste Funcional & Regulagem',
+        'RETIRADA_PECA': '🔧 Retirada / Desmontagem de Peça',
+        'DIAGNOSTICO_LIMPEZA': '🔍 Diagnóstico / Limpeza / Embalagem'
+    };
+
+    function getActivityLabel(code) {
+        return LABOR_ACTIVITY_LABELS[code] || code || '⚙️ Montagem / Recomposição';
+    }
+
+    function generateQrToken() {
+        return crypto.randomBytes(6).toString('hex');
+    }
+
+    async function getLaborHourlyRateBrl() {
+        try {
+            const row = await sGet(`SELECT meta_val FROM segregated_meta WHERE meta_key = 'labor_hourly_rate_brl'`);
+            if (row && row.meta_val !== undefined && row.meta_val !== null) {
+                const n = parseFloat(row.meta_val);
+                if (!isNaN(n) && n >= 0) return +n.toFixed(2);
+            }
+        } catch (e) {}
+        return DEFAULT_LABOR_HOURLY_RATE_BRL;
+    }
+
+    function resolveBaseOrigin(req, customOrigin) {
+        if (customOrigin && /^https?:\/\/[^\s/]+$/i.test(String(customOrigin).trim())) {
+            return String(customOrigin).trim().replace(/\/+$/, '');
+        }
+        const protoHeader = req && req.headers && req.headers['x-forwarded-proto']
+            ? String(req.headers['x-forwarded-proto']).split(',')[0].trim()
+            : (req ? req.protocol : 'https');
+        const host = req && req.get ? req.get('host') : 'tecfag-mrp.onrender.com';
+        return `${protoHeader || 'https'}://${host}`;
+    }
+
+    function buildMachineQrUrl(req, machine, customOrigin) {
+        const base = resolveBaseOrigin(req, customOrigin);
+        const tok = machine.qr_token || '';
+        return `${base}/segregados/qr/${encodeURIComponent(machine.seg_code)}?k=${encodeURIComponent(tok)}`;
+    }
+
+    async function generateQrSvgString(urlText) {
+        return QRCode.toString(urlText, {
+            type: 'svg',
+            margin: 1,
+            errorCorrectionLevel: 'M',
+            color: { dark: '#0f172a', light: '#ffffff' }
+        });
+    }
+
+    async function ensureAllMachinesHaveQrTokens() {
+        try {
+            const missing = await sAll(`SELECT id FROM segregated_machines WHERE qr_token IS NULL OR TRIM(qr_token) = ''`);
+            for (const row of missing) {
+                await sRun(`UPDATE segregated_machines SET qr_token = ? WHERE id = ?`, [generateQrToken(), row.id]);
+            }
+        } catch (err) {
+            console.warn('[SEGREGADOS QR TOKEN BACKFILL WARN]:', err.message);
+        }
+    }
+
+    async function seedInitialTechniciansAndLaborRate() {
+        try {
+            const now = new Date().toISOString();
+            const rateRow = await sGet(`SELECT meta_val FROM segregated_meta WHERE meta_key = 'labor_hourly_rate_brl'`);
+            if (!rateRow) {
+                await sRun(
+                    `INSERT OR REPLACE INTO segregated_meta (meta_key, meta_val, updated_at) VALUES ('labor_hourly_rate_brl', ?, ?)`,
+                    [String(DEFAULT_LABOR_HOURLY_RATE_BRL.toFixed(2)), now]
+                );
+            }
+
+            const alreadyTechs = await sGet(`SELECT meta_val FROM segregated_meta WHERE meta_key = 'seed_technicians_v1'`);
+            if (!alreadyTechs || alreadyTechs.meta_val !== '1') {
+                const initialTechs = [
+                    { short_name: 'Giovane Amarante', full_name: 'Giovane Amarante de Sousa Silva', cpf_pin: '4346', role_title: 'Técnico / Oficina' },
+                    { short_name: 'Helison Silva', full_name: 'Helison Henrique Silva', cpf_pin: '3687', role_title: 'Técnico / Oficina' },
+                    { short_name: 'Jonathas Martins', full_name: 'Jonathas Martins Segura', cpf_pin: '3128', role_title: 'Técnico / Oficina' },
+                    { short_name: 'Thiago Garcia', full_name: 'Tiago Henrique Santos Garcia', cpf_pin: '3422', role_title: 'Técnico / Oficina' },
+                    { short_name: 'Guilherme Carminato', full_name: 'Guilherme Ribeiro Carminato', cpf_pin: '4842', role_title: 'Técnico / Oficina' },
+                    { short_name: 'Renato Labadessa', full_name: 'Renato Alex Labadessa Junior', cpf_pin: '4956', role_title: 'Técnico / Assistência' },
+                    { short_name: 'Matheus Henrique', full_name: 'Matheus Henrique', cpf_pin: '0966', role_title: 'Técnico / Assistência' },
+                    { short_name: 'Rodrigo Henrique', full_name: 'Rodrigo Henrique Alves de Oliveira', cpf_pin: '3647', role_title: 'Técnico / Oficina' }
+                ];
+                for (const t of initialTechs) {
+                    const exists = await sGet(
+                        `SELECT id FROM segregated_technicians WHERE LOWER(short_name) = LOWER(?) OR LOWER(full_name) = LOWER(?)`,
+                        [t.short_name, t.full_name]
+                    );
+                    if (!exists) {
+                        await sRun(
+                            `INSERT INTO segregated_technicians (short_name, full_name, role_title, cpf_digits, cpf_pin, active, created_by, created_at, updated_at)
+                             VALUES (?, ?, ?, ?, ?, 1, 'sistema', ?, ?)`,
+                            [t.short_name, t.full_name, t.role_title, t.cpf_pin, t.cpf_pin, now, now]
+                        );
+                    }
+                }
+                await sRun(
+                    `INSERT OR REPLACE INTO segregated_meta (meta_key, meta_val, updated_at) VALUES ('seed_technicians_v1', '1', ?)`,
+                    [now]
+                );
+            }
+        } catch (err) {
+            console.error('[SEGREGADOS TECH SEED ERROR]:', err.message);
+        }
+    }
+
     function initSegregatedDatabase() {
         segDb.serialize(() => {
             segDb.run('PRAGMA journal_mode = WAL');
@@ -579,6 +692,7 @@ module.exports = function registerSegregatedModule({
                 eta_date TEXT,
                 priority TEXT DEFAULT 'NORMAL',
                 notes TEXT,
+                qr_token TEXT,
                 stage_entry_at TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
@@ -586,7 +700,7 @@ module.exports = function registerSegregatedModule({
             segDb.run(`CREATE INDEX IF NOT EXISTS idx_seg_stage ON segregated_machines(stage)`);
             segDb.run(`CREATE INDEX IF NOT EXISTS idx_seg_sku ON segregated_machines(erp_sku)`);
 
-            // Migrações idempotentes para bancos já existentes (Avaliação Patrícia: Máquina Nova vs Show Room Local 0014)
+            // Migrações idempotentes para bancos já existentes (Avaliação Patrícia: Máquina Nova vs Show Room Local 0014 + QR Token)
             segDb.run(`ALTER TABLE segregated_machines ADD COLUMN release_destination TEXT`, () => {});
             segDb.run(`ALTER TABLE segregated_machines ADD COLUMN release_condition_notes TEXT`, () => {});
             segDb.run(`ALTER TABLE segregated_machines ADD COLUMN qty_recovered_new REAL NOT NULL DEFAULT 0`, () => {});
@@ -594,6 +708,44 @@ module.exports = function registerSegregatedModule({
             segDb.run(`ALTER TABLE segregated_machines ADD COLUMN recovered_new_brl REAL NOT NULL DEFAULT 0`, () => {});
             segDb.run(`ALTER TABLE segregated_machines ADD COLUMN recovered_showroom_brl REAL NOT NULL DEFAULT 0`, () => {});
             segDb.run(`ALTER TABLE segregated_machines ADD COLUMN auto_order_on_approve INTEGER NOT NULL DEFAULT 1`, () => {});
+            segDb.run(`ALTER TABLE segregated_machines ADD COLUMN qr_token TEXT`, () => {});
+
+            segDb.run(`CREATE TABLE IF NOT EXISTS segregated_technicians (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                short_name TEXT NOT NULL,
+                full_name TEXT NOT NULL,
+                role_title TEXT DEFAULT 'Técnico / Oficina',
+                cpf_digits TEXT,
+                cpf_pin TEXT NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1,
+                created_by TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )`);
+
+            segDb.run(`CREATE TABLE IF NOT EXISTS segregated_work_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                machine_id INTEGER NOT NULL,
+                technician_id INTEGER NOT NULL,
+                technician_name TEXT NOT NULL,
+                activity_type TEXT NOT NULL DEFAULT 'MONTAGEM_RECOMPOSICAO',
+                status TEXT NOT NULL DEFAULT 'EM_ANDAMENTO',
+                started_at TEXT NOT NULL,
+                ended_at TEXT,
+                duration_seconds INTEGER NOT NULL DEFAULT 0,
+                hourly_rate_brl REAL NOT NULL DEFAULT 37.0,
+                labor_cost_brl REAL NOT NULL DEFAULT 0,
+                source TEXT DEFAULT 'QR_CODE',
+                notes TEXT,
+                edited_by TEXT,
+                edited_at TEXT,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(machine_id) REFERENCES segregated_machines(id) ON DELETE CASCADE,
+                FOREIGN KEY(technician_id) REFERENCES segregated_technicians(id)
+            )`);
+            segDb.run(`CREATE INDEX IF NOT EXISTS idx_seg_wl_mach ON segregated_work_logs(machine_id)`);
+            segDb.run(`CREATE INDEX IF NOT EXISTS idx_seg_wl_tech ON segregated_work_logs(technician_id)`);
+            segDb.run(`CREATE INDEX IF NOT EXISTS idx_seg_wl_status ON segregated_work_logs(status)`);
 
             segDb.run(`CREATE TABLE IF NOT EXISTS segregated_releases (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -658,8 +810,10 @@ module.exports = function registerSegregatedModule({
                 meta_key TEXT PRIMARY KEY,
                 meta_val TEXT,
                 updated_at TEXT NOT NULL
-            )`, () => {
-                seedInitialLocal0013IfNeeded();
+            )`, async () => {
+                await seedInitialLocal0013IfNeeded();
+                await ensureAllMachinesHaveQrTokens();
+                await seedInitialTechniciansAndLaborRate();
             });
         });
 
@@ -903,6 +1057,52 @@ module.exports = function registerSegregatedModule({
         });
     }
 
+    async function ensureMachineQrToken(machine) {
+        if (!machine) return '';
+        if (machine.qr_token && String(machine.qr_token).trim()) {
+            return String(machine.qr_token).trim();
+        }
+        const tok = generateQrToken();
+        await sRun(`UPDATE segregated_machines SET qr_token = ? WHERE id = ?`, [tok, machine.id]);
+        machine.qr_token = tok;
+        return tok;
+    }
+
+    function formatDurationHuman(sec) {
+        const total = Math.max(0, Math.floor(Number(sec) || 0));
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        if (h > 0) return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
+        if (m > 0) return `${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+        return `${s}s`;
+    }
+
+    // Proteção leve anti-tentativa de adivinhação de CPF PIN na rota pública do QR Code
+    const qrPinFailuresByIp = new Map();
+    function checkQrPinRateLimit(ip) {
+        const nowMs = Date.now();
+        const rec = qrPinFailuresByIp.get(ip);
+        if (!rec) return true;
+        if (nowMs - rec.windowStart > 60 * 1000) {
+            qrPinFailuresByIp.delete(ip);
+            return true;
+        }
+        return rec.count < 10;
+    }
+    function recordQrPinFailure(ip) {
+        const nowMs = Date.now();
+        const rec = qrPinFailuresByIp.get(ip);
+        if (!rec || (nowMs - rec.windowStart > 60 * 1000)) {
+            qrPinFailuresByIp.set(ip, { count: 1, windowStart: nowMs });
+        } else {
+            rec.count += 1;
+        }
+    }
+    function clearQrPinFailures(ip) {
+        qrPinFailuresByIp.delete(ip);
+    }
+
     // Servir a SPA /segregados sempre sem cache
     app.get('/segregados', (req, res) => {
         res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -911,8 +1111,334 @@ module.exports = function registerSegregatedModule({
         res.sendFile(path.join(__dirname, 'segregados.html'));
     });
 
-    const router = express.Router();
+    // Servir a Página Mobile Simples do Técnico via QR Code (/segregados/qr/:segCode?k=...)
+    app.get('/segregados/qr/:segCode', (req, res) => {
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.set('Pragma', 'no-cache');
+        res.set('Expires', '0');
+        res.sendFile(path.join(__dirname, 'segregados-qr.html'));
+    });
+
     const asyncSafe = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+    // =========================================================================
+    // ROTAS PÚBLICAS DO QR CODE (OFICINA / CELULAR DO TÉCNICO — SEM EXPOR R$)
+    // =========================================================================
+    const publicQrRouter = express.Router();
+
+    publicQrRouter.get('/:segCode', asyncSafe(async (req, res) => {
+        const segCode = String(req.params.segCode || '').trim().toUpperCase();
+        const k = String(req.query.k || '').trim();
+        const machine = await sGet(`SELECT * FROM segregated_machines WHERE UPPER(seg_code) = ?`, [segCode]);
+        if (!machine) {
+            return res.status(404).json({ error: 'Máquina não encontrada neste QR Code.' });
+        }
+        const validToken = await ensureMachineQrToken(machine);
+        if (!k || k !== validToken) {
+            return res.status(403).json({ error: 'Chave do QR Code inválida ou antiga. Solicite a reimpressão da etiqueta ao Estoque.' });
+        }
+
+        const missingParts = await sAll(
+            `SELECT id, part_name_pt, part_erp_sku, qty, unit, part_status
+             FROM segregated_missing_parts WHERE machine_id = ? ORDER BY id ASC`,
+            [machine.id]
+        );
+        const rawLogs = await sAll(
+            `SELECT id, technician_id, technician_name, activity_type, status, started_at, ended_at, duration_seconds, notes
+             FROM segregated_work_logs WHERE machine_id = ? ORDER BY id DESC`,
+            [machine.id]
+        );
+        const technicians = await sAll(
+            `SELECT id, short_name, full_name, role_title
+             FROM segregated_technicians WHERE active = 1 ORDER BY short_name ASC`
+        );
+
+        const nowMs = Date.now();
+        const activeTimers = [];
+        const recentCompleted = [];
+        let totalMachineSeconds = 0;
+
+        rawLogs.forEach((l) => {
+            if (l.status === 'EM_ANDAMENTO') {
+                const elapsed = Math.max(0, Math.floor((nowMs - Date.parse(l.started_at)) / 1000));
+                totalMachineSeconds += elapsed;
+                activeTimers.push({
+                    id: l.id,
+                    technician_id: l.technician_id,
+                    technician_name: l.technician_name,
+                    activity_type: l.activity_type,
+                    activity_label: getActivityLabel(l.activity_type),
+                    started_at: l.started_at,
+                    elapsed_seconds: elapsed
+                });
+            } else {
+                const dur = Math.max(0, parseInt(l.duration_seconds, 10) || 0);
+                totalMachineSeconds += dur;
+                if (recentCompleted.length < 8) {
+                    recentCompleted.push({
+                        id: l.id,
+                        technician_name: l.technician_name,
+                        activity_type: l.activity_type,
+                        activity_label: getActivityLabel(l.activity_type),
+                        started_at: l.started_at,
+                        ended_at: l.ended_at,
+                        duration_seconds: dur,
+                        notes: l.notes || ''
+                    });
+                }
+            }
+        });
+
+        res.json({
+            server_now: new Date(nowMs).toISOString(),
+            machine: {
+                id: machine.id,
+                seg_code: machine.seg_code,
+                stage: machine.stage,
+                erp_sku: machine.erp_sku,
+                machine_name: machine.machine_name,
+                vendor_model: machine.vendor_model || '',
+                manufacturer: machine.manufacturer || '',
+                serial_number: machine.serial_number || '',
+                shelf_address: machine.shelf_address || '',
+                qty_segregated: machine.qty_segregated,
+                workshop_ready_at: machine.workshop_ready_at || null,
+                workshop_ready_by: machine.workshop_ready_by || null
+            },
+            missing_parts: missingParts,
+            technicians,
+            active_timers: activeTimers,
+            recent_logs: recentCompleted,
+            total_machine_seconds: totalMachineSeconds
+        });
+    }));
+
+    publicQrRouter.post('/:segCode/start', asyncSafe(async (req, res) => {
+        const ip = req.ip || 'unknown';
+        if (!checkQrPinRateLimit(ip)) {
+            return res.status(429).json({ error: 'Muitas tentativas incorretas de CPF. Aguarde 1 minuto e tente novamente.' });
+        }
+
+        const segCode = String(req.params.segCode || '').trim().toUpperCase();
+        const {
+            k = '',
+            technician_id,
+            cpf_pin = '',
+            activity_type = 'MONTAGEM_RECOMPOSICAO',
+            notes = '',
+            auto_close_previous = false
+        } = req.body || {};
+
+        const machine = await sGet(`SELECT * FROM segregated_machines WHERE UPPER(seg_code) = ?`, [segCode]);
+        if (!machine) return res.status(404).json({ error: 'Máquina não encontrada.' });
+        const validToken = await ensureMachineQrToken(machine);
+        if (!k || String(k).trim() !== validToken) {
+            return res.status(403).json({ error: 'Chave do QR Code inválida.' });
+        }
+        if (machine.stage === '4_RECOMPOSTA_ESTOQUE' || machine.stage === '5_RECUSADA_CANCELADA') {
+            return res.status(400).json({ error: 'Esta máquina já foi encerrada/liberada do Local 0013.' });
+        }
+
+        const tech = await sGet(`SELECT * FROM segregated_technicians WHERE id = ? AND active = 1`, [technician_id]);
+        if (!tech) return res.status(400).json({ error: 'Selecione um técnico válido na lista.' });
+
+        const cleanPin = String(cpf_pin || '').replace(/\D/g, '').slice(0, 4);
+        if (cleanPin.length !== 4 || cleanPin !== String(tech.cpf_pin).trim()) {
+            recordQrPinFailure(ip);
+            return res.status(401).json({ error: 'Os 4 primeiros dígitos do CPF não conferem para ' + tech.short_name + '.' });
+        }
+        clearQrPinFailures(ip);
+
+        return withMachineLock(machine.id, async () => {
+            // Verifica se o mesmo técnico já está com cronômetro aberto nesta ou em outra máquina
+            const openForTech = await sGet(
+                `SELECT wl.*, sm.seg_code as other_seg_code, sm.machine_name as other_machine_name
+                 FROM segregated_work_logs wl
+                 JOIN segregated_machines sm ON sm.id = wl.machine_id
+                 WHERE wl.technician_id = ? AND wl.status = 'EM_ANDAMENTO'
+                 ORDER BY wl.id DESC LIMIT 1`,
+                [tech.id]
+            );
+
+            const now = new Date().toISOString();
+            const currentRate = await getLaborHourlyRateBrl();
+
+            if (openForTech) {
+                if (Number(openForTech.machine_id) === Number(machine.id)) {
+                    return res.json({
+                        success: true,
+                        already_running: true,
+                        log_id: openForTech.id,
+                        message: `Cronômetro já estava em andamento para ${tech.short_name}.`
+                    });
+                }
+                if (!auto_close_previous) {
+                    return res.status(409).json({
+                        error: `${tech.short_name}, você ainda está com horas abertas na máquina ${openForTech.other_seg_code} (${openForTech.other_machine_name}). Deseja encerrar aquela máquina agora e iniciar esta?`,
+                        can_auto_switch: true,
+                        other_seg_code: openForTech.other_seg_code,
+                        other_machine_name: openForTech.other_machine_name
+                    });
+                }
+                // Auto-fechar o cronômetro anterior do técnico
+                const prevDur = Math.max(1, Math.floor((Date.parse(now) - Date.parse(openForTech.started_at)) / 1000));
+                const prevRate = parseFloat(openForTech.hourly_rate_brl) || currentRate;
+                const prevCost = +((prevDur / 3600) * prevRate).toFixed(2);
+                await sRun(
+                    `UPDATE segregated_work_logs
+                     SET status = 'CONCLUIDO', ended_at = ?, duration_seconds = ?, labor_cost_brl = ?,
+                         notes = COALESCE(NULLIF(notes, ''), 'Encerrado automaticamente ao iniciar ' || ?)
+                     WHERE id = ?`,
+                    [now, prevDur, prevCost, machine.seg_code, openForTech.id]
+                );
+                await sRun(
+                    `INSERT INTO segregated_timeline (machine_id, username, user_display, event_type, message, created_at)
+                     VALUES (?, 'qr_tecnico', ?, 'WORK_STOP', ?, ?)`,
+                    [
+                        openForTech.machine_id,
+                        `${tech.short_name} (QR Code)`,
+                        `⏹️ Apontamento encerrado automaticamente ao iniciar outra máquina (${machine.seg_code}) — Tempo: ${formatDurationHuman(prevDur)}.`,
+                        now
+                    ]
+                );
+            }
+
+            const validAct = LABOR_ACTIVITY_LABELS[activity_type] ? activity_type : 'MONTAGEM_RECOMPOSICAO';
+            const ins = await sRun(
+                `INSERT INTO segregated_work_logs (
+                    machine_id, technician_id, technician_name, activity_type, status,
+                    started_at, duration_seconds, hourly_rate_brl, labor_cost_brl, source, notes, created_at
+                ) VALUES (?, ?, ?, ?, 'EM_ANDAMENTO', ?, 0, ?, 0, 'QR_CODE', ?, ?)`,
+                [machine.id, tech.id, tech.short_name, validAct, now, currentRate, String(notes || '').trim(), now]
+            );
+
+            await sRun(
+                `INSERT INTO segregated_timeline (machine_id, username, user_display, event_type, message, created_at)
+                 VALUES (?, 'qr_tecnico', ?, 'WORK_START', ?, ?)`,
+                [
+                    machine.id,
+                    `${tech.short_name} (QR Code)`,
+                    `▶️ Iniciou horas via QR Code — Atividade: ${getActivityLabel(validAct)}.`,
+                    now
+                ]
+            );
+
+            return res.json({
+                success: true,
+                log_id: ins.lastID,
+                started_at: now,
+                technician_name: tech.short_name,
+                activity_label: getActivityLabel(validAct)
+            });
+        });
+    }));
+
+    publicQrRouter.post('/:segCode/stop', asyncSafe(async (req, res) => {
+        const ip = req.ip || 'unknown';
+        if (!checkQrPinRateLimit(ip)) {
+            return res.status(429).json({ error: 'Muitas tentativas incorretas de CPF. Aguarde 1 minuto e tente novamente.' });
+        }
+
+        const segCode = String(req.params.segCode || '').trim().toUpperCase();
+        const {
+            k = '',
+            log_id,
+            technician_id,
+            cpf_pin = '',
+            notes = '',
+            mark_machine_ready = false
+        } = req.body || {};
+
+        const machine = await sGet(`SELECT * FROM segregated_machines WHERE UPPER(seg_code) = ?`, [segCode]);
+        if (!machine) return res.status(404).json({ error: 'Máquina não encontrada.' });
+        const validToken = await ensureMachineQrToken(machine);
+        if (!k || String(k).trim() !== validToken) {
+            return res.status(403).json({ error: 'Chave do QR Code inválida.' });
+        }
+
+        return withMachineLock(machine.id, async () => {
+            const activeLog = log_id
+                ? await sGet(`SELECT * FROM segregated_work_logs WHERE id = ? AND machine_id = ? AND status = 'EM_ANDAMENTO'`, [log_id, machine.id])
+                : await sGet(`SELECT * FROM segregated_work_logs WHERE technician_id = ? AND machine_id = ? AND status = 'EM_ANDAMENTO' ORDER BY id DESC LIMIT 1`, [technician_id, machine.id]);
+
+            if (!activeLog) {
+                return res.status(400).json({ error: 'Nenhum cronômetro em andamento foi encontrado para encerrar nesta máquina.' });
+            }
+
+            const tech = await sGet(`SELECT * FROM segregated_technicians WHERE id = ?`, [activeLog.technician_id]);
+            if (!tech) return res.status(400).json({ error: 'Cadastro do técnico não encontrado.' });
+
+            const cleanPin = String(cpf_pin || '').replace(/\D/g, '').slice(0, 4);
+            if (cleanPin.length !== 4 || cleanPin !== String(tech.cpf_pin).trim()) {
+                recordQrPinFailure(ip);
+                return res.status(401).json({ error: 'Os 4 primeiros dígitos do CPF não conferem para ' + tech.short_name + '.' });
+            }
+            clearQrPinFailures(ip);
+
+            const now = new Date().toISOString();
+            const durSec = Math.max(1, Math.floor((Date.parse(now) - Date.parse(activeLog.started_at)) / 1000));
+            const rate = parseFloat(activeLog.hourly_rate_brl) || (await getLaborHourlyRateBrl());
+            const costBrl = +((durSec / 3600) * rate).toFixed(2);
+            const cleanNotes = String(notes || activeLog.notes || '').trim();
+
+            await sRun(
+                `UPDATE segregated_work_logs
+                 SET status = 'CONCLUIDO', ended_at = ?, duration_seconds = ?, labor_cost_brl = ?, notes = ?
+                 WHERE id = ?`,
+                [now, durSec, costBrl, cleanNotes, activeLog.id]
+            );
+
+            await sRun(
+                `INSERT INTO segregated_timeline (machine_id, username, user_display, event_type, message, created_at)
+                 VALUES (?, 'qr_tecnico', ?, 'WORK_STOP', ?, ?)`,
+                [
+                    machine.id,
+                    `${tech.short_name} (QR Code)`,
+                    `⏹️ Finalizou horas via QR Code (${getActivityLabel(activeLog.activity_type)}) — Tempo trabalhado: ${formatDurationHuman(durSec)}${cleanNotes ? ' • Obs: ' + cleanNotes : ''}.`,
+                    now
+                ]
+            );
+
+            if (mark_machine_ready && machine.stage !== '4_RECOMPOSTA_ESTOQUE') {
+                const nextStage = (machine.stage === '1_DIAGNOSTICO_PECAS' || machine.stage === '2_AGUARDANDO_CHEGADA')
+                    ? '3_PECA_NA_CASA_OFICINA'
+                    : machine.stage;
+                await sRun(
+                    `UPDATE segregated_machines
+                     SET stage = ?, workshop_ready_by = ?, workshop_ready_at = ?, workshop_notes = ?, updated_at = ?
+                     WHERE id = ?`,
+                    [nextStage, `${tech.short_name} (QR Code)`, now, cleanNotes || 'Remontada e testada OK (via QR Code)', now, machine.id]
+                );
+                await sRun(
+                    `UPDATE segregated_missing_parts
+                     SET part_status = 'INSTALADA_OK', installed_by = COALESCE(installed_by, ?), installed_at = COALESCE(installed_at, ?)
+                     WHERE machine_id = ?`,
+                    [tech.short_name, now, machine.id]
+                );
+                await sRun(
+                    `INSERT INTO segregated_timeline (machine_id, username, user_display, event_type, message, created_at)
+                     VALUES (?, 'qr_tecnico', ?, 'WORKSHOP_DONE', ?, ?)`,
+                    [
+                        machine.id,
+                        `${tech.short_name} (QR Code)`,
+                        `🔧 Máquina marcada como Remontada & Testada OK via QR Code! Aguardando avaliação final de Patrícia / Márcio (Nova vs Show Room 0014).`,
+                        now
+                    ]
+                );
+            }
+
+            return res.json({
+                success: true,
+                duration_seconds: durSec,
+                duration_human: formatDurationHuman(durSec),
+                marked_ready: !!mark_machine_ready
+            });
+        });
+    }));
+
+    app.use('/api/segregated/public/qr', publicQrRouter);
+
+    const router = express.Router();
 
     // Guard consistente com configureRoleBasedMenus (bloqueia perfil RH sem acesso operacional fabril)
     router.use(authenticateToken, (req, res, next) => {
@@ -1018,21 +1544,79 @@ module.exports = function registerSegregatedModule({
         res.json(list || []);
     }));
 
-    // 5. Dashboard Completo (Cards + Peças Faltantes + KPIs + Curva ABC)
+    // 5. Dashboard Completo (Cards + Peças Faltantes + Horas Técnicas + KPIs + Curva ABC)
     router.get('/dashboard', authenticateToken, asyncSafe(async (req, res) => {
+        await ensureAllMachinesHaveQrTokens();
         const machines = await sAll(
             `SELECT * FROM segregated_machines ORDER BY total_cost_brl DESC, id ASC`
         );
         const allParts = await sAll(
             `SELECT * FROM segregated_missing_parts ORDER BY id ASC`
         );
+        const allWorkLogs = await sAll(
+            `SELECT * FROM segregated_work_logs ORDER BY id DESC`
+        );
 
         await syncLivePartsStatusForMachines(machines);
+
+        const canAuth = await canAuthorizeSegregation(req.user);
+        const currentHourlyRate = await getLaborHourlyRateBrl();
+        const nowMs = Date.now();
+        const OVERTIME_THRESHOLD_SEC = 10 * 3600; // >10h seguidas = alerta de possível esquecimento de parada
 
         const partsByMachine = {};
         allParts.forEach((p) => {
             if (!partsByMachine[p.machine_id]) partsByMachine[p.machine_id] = [];
             partsByMachine[p.machine_id].push(p);
+        });
+
+        const logsByMachine = {};
+        let globalActiveTimersCount = 0;
+        let globalLaborSeconds = 0;
+        let globalLaborCostBrl = 0;
+        let globalOvertimeAlerts = 0;
+
+        allWorkLogs.forEach((wl) => {
+            if (!logsByMachine[wl.machine_id]) {
+                logsByMachine[wl.machine_id] = { active_timers: [], count: 0, total_sec: 0, total_cost: 0, overtime: false };
+            }
+            const bucket = logsByMachine[wl.machine_id];
+            bucket.count += 1;
+            const rate = parseFloat(wl.hourly_rate_brl) || currentHourlyRate;
+            if (wl.status === 'EM_ANDAMENTO') {
+                const elapsed = Math.max(0, Math.floor((nowMs - Date.parse(wl.started_at)) / 1000));
+                const liveCost = (elapsed / 3600) * rate;
+                bucket.total_sec += elapsed;
+                bucket.total_cost += liveCost;
+                if (elapsed > OVERTIME_THRESHOLD_SEC) {
+                    bucket.overtime = true;
+                    globalOvertimeAlerts += 1;
+                }
+                bucket.active_timers.push({
+                    id: wl.id,
+                    technician_id: wl.technician_id,
+                    technician_name: wl.technician_name,
+                    activity_type: wl.activity_type,
+                    activity_label: getActivityLabel(wl.activity_type),
+                    started_at: wl.started_at,
+                    elapsed_seconds: elapsed,
+                    is_overtime: elapsed > OVERTIME_THRESHOLD_SEC
+                });
+                globalActiveTimersCount += 1;
+                globalLaborSeconds += elapsed;
+                globalLaborCostBrl += liveCost;
+            } else {
+                const dur = Math.max(0, parseInt(wl.duration_seconds, 10) || 0);
+                const cost = parseFloat(wl.labor_cost_brl) || ((dur / 3600) * rate);
+                bucket.total_sec += dur;
+                bucket.total_cost += cost;
+                if (dur > OVERTIME_THRESHOLD_SEC) {
+                    bucket.overtime = true;
+                    globalOvertimeAlerts += 1;
+                }
+                globalLaborSeconds += dur;
+                globalLaborCostBrl += cost;
+            }
         });
 
         let activeUnits = 0;
@@ -1059,6 +1643,13 @@ module.exports = function registerSegregatedModule({
             m.missing_parts_installed = m.missing_parts.filter(p => p.part_status === 'INSTALADA_OK').length;
             m.missing_parts_unpurchased = m.missing_parts.filter(p => p.part_status === 'FALTA_COMPRAR').length;
             m.has_pending_extra_auth = m.missing_parts.some(p => p.part_status === 'AGUARDANDO_AUTORIZACAO');
+
+            const lb = logsByMachine[m.id] || { active_timers: [], count: 0, total_sec: 0, total_cost: 0, overtime: false };
+            m.active_timers = lb.active_timers;
+            m.work_logs_count = lb.count;
+            m.total_labor_seconds = lb.total_sec;
+            m.has_overtime_alert = lb.overtime;
+            m.total_labor_cost_brl = canAuth ? +lb.total_cost.toFixed(2) : null;
 
             recoveredUnits += parseFloat(m.qty_recovered) || 0;
             recoveredValueBrl += parseFloat(m.recovered_value_brl) || 0;
@@ -1098,7 +1689,6 @@ module.exports = function registerSegregatedModule({
         });
 
         await refreshCachedSkuSegregatedMap();
-        const canAuth = await canAuthorizeSegregation(req.user);
 
         res.json({
             machines,
@@ -1118,11 +1708,17 @@ module.exports = function registerSegregatedModule({
                 unpurchased_parts_cards: unpurchasedPartsCards,
                 awaiting_arrival_cards: awaitingArrivalCards,
                 ready_workshop_cards: readyWorkshopCards,
-                pending_patricia_release: pendingPatriciaRelease
+                pending_patricia_release: pendingPatriciaRelease,
+                active_timers_count: globalActiveTimersCount,
+                total_labor_seconds: globalLaborSeconds,
+                overtime_alerts_count: globalOvertimeAlerts,
+                total_labor_cost_brl: canAuth ? +globalLaborCostBrl.toFixed(2) : null,
+                labor_hourly_rate_brl: canAuth ? currentHourlyRate : null
             },
             manufacturers: Object.values(manufacturerSummary).sort((a, b) => b.value_brl - a.value_brl || b.units - a.units),
             permissions: {
                 can_authorize: canAuth,
+                can_view_labor_costs: canAuth,
                 is_patricia: isPatriciaUser(req.user),
                 is_marcio: isMarcioUser(req.user),
                 is_master_admin: isMasterAdminUser(req.user)
@@ -1130,24 +1726,75 @@ module.exports = function registerSegregatedModule({
         });
     }));
 
-    // 6. Detalhes Completos de uma Máquina Segregada
+    // 6. Detalhes Completos de uma Máquina Segregada (inclui QR Code Vetorial & Horas Técnicas)
     router.get('/machines/:id', authenticateToken, asyncSafe(async (req, res) => {
         const machine = await sGet('SELECT * FROM segregated_machines WHERE id = ?', [req.params.id]);
         if (!machine) return res.status(404).json({ error: 'Máquina segregada não encontrada.' });
 
+        await ensureMachineQrToken(machine);
         await syncLivePartsStatusForMachines([machine]);
         const missingParts = await sAll('SELECT * FROM segregated_missing_parts WHERE machine_id = ? ORDER BY id ASC', [machine.id]);
         const releases = await sAll('SELECT * FROM segregated_releases WHERE machine_id = ? ORDER BY id DESC', [machine.id]);
         const timeline = await sAll('SELECT * FROM segregated_timeline WHERE machine_id = ? ORDER BY id DESC', [machine.id]);
+        const rawLogs = await sAll('SELECT * FROM segregated_work_logs WHERE machine_id = ? ORDER BY id DESC', [machine.id]);
         const canAuth = await canAuthorizeSegregation(req.user);
+        const currentRate = await getLaborHourlyRateBrl();
+        const nowMs = Date.now();
+
+        let totalLaborSeconds = 0;
+        let totalLaborCostBrl = 0;
+        const workLogs = rawLogs.map((wl) => {
+            const isRunning = wl.status === 'EM_ANDAMENTO';
+            const dur = isRunning
+                ? Math.max(0, Math.floor((nowMs - Date.parse(wl.started_at)) / 1000))
+                : Math.max(0, parseInt(wl.duration_seconds, 10) || 0);
+            const rate = parseFloat(wl.hourly_rate_brl) || currentRate;
+            const cost = isRunning ? +((dur / 3600) * rate).toFixed(2) : +(parseFloat(wl.labor_cost_brl) || ((dur / 3600) * rate)).toFixed(2);
+            totalLaborSeconds += dur;
+            totalLaborCostBrl += cost;
+            return {
+                id: wl.id,
+                machine_id: wl.machine_id,
+                technician_id: wl.technician_id,
+                technician_name: wl.technician_name,
+                activity_type: wl.activity_type,
+                activity_label: getActivityLabel(wl.activity_type),
+                status: wl.status,
+                started_at: wl.started_at,
+                ended_at: wl.ended_at,
+                duration_seconds: dur,
+                is_overtime: dur > 10 * 3600,
+                source: wl.source,
+                notes: wl.notes || '',
+                edited_by: wl.edited_by || null,
+                edited_at: wl.edited_at || null,
+                hourly_rate_brl: canAuth ? rate : null,
+                labor_cost_brl: canAuth ? cost : null
+            };
+        });
+
+        const qrUrl = buildMachineQrUrl(req, machine, req.query.origin);
+        const qrSvg = await generateQrSvgString(qrUrl);
 
         res.json({
             machine,
             missing_parts: missingParts,
             releases,
             timeline,
+            work_logs: workLogs,
+            labor_summary: {
+                total_seconds: totalLaborSeconds,
+                total_cost_brl: canAuth ? +totalLaborCostBrl.toFixed(2) : null,
+                hourly_rate_brl: canAuth ? currentRate : null
+            },
+            qr: {
+                url: qrUrl,
+                svg: qrSvg,
+                token: machine.qr_token
+            },
             permissions: {
                 can_authorize: canAuth,
+                can_view_labor_costs: canAuth,
                 is_patricia: isPatriciaUser(req.user),
                 is_marcio: isMarcioUser(req.user),
                 is_master_admin: isMasterAdminUser(req.user)
@@ -2103,6 +2750,577 @@ module.exports = function registerSegregatedModule({
             [JSON.stringify(clean), new Date().toISOString()]
         );
         res.json({ success: true, extra_authorizers: clean });
+    }));
+
+    // =========================================================================
+    // 21-29. GESTÃO DE TÉCNICOS, HORAS TRABALHADAS (R$ 37,00/H), QR LOTE & RELATÓRIOS
+    // =========================================================================
+
+    // 21. Listar Técnicos Cadastrados & Custo/Hora Vigente
+    router.get('/technicians', authenticateToken, asyncSafe(async (req, res) => {
+        const canAuth = await canAuthorizeSegregation(req.user);
+        const rows = await sAll(`SELECT * FROM segregated_technicians ORDER BY active DESC, short_name ASC`);
+        const rate = await getLaborHourlyRateBrl();
+
+        const technicians = rows.map((t) => ({
+            id: t.id,
+            short_name: t.short_name,
+            full_name: t.full_name,
+            role_title: t.role_title || 'Técnico / Oficina',
+            active: Number(t.active) === 1,
+            cpf_pin: canAuth ? t.cpf_pin : undefined,
+            created_at: t.created_at,
+            updated_at: t.updated_at
+        }));
+
+        res.json({
+            technicians,
+            labor_hourly_rate_brl: canAuth ? rate : null,
+            can_manage: canAuth
+        });
+    }));
+
+    // 22. Cadastrar Novo Técnico (Exclusivo Patrícia, Márcio e Gilson/Admin)
+    router.post('/technicians', authenticateToken, asyncSafe(async (req, res) => {
+        if (!(await canAuthorizeSegregation(req.user))) {
+            return res.status(403).json({ error: 'Somente Patrícia, Márcio Floriano ou Diretoria/Admin podem cadastrar técnicos.' });
+        }
+        const { short_name = '', full_name = '', role_title = 'Técnico / Oficina', cpf = '' } = req.body || {};
+        const cleanFull = String(full_name || short_name || '').trim();
+        const cleanShort = String(short_name || cleanFull.split(/\s+/).slice(0, 2).join(' ')).trim();
+        const digits = String(cpf || '').replace(/\D/g, '');
+
+        if (!cleanShort || !cleanFull) {
+            return res.status(400).json({ error: 'Informe o nome do técnico.' });
+        }
+        if (digits.length < 4) {
+            return res.status(400).json({ error: 'Informe o CPF ou ao menos os 4 primeiros dígitos do CPF do técnico.' });
+        }
+        const pin4 = digits.slice(0, 4);
+        const now = new Date().toISOString();
+
+        const ins = await sRun(
+            `INSERT INTO segregated_technicians (short_name, full_name, role_title, cpf_digits, cpf_pin, active, created_by, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+            [cleanShort, cleanFull, String(role_title || 'Técnico / Oficina').trim(), digits, pin4, req.user.username, now, now]
+        );
+        const created = await sGet(`SELECT * FROM segregated_technicians WHERE id = ?`, [ins.lastID]);
+        res.json({ success: true, technician: created });
+    }));
+
+    // 23. Editar / Ativar / Inativar Técnico (Exclusivo Patrícia, Márcio e Gilson/Admin)
+    router.put('/technicians/:id', authenticateToken, asyncSafe(async (req, res) => {
+        if (!(await canAuthorizeSegregation(req.user))) {
+            return res.status(403).json({ error: 'Somente Patrícia, Márcio Floriano ou Diretoria/Admin podem editar técnicos.' });
+        }
+        const tech = await sGet(`SELECT * FROM segregated_technicians WHERE id = ?`, [req.params.id]);
+        if (!tech) return res.status(404).json({ error: 'Técnico não encontrado.' });
+
+        const { short_name, full_name, role_title, cpf, active } = req.body || {};
+        const nextShort = short_name !== undefined ? String(short_name).trim() : tech.short_name;
+        const nextFull = full_name !== undefined ? String(full_name).trim() : tech.full_name;
+        const nextRole = role_title !== undefined ? String(role_title).trim() : tech.role_title;
+        const nextActive = active !== undefined ? (active ? 1 : 0) : tech.active;
+
+        let nextDigits = tech.cpf_digits;
+        let nextPin = tech.cpf_pin;
+        if (cpf !== undefined && String(cpf).trim() !== '') {
+            const digits = String(cpf).replace(/\D/g, '');
+            if (digits.length < 4) {
+                return res.status(400).json({ error: 'O CPF/PIN precisa ter ao menos 4 dígitos numéricos.' });
+            }
+            nextDigits = digits;
+            nextPin = digits.slice(0, 4);
+        }
+
+        const now = new Date().toISOString();
+        await sRun(
+            `UPDATE segregated_technicians
+             SET short_name = ?, full_name = ?, role_title = ?, cpf_digits = ?, cpf_pin = ?, active = ?, updated_at = ?
+             WHERE id = ?`,
+            [nextShort || tech.short_name, nextFull || tech.full_name, nextRole || 'Técnico / Oficina', nextDigits, nextPin, nextActive, now, tech.id]
+        );
+        res.json({ success: true });
+    }));
+
+    // 24. Atualizar Valor da Hora Técnica (Padrão R$ 37,00/h — Exclusivo Patrícia, Márcio e Gilson/Admin)
+    router.put('/labor-settings', authenticateToken, asyncSafe(async (req, res) => {
+        if (!(await canAuthorizeSegregation(req.user))) {
+            return res.status(403).json({ error: 'Somente Patrícia, Márcio Floriano ou Diretoria/Admin podem alterar o custo/hora.' });
+        }
+        const rate = parseLocalizedNumber(req.body && req.body.hourly_rate_brl);
+        if (rate <= 0 || rate > 2000) {
+            return res.status(400).json({ error: 'Informe um valor de custo/hora válido (ex: 37,00).' });
+        }
+        const cleanRate = +rate.toFixed(2);
+        await sRun(
+            `INSERT OR REPLACE INTO segregated_meta (meta_key, meta_val, updated_at) VALUES ('labor_hourly_rate_brl', ?, ?)`,
+            [String(cleanRate.toFixed(2)), new Date().toISOString()]
+        );
+        res.json({ success: true, hourly_rate_brl: cleanRate });
+    }));
+
+    // 25. Lançar Apontamento Manual de Horas em uma Máquina (Patrícia / Márcio / Admin)
+    router.post('/machines/:id/work-logs', authenticateToken, asyncSafe(async (req, res) => {
+        if (!(await canAuthorizeSegregation(req.user))) {
+            return res.status(403).json({ error: 'Somente Patrícia, Márcio Floriano ou Admin podem lançar apontamentos manuais.' });
+        }
+        const machine = await sGet(`SELECT * FROM segregated_machines WHERE id = ?`, [req.params.id]);
+        if (!machine) return res.status(404).json({ error: 'Máquina não encontrada.' });
+
+        const {
+            technician_id,
+            activity_type = 'MONTAGEM_RECOMPOSICAO',
+            started_at,
+            ended_at,
+            duration_minutes,
+            notes = ''
+        } = req.body || {};
+
+        const tech = await sGet(`SELECT * FROM segregated_technicians WHERE id = ?`, [technician_id]);
+        if (!tech) return res.status(400).json({ error: 'Selecione um técnico válido.' });
+
+        let startIso = '';
+        let endIso = '';
+        let durSec = 0;
+
+        if (started_at && ended_at) {
+            const sMs = Date.parse(started_at);
+            const eMs = Date.parse(ended_at);
+            if (isNaN(sMs) || isNaN(eMs) || eMs <= sMs) {
+                return res.status(400).json({ error: 'Horário final deve ser maior que o horário inicial.' });
+            }
+            startIso = new Date(sMs).toISOString();
+            endIso = new Date(eMs).toISOString();
+            durSec = Math.max(60, Math.floor((eMs - sMs) / 1000));
+        } else {
+            const mins = parseFloat(duration_minutes);
+            if (isNaN(mins) || mins <= 0) {
+                return res.status(400).json({ error: 'Informe a duração em minutos (ou início e fim).' });
+            }
+            durSec = Math.max(60, Math.round(mins * 60));
+            const baseEnd = ended_at && !isNaN(Date.parse(ended_at)) ? Date.parse(ended_at) : Date.now();
+            endIso = new Date(baseEnd).toISOString();
+            startIso = new Date(baseEnd - durSec * 1000).toISOString();
+        }
+
+        const rate = await getLaborHourlyRateBrl();
+        const costBrl = +((durSec / 3600) * rate).toFixed(2);
+        const now = new Date().toISOString();
+        const validAct = LABOR_ACTIVITY_LABELS[activity_type] ? activity_type : 'MONTAGEM_RECOMPOSICAO';
+
+        await sRun(
+            `INSERT INTO segregated_work_logs (
+                machine_id, technician_id, technician_name, activity_type, status,
+                started_at, ended_at, duration_seconds, hourly_rate_brl, labor_cost_brl,
+                source, notes, edited_by, edited_at, created_at
+            ) VALUES (?, ?, ?, ?, 'CONCLUIDO', ?, ?, ?, ?, ?, 'ADMIN_MANUAL', ?, ?, ?, ?)`,
+            [
+                machine.id,
+                tech.id,
+                tech.short_name,
+                validAct,
+                startIso,
+                endIso,
+                durSec,
+                rate,
+                costBrl,
+                String(notes || '').trim(),
+                getFriendlyUserName(req.user.username),
+                now,
+                now
+            ]
+        );
+
+        await addSegTimeline(
+            machine.id,
+            req.user,
+            'WORK_MANUAL',
+            `⏱️ Apontamento manual registrado para ${tech.short_name} (${getActivityLabel(validAct)}): ${formatDurationHuman(durSec)}${notes ? ' • ' + notes : ''}.`
+        );
+        res.json({ success: true });
+    }));
+
+    // 26. Corrigir / Ajustar / Encerrar Apontamento de Horas (Patrícia / Márcio / Admin)
+    router.put('/work-logs/:logId', authenticateToken, asyncSafe(async (req, res) => {
+        if (!(await canAuthorizeSegregation(req.user))) {
+            return res.status(403).json({ error: 'Somente Patrícia, Márcio Floriano ou Admin podem ajustar apontamentos de horas.' });
+        }
+        const log = await sGet(`SELECT * FROM segregated_work_logs WHERE id = ?`, [req.params.logId]);
+        if (!log) return res.status(404).json({ error: 'Apontamento de horas não encontrado.' });
+
+        const { duration_minutes, started_at, ended_at, activity_type, notes } = req.body || {};
+        let nextStart = log.started_at;
+        let nextEnd = log.ended_at;
+        let nextDur = log.duration_seconds;
+
+        if (started_at && ended_at) {
+            const sMs = Date.parse(started_at);
+            const eMs = Date.parse(ended_at);
+            if (isNaN(sMs) || isNaN(eMs) || eMs <= sMs) {
+                return res.status(400).json({ error: 'Horário final deve ser maior que o inicial.' });
+            }
+            nextStart = new Date(sMs).toISOString();
+            nextEnd = new Date(eMs).toISOString();
+            nextDur = Math.max(60, Math.floor((eMs - sMs) / 1000));
+        } else if (duration_minutes !== undefined) {
+            const mins = parseFloat(duration_minutes);
+            if (isNaN(mins) || mins <= 0) {
+                return res.status(400).json({ error: 'Informe uma duração válida em minutos.' });
+            }
+            nextDur = Math.max(60, Math.round(mins * 60));
+            const sMs = Date.parse(log.started_at);
+            nextEnd = new Date(sMs + nextDur * 1000).toISOString();
+        } else if (log.status === 'EM_ANDAMENTO') {
+            const nowMs = Date.now();
+            nextEnd = new Date(nowMs).toISOString();
+            nextDur = Math.max(60, Math.floor((nowMs - Date.parse(log.started_at)) / 1000));
+        }
+
+        const rate = parseFloat(log.hourly_rate_brl) || (await getLaborHourlyRateBrl());
+        const nextCost = +((nextDur / 3600) * rate).toFixed(2);
+        const nextAct = (activity_type && LABOR_ACTIVITY_LABELS[activity_type]) ? activity_type : log.activity_type;
+        const nextNotes = notes !== undefined ? String(notes).trim() : (log.notes || '');
+        const editorName = getFriendlyUserName(req.user.username);
+        const now = new Date().toISOString();
+
+        await sRun(
+            `UPDATE segregated_work_logs
+             SET status = 'CONCLUIDO', activity_type = ?, started_at = ?, ended_at = ?,
+                 duration_seconds = ?, labor_cost_brl = ?, notes = ?, edited_by = ?, edited_at = ?
+             WHERE id = ?`,
+            [nextAct, nextStart, nextEnd, nextDur, nextCost, nextNotes, editorName, now, log.id]
+        );
+
+        await addSegTimeline(
+            log.machine_id,
+            req.user,
+            'WORK_EDITED',
+            `✏️ Apontamento de ${log.technician_name} ajustado/consolidado para ${formatDurationHuman(nextDur)}.`
+        );
+        res.json({ success: true });
+    }));
+
+    // 27. Excluir Apontamento Lançado por Engano (Patrícia / Márcio / Admin)
+    router.delete('/work-logs/:logId', authenticateToken, asyncSafe(async (req, res) => {
+        if (!(await canAuthorizeSegregation(req.user))) {
+            return res.status(403).json({ error: 'Somente Patrícia, Márcio Floriano ou Admin podem excluir apontamentos.' });
+        }
+        const log = await sGet(`SELECT * FROM segregated_work_logs WHERE id = ?`, [req.params.logId]);
+        if (!log) return res.status(404).json({ error: 'Apontamento não encontrado.' });
+
+        await sRun(`DELETE FROM segregated_work_logs WHERE id = ?`, [log.id]);
+        await addSegTimeline(
+            log.machine_id,
+            req.user,
+            'WORK_DELETED',
+            `🗑️ Apontamento de horas de ${log.technician_name} (${formatDurationHuman(log.duration_seconds)}) removido.`
+        );
+        res.json({ success: true });
+    }));
+
+    // 28. Gerar QR Codes Vetoriais (SVG Offline) em Lote para Impressão de Etiquetas
+    router.post('/qr-batch', authenticateToken, asyncSafe(async (req, res) => {
+        const { machine_ids = [], origin = '' } = req.body || {};
+        let rows = [];
+        if (Array.isArray(machine_ids) && machine_ids.length > 0) {
+            const cleanIds = machine_ids.map(id => parseInt(id, 10)).filter(n => Number.isInteger(n) && n > 0).slice(0, 500);
+            if (cleanIds.length === 0) return res.json({ items: [] });
+            rows = await sAll(
+                `SELECT * FROM segregated_machines WHERE id IN (${cleanIds.map(() => '?').join(',')}) ORDER BY total_cost_brl DESC, id ASC`,
+                cleanIds
+            );
+        } else {
+            rows = await sAll(
+                `SELECT * FROM segregated_machines WHERE stage NOT IN ('4_RECOMPOSTA_ESTOQUE', '5_RECUSADA_CANCELADA') ORDER BY total_cost_brl DESC, id ASC LIMIT 300`
+            );
+        }
+
+        const items = [];
+        for (const m of rows) {
+            await ensureMachineQrToken(m);
+            const url = buildMachineQrUrl(req, m, origin);
+            const svg = await generateQrSvgString(url);
+            items.push({
+                id: m.id,
+                seg_code: m.seg_code,
+                erp_sku: m.erp_sku,
+                machine_name: m.machine_name,
+                vendor_model: m.vendor_model || '',
+                manufacturer: m.manufacturer || '',
+                serial_number: m.serial_number || '',
+                shelf_address: m.shelf_address || '',
+                erp_warehouse: m.erp_warehouse || '0013',
+                qty_segregated: m.qty_segregated,
+                stage: m.stage,
+                qr_url: url,
+                qr_svg: svg
+            });
+        }
+        res.json({ items });
+    }));
+
+    // Helper unificado para Relatório Gerencial de Horas & Custos (Tela + PDF + Excel)
+    async function computeLaborReportPayload(query, canViewCosts) {
+        const { from = '', to = '', technician_id = '', q = '', stage = '' } = query || {};
+        const fromDate = from ? new Date(`${from}T00:00:00.000Z`) : null;
+        // Ajuste de fuso Brasil (-03:00) no filtro de datas para cobrir o dia local completo
+        const fromMs = fromDate && !isNaN(fromDate.getTime()) ? Date.parse(`${from}T00:00:00-03:00`) : null;
+        const toMs = to && !isNaN(Date.parse(`${to}T23:59:59.999-03:00`)) ? Date.parse(`${to}T23:59:59.999-03:00`) : null;
+        const techFilter = technician_id ? parseInt(technician_id, 10) : null;
+        const searchQ = String(q || '').toLowerCase().trim();
+        const stageFilter = String(stage || '').trim();
+
+        const rawLogs = await sAll(
+            `SELECT wl.*,
+                    sm.seg_code, sm.erp_sku, sm.machine_name, sm.vendor_model, sm.manufacturer,
+                    sm.shelf_address, sm.stage as machine_stage, sm.release_destination,
+                    sm.total_cost_brl as machine_frozen_brl, sm.recovered_value_brl as machine_recovered_brl,
+                    st.full_name as tech_full_name, st.role_title as tech_role_title
+             FROM segregated_work_logs wl
+             JOIN segregated_machines sm ON sm.id = wl.machine_id
+             LEFT JOIN segregated_technicians st ON st.id = wl.technician_id
+             ORDER BY wl.started_at DESC, wl.id DESC`
+        );
+
+        const currentRate = await getLaborHourlyRateBrl();
+        const nowMs = Date.now();
+        const OVERTIME_SEC = 10 * 3600;
+
+        const filteredLogs = [];
+        const byTechMap = {};
+        const byMachMap = {};
+
+        let totalSeconds = 0;
+        let totalCostBrl = 0;
+        let activeRunningCount = 0;
+        let overtimeCount = 0;
+
+        rawLogs.forEach((r) => {
+            const startMs = Date.parse(r.started_at);
+            if (fromMs !== null && startMs < fromMs) return;
+            if (toMs !== null && startMs > toMs) return;
+            if (techFilter && Number(r.technician_id) !== techFilter) return;
+            if (stageFilter && stageFilter !== 'ALL' && r.machine_stage !== stageFilter) return;
+            if (searchQ) {
+                const hay = `${r.seg_code} ${r.erp_sku} ${r.machine_name} ${r.vendor_model || ''} ${r.manufacturer || ''} ${r.technician_name} ${r.notes || ''}`.toLowerCase();
+                if (!hay.includes(searchQ)) return;
+            }
+
+            const isRunning = r.status === 'EM_ANDAMENTO';
+            const dur = isRunning
+                ? Math.max(0, Math.floor((nowMs - startMs) / 1000))
+                : Math.max(0, parseInt(r.duration_seconds, 10) || 0);
+            const rate = parseFloat(r.hourly_rate_brl) || currentRate;
+            const cost = isRunning ? +((dur / 3600) * rate).toFixed(2) : +(parseFloat(r.labor_cost_brl) || ((dur / 3600) * rate)).toFixed(2);
+            const isOvertime = dur > OVERTIME_SEC;
+
+            totalSeconds += dur;
+            totalCostBrl += cost;
+            if (isRunning) activeRunningCount += 1;
+            if (isOvertime) overtimeCount += 1;
+
+            filteredLogs.push({
+                id: r.id,
+                machine_id: r.machine_id,
+                seg_code: r.seg_code,
+                erp_sku: r.erp_sku,
+                machine_name: r.machine_name,
+                manufacturer: r.manufacturer || '',
+                machine_stage: r.machine_stage,
+                technician_id: r.technician_id,
+                technician_name: r.technician_name,
+                tech_full_name: r.tech_full_name || r.technician_name,
+                activity_type: r.activity_type,
+                activity_label: getActivityLabel(r.activity_type),
+                status: r.status,
+                started_at: r.started_at,
+                ended_at: r.ended_at,
+                duration_seconds: dur,
+                is_overtime: isOvertime,
+                source: r.source,
+                notes: r.notes || '',
+                edited_by: r.edited_by || null,
+                hourly_rate_brl: canViewCosts ? rate : null,
+                labor_cost_brl: canViewCosts ? cost : null
+            });
+
+            // Agregação por Técnico
+            const tKey = String(r.technician_id);
+            if (!byTechMap[tKey]) {
+                byTechMap[tKey] = {
+                    technician_id: r.technician_id,
+                    technician_name: r.technician_name,
+                    full_name: r.tech_full_name || r.technician_name,
+                    role_title: r.tech_role_title || 'Técnico / Oficina',
+                    sessions_count: 0,
+                    active_now_count: 0,
+                    machine_ids: new Set(),
+                    total_seconds: 0,
+                    total_cost_brl: 0
+                };
+            }
+            byTechMap[tKey].sessions_count += 1;
+            if (isRunning) byTechMap[tKey].active_now_count += 1;
+            byTechMap[tKey].machine_ids.add(r.machine_id);
+            byTechMap[tKey].total_seconds += dur;
+            byTechMap[tKey].total_cost_brl += cost;
+
+            // Agregação por Máquina
+            const mKey = String(r.machine_id);
+            if (!byMachMap[mKey]) {
+                byMachMap[mKey] = {
+                    machine_id: r.machine_id,
+                    seg_code: r.seg_code,
+                    erp_sku: r.erp_sku,
+                    machine_name: r.machine_name,
+                    manufacturer: r.manufacturer || '',
+                    stage: r.machine_stage,
+                    release_destination: r.release_destination || null,
+                    machine_value_brl: Math.max(parseFloat(r.machine_frozen_brl) || 0, parseFloat(r.machine_recovered_brl) || 0),
+                    sessions_count: 0,
+                    active_now_count: 0,
+                    technicians_set: new Set(),
+                    total_seconds: 0,
+                    total_cost_brl: 0
+                };
+            }
+            byMachMap[mKey].sessions_count += 1;
+            if (isRunning) byMachMap[mKey].active_now_count += 1;
+            byMachMap[mKey].technicians_set.add(r.technician_name);
+            byMachMap[mKey].total_seconds += dur;
+            byMachMap[mKey].total_cost_brl += cost;
+        });
+
+        const byTechnician = Object.values(byTechMap).map((t) => {
+            const mCnt = t.machine_ids.size;
+            return {
+                technician_id: t.technician_id,
+                technician_name: t.technician_name,
+                full_name: t.full_name,
+                role_title: t.role_title,
+                sessions_count: t.sessions_count,
+                active_now_count: t.active_now_count,
+                machines_count: mCnt,
+                total_seconds: t.total_seconds,
+                avg_seconds_per_machine: mCnt > 0 ? Math.round(t.total_seconds / mCnt) : 0,
+                total_labor_cost_brl: canViewCosts ? +t.total_cost_brl.toFixed(2) : null
+            };
+        }).sort((a, b) => b.total_seconds - a.total_seconds);
+
+        const byMachine = Object.values(byMachMap).map((m) => ({
+            machine_id: m.machine_id,
+            seg_code: m.seg_code,
+            erp_sku: m.erp_sku,
+            machine_name: m.machine_name,
+            manufacturer: m.manufacturer,
+            stage: m.stage,
+            release_destination: m.release_destination,
+            machine_value_brl: m.machine_value_brl,
+            sessions_count: m.sessions_count,
+            active_now_count: m.active_now_count,
+            technicians: Array.from(m.technicians_set),
+            total_seconds: m.total_seconds,
+            total_labor_cost_brl: canViewCosts ? +m.total_cost_brl.toFixed(2) : null
+        })).sort((a, b) => b.total_seconds - a.total_seconds);
+
+        return {
+            summary: {
+                total_seconds: totalSeconds,
+                completed_logs_count: filteredLogs.length - activeRunningCount,
+                active_running_count: activeRunningCount,
+                total_logs_count: filteredLogs.length,
+                machines_worked_count: byMachine.length,
+                technicians_worked_count: byTechnician.length,
+                overtime_alerts_count: overtimeCount,
+                hourly_rate_brl: canViewCosts ? currentRate : null,
+                total_labor_cost_brl: canViewCosts ? +totalCostBrl.toFixed(2) : null
+            },
+            by_technician: byTechnician,
+            by_machine: byMachine,
+            logs: filteredLogs,
+            can_view_costs: canViewCosts
+        };
+    }
+
+    // 29. Relatório Gerencial de Horas Trabalhadas por Técnico e por Máquina Segregada
+    router.get('/labor-report', authenticateToken, asyncSafe(async (req, res) => {
+        const canAuth = await canAuthorizeSegregation(req.user);
+        const payload = await computeLaborReportPayload(req.query, canAuth);
+        res.json(payload);
+    }));
+
+    // 30. Exportação Excel (.xlsx) do Relatório de Horas & Custos Técnicos
+    router.get('/labor-report/export.xlsx', authenticateToken, asyncSafe(async (req, res) => {
+        const canAuth = await canAuthorizeSegregation(req.user);
+        const payload = await computeLaborReportPayload(req.query, canAuth);
+        const fmtHoursDec = (sec) => +((sec || 0) / 3600).toFixed(2);
+
+        const wb = xlsx.utils.book_new();
+
+        const techRows = payload.by_technician.map((t) => {
+            const row = {
+                'Técnico': t.full_name,
+                'Nome Curto': t.technician_name,
+                'Função': t.role_title,
+                'Máquinas Atendidas': t.machines_count,
+                'Nº Apontamentos': t.sessions_count,
+                'Tempo Total': formatDurationHuman(t.total_seconds),
+                'Horas Decimais': fmtHoursDec(t.total_seconds),
+                'Média por Máquina': formatDurationHuman(t.avg_seconds_per_machine)
+            };
+            if (canAuth) row['Custo Mão de Obra (R$)'] = t.total_labor_cost_brl;
+            return row;
+        });
+        xlsx.utils.book_append_sheet(wb, xlsx.utils.json_to_sheet(techRows.length ? techRows : [{ 'Info': 'Sem apontamentos no período' }]), 'Por Tecnico');
+
+        const machRows = payload.by_machine.map((m) => {
+            const row = {
+                'Código': m.seg_code,
+                'SKU ERP': m.erp_sku,
+                'Máquina': m.machine_name,
+                'Fabricante': m.manufacturer,
+                'Técnicos que Atuaram': m.technicians.join(', '),
+                'Nº Apontamentos': m.sessions_count,
+                'Tempo Total': formatDurationHuman(m.total_seconds),
+                'Horas Decimais': fmtHoursDec(m.total_seconds)
+            };
+            if (canAuth) row['Custo Mão de Obra (R$)'] = m.total_labor_cost_brl;
+            row['Valor Máquina ERP (R$)'] = m.machine_value_brl;
+            row['Etapa Atual'] = m.stage;
+            return row;
+        });
+        xlsx.utils.book_append_sheet(wb, xlsx.utils.json_to_sheet(machRows.length ? machRows : [{ 'Info': 'Sem máquinas apontadas no período' }]), 'Por Maquina');
+
+        const logRows = payload.logs.map((l) => {
+            const row = {
+                'ID': l.id,
+                'Código Máquina': l.seg_code,
+                'SKU ERP': l.erp_sku,
+                'Máquina': l.machine_name,
+                'Técnico': l.tech_full_name,
+                'Atividade': l.activity_label,
+                'Status': l.status,
+                'Início': l.started_at ? new Date(l.started_at).toLocaleString('pt-BR') : '',
+                'Término': l.ended_at ? new Date(l.ended_at).toLocaleString('pt-BR') : 'Em andamento',
+                'Tempo': formatDurationHuman(l.duration_seconds),
+                'Horas Decimais': fmtHoursDec(l.duration_seconds)
+            };
+            if (canAuth) {
+                row['Valor/Hora (R$)'] = l.hourly_rate_brl;
+                row['Custo M.O. (R$)'] = l.labor_cost_brl;
+            }
+            row['Origem'] = l.source;
+            row['Observações'] = l.notes;
+            return row;
+        });
+        xlsx.utils.book_append_sheet(wb, xlsx.utils.json_to_sheet(logRows.length ? logRows : [{ 'Info': 'Sem registros no período' }]), 'Extrato Detalhado');
+
+        const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+        const dateTag = new Date().toISOString().split('T')[0];
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="relatorio_horas_segregados_${dateTag}.xlsx"`);
+        res.send(buf);
     }));
 
     app.use('/api/segregated', router);

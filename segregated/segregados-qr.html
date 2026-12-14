@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Oficina • Apontamento de Horas | Tecfag</title>
+    <style>
+        :root {
+            --bg: #0b1120;
+            --card: #151f32;
+            --card-2: #1e293b;
+            --border: rgba(148, 163, 184, 0.22);
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --green: #10b981;
+            --green-dark: #059669;
+            --amber: #f59e0b;
+            --blue: #0ea5e9;
+            --orange: #f97316;
+            --red: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 12px 12px 36px;
+        }
+        .wrap { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+
+        .top-brand {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 4px 2px;
+        }
+        .brand-badge {
+            display: inline-flex; align-items: center; gap: 7px;
+            font-size: 0.78rem; font-weight: 800; color: #fdba74;
+            background: rgba(249, 115, 22, 0.16); border: 1px solid rgba(251, 146, 60, 0.38);
+            padding: 5px 10px; border-radius: 999px;
+        }
+        .refresh-btn {
+            background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+            border-radius: 8px; padding: 6px 10px; font-size: 0.75rem; font-weight: 700; cursor: pointer;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 15px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+        }
+
+        .mach-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        .seg-pill {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 1rem; font-weight: 900; color: #fb923c;
+            background: rgba(249, 115, 22, 0.15); border: 1px solid rgba(251, 146, 60, 0.4);
+            padding: 3px 10px; border-radius: 8px;
+        }
+        .sku-pill {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 0.78rem; font-weight: 700; color: #cbd5e1;
+            background: rgba(255, 255, 255, 0.06); padding: 3px 8px; border-radius: 6px;
+        }
+        .mach-name { font-size: 1.02rem; font-weight: 800; line-height: 1.3; margin-top: 8px; color: #fff; }
+        .mach-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 0.78rem; color: var(--muted); }
+        .meta-tag { background: var(--card-2); padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); }
+
+        .parts-mini {
+            margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border);
+            font-size: 0.78rem; color: #cbd5e1;
+        }
+        .parts-mini-item { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+
+        .step-title {
+            font-size: 0.84rem; font-weight: 800; color: #e2e8f0;
+            margin-bottom: 8px; display: flex; align-items: center; gap: 7px;
+        }
+        .step-num {
+            width: 22px; height: 22px; border-radius: 50%;
+            background: var(--blue); color: #fff; font-size: 0.75rem; font-weight: 900;
+            display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+
+        /* Lista de Técnicos em Botões Grandes */
+        .tech-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+        }
+        .tech-btn {
+            background: var(--card-2); color: var(--text);
+            border: 2px solid var(--border); border-radius: 12px;
+            padding: 12px 10px; text-align: left; cursor: pointer;
+            transition: transform 0.08s, border-color 0.15s, background 0.15s;
+            display: flex; align-items: center; gap: 8px; min-height: 54px;
+        }
+        .tech-btn:active { transform: scale(0.98); }
+        .tech-btn.selected {
+            border-color: var(--green);
+            background: rgba(16, 185, 129, 0.18);
+            box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35);
+        }
+        .tech-avatar {
+            width: 30px; height: 30px; border-radius: 50%;
+            background: rgba(56, 189, 248, 0.18); color: #7dd3fc;
+            font-weight: 900; font-size: 0.8rem;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .tech-btn.selected .tech-avatar { background: var(--green); color: #052e16; }
+        .tech-name { font-size: 0.85rem; font-weight: 800; line-height: 1.15; }
+
+        /* Campo Grande 4 Dígitos CPF */
+        .pin-input {
+            width: 100%;
+            background: #090e1a;
+            color: #fff;
+            border: 2px solid rgba(56, 189, 248, 0.45);
+            border-radius: 14px;
+            padding: 14px;
+            font-size: 1.65rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-weight: 900;
+            letter-spacing: 12px;
+            text-align: center;
+            outline: none;
+        }
+        .pin-input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22); }
+        .pin-input::placeholder { font-size: 1rem; letter-spacing: 2px; color: #475569; font-weight: 600; }
+
+        /* Botões Grandes de Atividade */
+        .act-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+        .act-btn {
+            background: var(--card-2); color: var(--text);
+            border: 2px solid var(--border); border-radius: 12px;
+            padding: 12px 10px; text-align: left; cursor: pointer;
+            font-size: 0.83rem; font-weight: 700; line-height: 1.25;
+            min-height: 56px; display: flex; flex-direction: column; justify-content: center;
+        }
+        .act-btn.selected {
+            border-color: var(--blue);
+            background: rgba(14, 165, 233, 0.18);
+            color: #fff;
+        }
+
+        /* Botões Principais Gigantes */
+        .big-btn {
+            width: 100%; border: none; border-radius: 14px;
+            padding: 16px 14px; font-size: 1.02rem; font-weight: 900;
+            cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 3px; transition: transform 0.08s, opacity 0.15s;
+        }
+        .big-btn:active { transform: scale(0.985); }
+        .big-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .big-btn-green {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #fff; box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
+        }
+        .big-btn-amber {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #fff; box-shadow: 0 6px 18px rgba(245, 158, 11, 0.28);
+        }
+        .big-btn-outline {
+            background: transparent; color: #cbd5e1; border: 1px dashed var(--border);
+            padding: 11px; font-size: 0.82rem; font-weight: 700; border-radius: 12px; width: 100%; cursor: pointer;
+        }
+        .btn-sub { font-size: 0.74rem; font-weight: 600; opacity: 0.92; }
+
+        /* Card Cronômetro Rodando ao Vivo */
+        .running-box {
+            background: linear-gradient(145deg, rgba(16, 185, 129, 0.18), rgba(14, 165, 233, 0.14));
+            border: 2px solid rgba(52, 211, 153, 0.55);
+            border-radius: 16px;
+            padding: 15px;
+        }
+        .pulse-dot {
+            width: 10px; height: 10px; border-radius: 50%; background: #34d399;
+            display: inline-block; animation: pulse 1.3s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.75); }
+            70% { box-shadow: 0 0 0 9px rgba(52, 211, 153, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+        }
+        .clock-display {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 2.3rem; font-weight: 900; text-align: center;
+            color: #6ee7b7; letter-spacing: 2px;
+            background: rgba(9, 14, 26, 0.75);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            border-radius: 12px; padding: 12px 10px; margin: 10px 0;
+        }
+
+        .timer-pick-btn {
+            width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px;
+            border: 2px solid var(--border); background: var(--card-2); color: var(--text);
+            margin-bottom: 8px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+        }
+        .timer-pick-btn.selected { border-color: #34d399; background: rgba(16, 185, 129, 0.22); }
+
+        .notes-input {
+            width: 100%; background: #090e1a; color: #fff; border: 1px solid var(--border);
+            border-radius: 10px; padding: 11px 12px; font-size: 0.88rem; outline: none;
+        }
+        .notes-input:focus { border-color: var(--blue); }
+
+        /* Mensagens de Alerta / Sucesso */
+        .banner-msg {
+            border-radius: 14px; padding: 14px; font-size: 0.9rem; font-weight: 700; line-height: 1.35;
+            text-align: center;
+        }
+        .banner-ok { background: rgba(16, 185, 129, 0.22); border: 2px solid #10b981; color: #a7f3d0; }
+        .banner-err { background: rgba(239, 68, 68, 0.2); border: 2px solid #ef4444; color: #fecaca; }
+        .banner-warn { background: rgba(245, 158, 11, 0.2); border: 2px solid #f59e0b; color: #fde68a; }
+
+        .hist-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.06); font-size: 0.78rem;
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="top-brand">
+            <span class="brand-badge">🛠️ OFICINA TECFAG • SEGREGADOS</span>
+            <button class="refresh-btn" onclick="loadQrState()">🔄 Atualizar</button>
+        </div>
+
+        <div id="loading-card" class="card" style="text-align:center; padding:32px 16px; color:var(--muted);">
+            Carregando dados da máquina...
+        </div>
+
+        <div id="error-card" class="card banner-err hidden"></div>
+
+        <!-- CABEÇALHO DA MÁQUINA -->
+        <div id="machine-card" class="card hidden">
+            <div class="mach-header">
+                <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                    <span class="seg-pill" id="m-seg-code">SEG-0000</span>
+                    <span class="sku-pill" id="m-sku">SKU</span>
+                </div>
+                <span class="meta-tag" id="m-qty" style="font-weight:800; color:#fbbf24;">1 un.</span>
+            </div>
+            <div class="mach-name" id="m-name">-</div>
+            <div class="mach-meta" id="m-meta"></div>
+            <div class="parts-mini hidden" id="m-parts"></div>
+        </div>
+
+        <!-- FEEDBACK DE AÇÃO (INICIOU / PAROU / ERRO) -->
+        <div id="feedback-banner" class="banner-msg hidden"></div>
+
+        <!-- ALERTA DE TROCA AUTOMÁTICA DE MÁQUINA -->
+        <div id="autoswitch-box" class="card banner-warn hidden" style="display:flex; flex-direction:column; gap:10px;">
+            <div id="autoswitch-text"></div>
+            <button type="button" class="big-btn big-btn-amber" onclick="submitStart(true)">
+                🔄 ENCERRAR ANTERIOR E INICIAR ESTA
+            </button>
+        </div>
+
+        <!-- TELA A: PARAR HORAS (QUANDO HÁ CRONÔMETRO RODANDO NESTA MÁQUINA) -->
+        <div id="stop-section" class="running-box hidden">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <div style="display:flex; align-items:center; gap:8px; font-weight:900; font-size:0.92rem; color:#a7f3d0;">
+                    <span class="pulse-dot"></span>
+                    <span>TRABALHO EM ANDAMENTO</span>
+                </div>
+                <span id="running-count-pill" style="font-size:0.74rem; color:#bae6fd; font-weight:700;"></span>
+            </div>
+
+            <div id="active-timers-list" style="margin-top:10px;"></div>
+
+            <div class="clock-display" id="live-clock">00:00:00</div>
+            <div id="active-timer-subtitle" style="text-align:center; font-size:0.82rem; color:#e2e8f0; font-weight:700; margin-bottom:14px;"></div>
+
+            <div style="margin-bottom:12px;">
+                <div class="step-title">
+                    <span class="step-num" style="background:var(--green);">1</span>
+                    <span>Digite os 4 primeiros dígitos do seu CPF para parar:</span>
+                </div>
+                <input type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="4" id="stop-cpf" class="pin-input" placeholder="4 dígitos CPF" autocomplete="off">
+            </div>
+
+            <div style="margin-bottom:14px;">
+                <input type="text" id="stop-notes" class="notes-input" placeholder="Observação rápida (opcional — ex: peça instalada)">
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <button type="button" id="btn-pause" class="big-btn big-btn-amber" onclick="submitStop(false)">
+                    <span>⏸️ PARAR HORAS</span>
+                    <span class="btn-sub">Pausa / Almoço / Fim do dia (vou continuar depois)</span>
+                </button>
+                <button type="button" id="btn-finish-ready" class="big-btn big-btn-green" onclick="submitStop(true)">
+                    <span>✅ PARAR & MÁQUINA 100% PRONTA</span>
+                    <span class="btn-sub">Já montei e testei • Avisar Patrícia e Márcio</span>
+                </button>
+            </div>
+
+            <div style="margin-top:14px;">
+                <button type="button" class="big-btn-outline" onclick="showStartAlongside()">
+                    ➕ Sou outro técnico (Iniciar trabalho junto nesta máquina)
+                </button>
+            </div>
+        </div>
+
+        <!-- TELA B: INICIAR HORAS (1ª LEITURA DO QR CODE) -->
+        <div id="start-section" class="card hidden" style="display:flex; flex-direction:column; gap:16px;">
+            <div id="back-to-running-wrap" class="hidden">
+                <button type="button" class="big-btn-outline" onclick="showStopSection()">
+                    ⬅ Voltar para o cronômetro que já está rodando
+                </button>
+            </div>
+
+            <div>
+                <div class="step-title">
+                    <span class="step-num">1</span>
+                    <span>Toque no seu nome:</span>
+                </div>
+                <div class="tech-grid" id="tech-grid"></div>
+            </div>
+
+            <div>
+                <div class="step-title">
+                    <span class="step-num">2</span>
+                    <span>Digite os 4 primeiros dígitos do seu CPF:</span>
+                </div>
+                <input type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="4" id="start-cpf" class="pin-input" placeholder="Ex: 1234" autocomplete="off">
+            </div>
+
+            <div>
+                <div class="step-title">
+                    <span class="step-num">3</span>
+                    <span>O que você vai fazer na máquina?</span>
+                </div>
+                <div class="act-grid" id="act-grid">
+                    <button type="button" class="act-btn selected" data-act="MONTAGEM_RECOMPOSICAO" onclick="selectActivity(this)">
+                        <span>⚙️ Montar / Recompor</span>
+                        <small style="color:var(--muted); font-weight:500; margin-top:2px;">Instalar peça nova</small>
+                    </button>
+                    <button type="button" class="act-btn" data-act="TESTE_AJUSTE" onclick="selectActivity(this)">
+                        <span>⚡ Testar / Regular</span>
+                        <small style="color:var(--muted); font-weight:500; margin-top:2px;">Teste final oficina</small>
+                    </button>
+                    <button type="button" class="act-btn" data-act="RETIRADA_PECA" onclick="selectActivity(this)">
+                        <span>🔧 Retirar Peça</span>
+                        <small style="color:var(--muted); font-weight:500; margin-top:2px;">Desmontar peça</small>
+                    </button>
+                    <button type="button" class="act-btn" data-act="DIAGNOSTICO_LIMPEZA" onclick="selectActivity(this)">
+                        <span>🔍 Diagnóstico / Limpeza</span>
+                        <small style="color:var(--muted); font-weight:500; margin-top:2px;">Levantar ou embalar</small>
+                    </button>
+                </div>
+            </div>
+
+            <button type="button" id="btn-start" class="big-btn big-btn-green" onclick="submitStart(false)">
+                <span>▶️ INICIAR HORAS AGORA</span>
+                <span class="btn-sub">Ao terminar, basta ler este QR Code novamente</span>
+            </button>
+        </div>
+
+        <!-- RESUMO DE HORAS JÁ APONTADAS NESTA MÁQUINA (SEM R$) -->
+        <div id="history-card" class="card hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:0.8rem; font-weight:800; color:var(--muted);">⏱️ Histórico desta Máquina</span>
+                <span id="total-machine-time" style="font-size:0.82rem; font-weight:900; color:#7dd3fc;">00h 00m</span>
+            </div>
+            <div id="history-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const pathParts = window.location.pathname.split('/').filter(Boolean);
+        const segCode = decodeURIComponent(pathParts[pathParts.length - 1] || '').toUpperCase();
+        const urlParams = new URLSearchParams(window.location.search);
+        const qrKey = urlParams.get('k') || '';
+
+        let state = null;
+        let selectedTechId = parseInt(localStorage.getItem('tecfag_qr_tech_id') || '0', 10) || null;
+        let selectedActivity = 'MONTAGEM_RECOMPOSICAO';
+        let selectedActiveLogId = null;
+        let serverOffsetMs = 0;
+        let clockInterval = null;
+
+        function esc(s) {
+            return String(s === null || s === undefined ? '' : s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function fmtClock(sec) {
+            const s = Math.max(0, Math.floor(sec || 0));
+            const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+            const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+            const ss = String(s % 60).padStart(2, '0');
+            return `${hh}:${mm}:${ss}`;
+        }
+
+        function fmtShortDur(sec) {
+            const s = Math.max(0, Math.floor(sec || 0));
+            const h = Math.floor(s / 3600);
+            const m = Math.floor((s % 3600) / 60);
+            if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+            if (m > 0) return `${m} min`;
+            return `${s} seg`;
+        }
+
+        function vibrateFeedback() {
+            try { if (navigator.vibrate) navigator.vibrate(75); } catch (e) {}
+        }
+
+        function showBanner(msg, type = 'ok') {
+            const el = document.getElementById('feedback-banner');
+            el.className = `banner-msg ${type === 'err' ? 'banner-err' : (type === 'warn' ? 'banner-warn' : 'banner-ok')}`;
+            el.innerHTML = msg;
+            el.classList.remove('hidden');
+            el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function hideBanner() {
+            document.getElementById('feedback-banner').classList.add('hidden');
+            document.getElementById('autoswitch-box').classList.add('hidden');
+        }
+
+        async function loadQrState(preserveBanner = false) {
+            if (!preserveBanner) hideBanner();
+            try {
+                const res = await fetch(`/api/segregated/public/qr/${encodeURIComponent(segCode)}?k=${encodeURIComponent(qrKey)}`);
+                const data = await res.json().catch(() => ({}));
+                document.getElementById('loading-card').classList.add('hidden');
+
+                if (!res.ok) {
+                    const errEl = document.getElementById('error-card');
+                    errEl.textContent = '❌ ' + (data.error || 'Não foi possível abrir este QR Code.');
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+
+                document.getElementById('error-card').classList.add('hidden');
+                state = data;
+                if (data.server_now) {
+                    serverOffsetMs = Date.parse(data.server_now) - Date.now();
+                }
+                renderAll();
+            } catch (err) {
+                document.getElementById('loading-card').classList.add('hidden');
+                const errEl = document.getElementById('error-card');
+                errEl.textContent = '❌ Falha de conexão com o servidor. Verifique a internet/Wi-Fi e toque em Atualizar.';
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        function renderAll() {
+            const m = state.machine;
+            document.getElementById('machine-card').classList.remove('hidden');
+            document.getElementById('m-seg-code').textContent = m.seg_code;
+            document.getElementById('m-sku').textContent = m.erp_sku;
+            document.getElementById('m-qty').textContent = `${Math.round(m.qty_segregated)} un.`;
+            document.getElementById('m-name').textContent = m.machine_name;
+
+            const metas = [];
+            if (m.shelf_address) metas.push(`<span class="meta-tag">📍 Endereço: <strong>${esc(m.shelf_address)}</strong></span>`);
+            if (m.serial_number) metas.push(`<span class="meta-tag">🔢 Série: <strong>${esc(m.serial_number)}</strong></span>`);
+            if (m.vendor_model) metas.push(`<span class="meta-tag">🏭 Mod: <strong>${esc(m.vendor_model)}</strong></span>`);
+            document.getElementById('m-meta').innerHTML = metas.join('');
+
+            const parts = state.missing_parts || [];
+            const partsEl = document.getElementById('m-parts');
+            if (parts.length > 0) {
+                partsEl.classList.remove('hidden');
+                partsEl.innerHTML = `<div style="font-weight:700; color:#fbbf24; margin-bottom:2px;">🔩 Peças vinculadas (${parts.length}):</div>` +
+                    parts.slice(0, 4).map(p => {
+                        const ic = p.part_status === 'INSTALADA_OK' ? '✅' : (p.part_status === 'NA_CASA_AGUARDANDO_MONTAGEM' ? '🔵' : '🟠');
+                        return `<div class="parts-mini-item"><span>${ic}</span><span><strong>${p.qty}x</strong> ${esc(p.part_name_pt)}</span></div>`;
+                    }).join('');
+            } else {
+                partsEl.classList.add('hidden');
+            }
+
+            renderTechniciansGrid();
+
+            const activeTimers = state.active_timers || [];
+            if (activeTimers.length > 0) {
+                // Se o técnico salvo no celular tiver um cronômetro ativo, já seleciona o dele automaticamente
+                const myRunning = activeTimers.find(t => Number(t.technician_id) === Number(selectedTechId));
+                if (myRunning) {
+                    selectedActiveLogId = myRunning.id;
+                } else if (!activeTimers.some(t => t.id === selectedActiveLogId)) {
+                    selectedActiveLogId = activeTimers[0].id;
+                }
+                showStopSection();
+            } else {
+                if (clockInterval) clearInterval(clockInterval);
+                document.getElementById('stop-section').classList.add('hidden');
+                document.getElementById('back-to-running-wrap').classList.add('hidden');
+                document.getElementById('start-section').classList.remove('hidden');
+            }
+
+            renderHistory();
+        }
+
+        function renderTechniciansGrid() {
+            const techs = state.technicians || [];
+            if (techs.length > 0 && (!selectedTechId || !techs.some(t => Number(t.id) === Number(selectedTechId)))) {
+                selectedTechId = techs[0].id;
+            }
+            const grid = document.getElementById('tech-grid');
+            grid.innerHTML = techs.map(t => {
+                const isSel = Number(t.id) === Number(selectedTechId);
+                const initials = t.short_name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+                return `
+                    <button type="button" class="tech-btn ${isSel ? 'selected' : ''}" onclick="selectTech(${t.id})">
+                        <span class="tech-avatar">${esc(initials)}</span>
+                        <span class="tech-name">${esc(t.short_name)}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectTech(id) {
+            selectedTechId = id;
+            localStorage.setItem('tecfag_qr_tech_id', String(id));
+            renderTechniciansGrid();
+            document.getElementById('start-cpf').focus();
+        }
+
+        function selectActivity(btn) {
+            selectedActivity = btn.dataset.act;
+            document.querySelectorAll('.act-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        }
+
+        function showStopSection() {
+            document.getElementById('start-section').classList.add('hidden');
+            document.getElementById('stop-section').classList.remove('hidden');
+            renderActiveTimersPickList();
+            startLiveClockTick();
+        }
+
+        function showStartAlongside() {
+            document.getElementById('stop-section').classList.add('hidden');
+            document.getElementById('back-to-running-wrap').classList.remove('hidden');
+            document.getElementById('start-section').classList.remove('hidden');
+        }
+
+        function renderActiveTimersPickList() {
+            const timers = state.active_timers || [];
+            document.getElementById('running-count-pill').textContent = timers.length > 1 ? `${timers.length} técnicos juntos` : '';
+            const box = document.getElementById('active-timers-list');
+            if (timers.length <= 1) {
+                box.innerHTML = '';
+            } else {
+                box.innerHTML = `<div style="font-size:0.76rem; color:#bae6fd; margin-bottom:6px; font-weight:700;">Toque no seu nome abaixo para parar o seu horário:</div>` +
+                    timers.map(t => `
+                        <button type="button" class="timer-pick-btn ${t.id === selectedActiveLogId ? 'selected' : ''}" onclick="selectedActiveLogId=${t.id}; renderActiveTimersPickList(); updateClockOnce();">
+                            <span>👷 <strong>${esc(t.technician_name)}</strong> <small style="color:var(--muted);">(${esc(t.activity_label)})</small></span>
+                            <span style="font-family:monospace; font-weight:800; color:#6ee7b7;">Selecionar</span>
+                        </button>
+                    `).join('');
+            }
+            updateClockOnce();
+        }
+
+        function updateClockOnce() {
+            const timers = state ? (state.active_timers || []) : [];
+            const cur = timers.find(t => t.id === selectedActiveLogId) || timers[0];
+            if (!cur) return;
+            const nowAligned = Date.now() + serverOffsetMs;
+            const elapsed = Math.max(0, Math.floor((nowAligned - Date.parse(cur.started_at)) / 1000));
+            document.getElementById('live-clock').textContent = fmtClock(elapsed);
+            document.getElementById('active-timer-subtitle').innerHTML =
+                `👷 <strong>${esc(cur.technician_name)}</strong> • ${esc(cur.activity_label)}`;
+        }
+
+        function startLiveClockTick() {
+            if (clockInterval) clearInterval(clockInterval);
+            updateClockOnce();
+            clockInterval = setInterval(updateClockOnce, 1000);
+        }
+
+        function renderHistory() {
+            const logs = state.recent_logs || [];
+            const card = document.getElementById('history-card');
+            if (logs.length === 0 && (!state.active_timers || state.active_timers.length === 0)) {
+                card.classList.add('hidden');
+                return;
+            }
+            card.classList.remove('hidden');
+            document.getElementById('total-machine-time').textContent = 'Total: ' + fmtShortDur(state.total_machine_seconds || 0);
+            document.getElementById('history-list').innerHTML = logs.length === 0
+                ? `<div style="font-size:0.76rem; color:var(--muted); padding-top:4px;">Primeiro apontamento em andamento.</div>`
+                : logs.map(l => `
+                    <div class="hist-row">
+                        <div>
+                            <div style="font-weight:700;">👷 ${esc(l.technician_name)}</div>
+                            <div style="font-size:0.72rem; color:var(--muted);">${esc(l.activity_label)} • ${new Date(l.started_at).toLocaleDateString('pt-BR')}</div>
+                        </div>
+                        <div style="font-family:monospace; font-weight:900; color:#cbd5e1;">${fmtShortDur(l.duration_seconds)}</div>
+                    </div>
+                `).join('');
+        }
+
+        async function submitStart(autoClosePrevious = false) {
+            hideBanner();
+            const pin = document.getElementById('start-cpf').value.replace(/\D/g, '').slice(0, 4);
+            if (!selectedTechId) {
+                showBanner('⚠️ Toque no seu nome na lista primeiro.', 'warn');
+                return;
+            }
+            if (pin.length !== 4) {
+                showBanner('⚠️ Digite os 4 primeiros dígitos do seu CPF.', 'warn');
+                document.getElementById('start-cpf').focus();
+                return;
+            }
+
+            const btn = document.getElementById('btn-start');
+            btn.disabled = true;
+            try {
+                const res = await fetch(`/api/segregated/public/qr/${encodeURIComponent(segCode)}/start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        k: qrKey,
+                        technician_id: selectedTechId,
+                        cpf_pin: pin,
+                        activity_type: selectedActivity,
+                        auto_close_previous: autoClosePrevious
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+
+                if (res.status === 409 && data.can_auto_switch) {
+                    document.getElementById('autoswitch-text').textContent = '⚠️ ' + data.error;
+                    document.getElementById('autoswitch-box').classList.remove('hidden');
+                    return;
+                }
+                if (!res.ok) {
+                    showBanner('❌ ' + (data.error || 'Erro ao iniciar horas.'), 'err');
+                    return;
+                }
+
+                vibrateFeedback();
+                localStorage.setItem('tecfag_qr_tech_id', String(selectedTechId));
+                document.getElementById('start-cpf').value = '';
+                document.getElementById('stop-cpf').value = '';
+                selectedActiveLogId = data.log_id;
+                showBanner(`✅ <strong>Horas iniciadas para ${esc(data.technician_name || 'você')}!</strong><br>Pode guardar o celular. Ao terminar ou pausar, basta ler o QR Code novamente.`, 'ok');
+                await loadQrState(true);
+            } catch (err) {
+                showBanner('❌ Falha de conexão ao iniciar. Tente novamente.', 'err');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function submitStop(markReady) {
+            hideBanner();
+            const pin = document.getElementById('stop-cpf').value.replace(/\D/g, '').slice(0, 4);
+            if (pin.length !== 4) {
+                showBanner('⚠️ Digite os 4 primeiros dígitos do seu CPF para parar.', 'warn');
+                document.getElementById('stop-cpf').focus();
+                return;
+            }
+
+            const b1 = document.getElementById('btn-pause');
+            const b2 = document.getElementById('btn-finish-ready');
+            b1.disabled = true;
+            b2.disabled = true;
+
+            try {
+                const notes = document.getElementById('stop-notes').value.trim();
+                const res = await fetch(`/api/segregated/public/qr/${encodeURIComponent(segCode)}/stop`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        k: qrKey,
+                        log_id: selectedActiveLogId,
+                        cpf_pin: pin,
+                        notes,
+                        mark_machine_ready: markReady
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showBanner('❌ ' + (data.error || 'Erro ao parar horas.'), 'err');
+                    return;
+                }
+
+                vibrateFeedback();
+                document.getElementById('stop-cpf').value = '';
+                document.getElementById('stop-notes').value = '';
+                const msg = markReady
+                    ? `✅ <strong>Horas gravadas (${esc(data.duration_human)}) e Máquina marcada como PRONTA!</strong><br>Patrícia e Márcio já receberam o aviso para avaliação final.`
+                    : `⏸️ <strong>Horas gravadas com sucesso (${esc(data.duration_human)})!</strong><br>Quando voltar a trabalhar nesta máquina, basta ler o QR Code novamente.`;
+                showBanner(msg, 'ok');
+                await loadQrState(true);
+            } catch (err) {
+                showBanner('❌ Falha de conexão ao parar. Tente novamente.', 'err');
+            } finally {
+                b1.disabled = false;
+                b2.disabled = false;
+            }
+        }
+
+        loadQrState();
+    </script>
+</body>
+</html>
