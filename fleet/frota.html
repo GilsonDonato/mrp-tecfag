@@ -827,6 +827,19 @@
                         <input type="number" step="0.5" min="0" id="fset-dinner" class="input" required>
                     </div>
                 </div>
+                <div style="display:grid;grid-template-columns:1.1fr 0.9fr;gap:10px;">
+                    <div>
+                        <label class="lbl">Regra 1º Tanque da Sede (Posto Conveniado) *</label>
+                        <select id="fset-hq-tank-deduct" class="input">
+                            <option value="1">✅ Descontar 1º tanque cheio da sede (PIX só reposição na estrada)</option>
+                            <option value="0">⚪ Não descontar (pagar 100% dos KMs via PIX)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="lbl">Reserva de Segurança do Tanque (%) *</label>
+                        <input type="number" step="1" min="5" max="40" id="fset-tank-reserve-pct" class="input" required>
+                    </div>
+                </div>
                 <div style="display:grid;grid-template-columns:0.8fr 1.2fr;gap:10px;">
                     <div>
                         <label class="lbl">Trava Inadimplência (Horas Úteis) *</label>
@@ -863,7 +876,7 @@
                     <strong style="color:#6ee7b7;">⚡ Reserva Direta pelo Celular (<code>/reservar</code>):</strong> No 1º acesso, o condutor toca no próprio nome e digita os <strong>4 últimos números do CPF</strong> (celular reconhecido por 1 ano). Escolhendo data/hora e tocando num veículo <strong>🟢 Livre</strong> com CNH válida, a reserva já entra <strong>Confirmada na hora</strong>! Em atendimentos técnicos (<em>Instalação / Assistência SAT</em>), o sistema exige o <strong>Nº da O.S. com 6 dígitos</strong>.
                 </div>
                 <div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.42);border-left:4px solid #f59e0b;padding:11px 14px;border-radius:9px;">
-                    <strong style="color:#fde68a;">💰 Adiantamento PIX Calculado Automaticamente (Sem Valores Aleatórios):</strong> O motorista informa a <strong>Cidade de Destino</strong> e marca os colegas que vão <strong>no mesmo carro</strong>. O sistema calcula o combustível de <strong>1 carro só</strong> (saindo de Bauru + 10% margem urbana; Flex <code>12 km/L × R$ 6,35</code> | Ducato Diesel <code>9,5 km/L × R$ 7,18</code> | <strong>Pedágio Sem Parar R$ 0</strong>) e as refeições por pessoa (<strong>Café manhã R$ 0 incluso</strong> • <strong>Almoço R$ 50</strong> • <strong>Café tarde R$ 30</strong> • <strong>Jantar R$ 50 só retorno &ge; 19h30</strong>).
+                    <strong style="color:#fde68a;">💰 Tanque Cheio no Posto Conveniado &amp; PIX Só p/ Reposição na Estrada:</strong> Como todo carro sai cheio da sede e completa na volta no <strong>posto conveniado em Bauru (assinando a notinha)</strong>, o sistema desconta a autonomia segura do 1º tanque e libera PIX de combustível <strong>somente para a reposição extra na estrada</strong> quando a viagem excede 1 tanque (<strong>Sem Parar R$ 0</strong>). Refeições por ocupante nomeado no carro: <strong>Café manhã R$ 0 incluso</strong> • <strong>Almoço R$ 50</strong> • <strong>Café tarde R$ 30</strong> • <strong>Jantar R$ 50 só retorno &ge; 19h30</strong>.
                 </div>
                 <div style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.42);border-left:4px solid #ef4444;padding:11px 14px;border-radius:9px;">
                     <strong style="color:#fca5a5;">🚫 Escudo do Rodízio SP &amp; Trava de 48h Úteis:</strong> Para <strong>São Paulo - SP (Capital)</strong>, placas em rodízio no dia selecionado ficam bloqueadas automaticamente (<code>Seg: Montana STC0C51</code> • <code>Qua: Saveiro, Peugeot e Ducato</code> • <code>Qui: Kwid UPT3A27</code> • <code>Sex: Kwid UPC3J60</code>). Após encerrar a viagem, quem não anexar os cupons fiscais em até <strong>48h úteis</strong> fica bloqueado para novos adiantamentos.
@@ -3169,10 +3182,12 @@
                 const snk = fmtBrl(s.meal_snack_brl || 30);
                 const din = fmtBrl(s.meal_dinner_brl || 50);
                 const lck = s.settlement_lock_hours || 48;
+                const hqOn = String(s.hq_tank_deduction_enabled ?? '1') !== '0';
                 summaryEl.innerHTML = `
-                    Parâmetros vigentes: <strong>Gasolina R$ ${gas}/L (${kmlF} km/L)</strong> • <strong>Diesel R$ ${dsl}/L (${kmlD} km/L)</strong> • <strong>Sem Parar R$ 0</strong> •
-                    <strong>Café manhã R$ 0 (incluso)</strong> • <strong>Almoço R$ ${lun}</strong> • <strong>Café tarde R$ ${snk}</strong> • <strong>Jantar R$ ${din} (retorno &ge; 19h30)</strong> •
-                    <strong>Bloqueio automático após ${lck}h úteis</strong> sem prestar contas.
+                    Parâmetros vigentes: <strong>${hqOn ? '1º Tanque da Sede no Posto Conveniado (PIX paga só reposição extra na estrada)' : '100% KM via PIX'}</strong> •
+                    <strong>Gasolina R$ ${gas}/L (${kmlF} km/L)</strong> • <strong>Diesel R$ ${dsl}/L (${kmlD} km/L)</strong> • <strong>Sem Parar R$ 0</strong> •
+                    <strong>Café manhã R$ 0</strong> • <strong>Almoço R$ ${lun}</strong> • <strong>Café tarde R$ ${snk}</strong> • <strong>Jantar R$ ${din} (&ge; 19h30)</strong> •
+                    <strong>Trava ${lck}h úteis</strong>.
                 `;
             }
 
@@ -3308,12 +3323,14 @@
 
                         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(205px, 1fr));gap:10px;background:#0b0f19;border:1px solid var(--border);border-radius:10px;padding:11px 13px;font-size:0.77rem;line-height:1.45;">
                             <div>
-                                <div style="color:var(--muted);font-weight:800;font-size:0.68rem;text-transform:uppercase;">🛣️ Rota &amp; Combustível (1 Carro)</div>
-                                <div>Orçado: <strong>${Math.round(a.estimated_total_km || 0)} km</strong> (${a.one_way_km || 0} km ida) = <strong style="color:#fff;">R$ ${fmtBrl(a.calc_fuel_brl)}</strong></div>
-                                <div style="font-size:0.72rem;color:${a.actual_trip_km !== null && a.actual_trip_km !== undefined ? '#7dd3fc' : 'var(--muted)'};">
+                                <div style="color:var(--muted);font-weight:800;font-size:0.68rem;text-transform:uppercase;">🛣️ Rota &amp; Reposição Estrada (PIX)</div>
+                                <div>Rota: <strong>${Math.round(a.estimated_total_km || 0)} km</strong> • PIX Comb.: <strong style="color:#fff;">R$ ${fmtBrl(a.calc_fuel_brl)}</strong></div>
+                                <div style="font-size:0.71rem;color:${a.actual_trip_km !== null && a.actual_trip_km !== undefined ? '#7dd3fc' : 'var(--muted)'};">
                                     ${a.actual_trip_km !== null && a.actual_trip_km !== undefined
-                                        ? `Odômetro real: <strong>${a.actual_trip_km} km</strong> (Teto real: R$ ${fmtBrl(a.audited_allowed_fuel_brl ?? a.calc_fuel_brl)})`
-                                        : `${Number(a.need_fuel_cash) ? `${Number(a.fuel_liters_est || 0).toFixed(1)} L × R$ ${fmtBrl(a.fuel_price_per_liter)}` : 'Tanque cheio (R$ 0)'}`}
+                                        ? `Odômetro real: <strong>${a.actual_trip_km} km</strong> (Teto PIX real: R$ ${fmtBrl(a.audited_allowed_fuel_brl ?? a.calc_fuel_brl)})`
+                                        : ((parseFloat(a.calc_fuel_brl) || 0) > 0
+                                            ? `+${Math.round(a.road_replenish_km || 0)} km além do tanque da sede (~${Math.round(a.hq_tank_range_km || 0)} km notinha) • ${Number(a.fuel_liters_est || 0).toFixed(1)} L`
+                                            : `Coberto pelo tanque da sede (~${Math.round(a.hq_tank_range_km || 400)} km • completar na notinha)`)}
                                 </div>
                             </div>
                             <div>
@@ -3395,6 +3412,8 @@
             document.getElementById('fset-diesel-price').value = s.fuel_price_diesel_brl || '7.18';
             document.getElementById('fset-diesel-kml').value = s.fuel_km_per_liter_diesel || '9.5';
             document.getElementById('fset-urban-pct').value = s.urban_margin_pct ?? '10';
+            document.getElementById('fset-hq-tank-deduct').value = String(s.hq_tank_deduction_enabled ?? '1') === '0' ? '0' : '1';
+            document.getElementById('fset-tank-reserve-pct').value = s.tank_safety_reserve_pct ?? '18';
             document.getElementById('fset-lunch').value = s.meal_lunch_brl ?? '50';
             document.getElementById('fset-snack').value = s.meal_snack_brl ?? '30';
             document.getElementById('fset-dinner').value = s.meal_dinner_brl ?? '50';
@@ -3414,6 +3433,8 @@
                         fuel_price_diesel_brl: document.getElementById('fset-diesel-price').value,
                         fuel_km_per_liter_diesel: document.getElementById('fset-diesel-kml').value,
                         urban_margin_pct: document.getElementById('fset-urban-pct').value,
+                        hq_tank_deduction_enabled: document.getElementById('fset-hq-tank-deduct').value,
+                        tank_safety_reserve_pct: document.getElementById('fset-tank-reserve-pct').value,
                         meal_lunch_brl: document.getElementById('fset-lunch').value,
                         meal_snack_brl: document.getElementById('fset-snack').value,
                         meal_dinner_brl: document.getElementById('fset-dinner').value,

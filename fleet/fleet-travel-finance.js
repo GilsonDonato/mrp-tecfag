@@ -460,7 +460,28 @@ function evaluateSpRodizio(plate, cityInput, startIso, endIso) {
     return { restricted: false, blocked: false, warning: false, zone, rodizioInfo: rod };
 }
 
-// Calcula o teto oficial de Combustível + Alimentação (sem campo livre de chute)
+// Capacidade oficial de fábrica do tanque de cada veículo da frota Tecfag (em litros)
+const VEHICLE_TANK_LITERS_BY_PLATE = {
+    UPC3J60: 38, // Renault Kwid
+    UPT3A27: 38, // Renault Kwid
+    TKQ9C96: 55, // VW Saveiro
+    AWN9J36: 70, // Peugeot 406
+    QPW3F45: 80, // Fiat Ducato Van
+    STC0C51: 44  // Chevrolet Montana
+};
+
+function resolveVehicleTankLiters(opts = {}) {
+    const explicit = parseFloat(opts.vehicleTankLiters);
+    if (!isNaN(explicit) && explicit >= 20) return explicit;
+    const cleanPlate = String(opts.vehiclePlate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (cleanPlate && VEHICLE_TANK_LITERS_BY_PLATE[cleanPlate]) {
+        return VEHICLE_TANK_LITERS_BY_PLATE[cleanPlate];
+    }
+    const isDiesel = String(opts.vehicleFuelType || '').toUpperCase() === 'DIESEL';
+    return isDiesel ? 80 : 44;
+}
+
+// Calcula o teto oficial de Combustível (apenas reposição de estrada acima do tanque cheio da sede) + Alimentação
 function calculateTravelAdvanceQuote(params) {
     const {
         oneWayKm = 0,
@@ -469,6 +490,8 @@ function calculateTravelAdvanceQuote(params) {
         startIso,
         endIso,
         vehicleFuelType = 'FLEX',
+        vehiclePlate = '',
+        vehicleTankLiters = null,
         occupantsCount = 1,
         needFuelCash = true,
         extraRequestedBrl = 0,
@@ -483,6 +506,8 @@ function calculateTravelAdvanceQuote(params) {
     const lunchUnit = parseFloat(settings.meal_lunch_brl ?? 50);
     const snackUnit = parseFloat(settings.meal_snack_brl ?? 30);
     const dinnerUnit = parseFloat(settings.meal_dinner_brl ?? 50);
+    const hqTankDeductionEnabled = String(settings.hq_tank_deduction_enabled ?? '1') !== '0';
+    const tankSafetyReservePct = Math.min(40, Math.max(5, parseFloat(settings.tank_safety_reserve_pct ?? 18)));
 
     const pax = Math.max(1, Math.min(7, parseInt(occupantsCount) || 1));
     const roundTripKm = round2(oneWayKm * 2);
@@ -497,7 +522,23 @@ function calculateTravelAdvanceQuote(params) {
     const isDiesel = String(vehicleFuelType || '').toUpperCase() === 'DIESEL';
     const kmPerLiter = isDiesel ? kmlDiesel : kmlFlex;
     const fuelPricePerLiter = isDiesel ? dieselPrice : gasPrice;
-    const fuelLitersEst = round2(effectiveKm / kmPerLiter);
+
+    // Regra Oficial Sede Bauru:
+    // Todo veículo sai de Bauru com o TANQUE CHEIO e, na chegada de volta a Bauru, completa o tanque
+    // no posto conveniado onde a Tecfag tem conta ("assina a notinha").
+    // Portanto, o motorista só precisa de PIX p/ combustível na estrada quando a viagem excede a autonomia segura de 1 tanque!
+    const tankCapacityLiters = resolveVehicleTankLiters({ vehicleTankLiters, vehiclePlate, vehicleFuelType });
+    const hqUsableTankLiters = hqTankDeductionEnabled
+        ? round2(tankCapacityLiters * (1 - tankSafetyReservePct / 100))
+        : 0;
+    const hqTankRangeKm = hqTankDeductionEnabled
+        ? Math.round(hqUsableTankLiters * kmPerLiter)
+        : 0;
+
+    const totalTripFuelLiters = round2(effectiveKm / kmPerLiter);
+    const roadReplenishKm = Math.max(0, round2(effectiveKm - hqTankRangeKm));
+    const fuelLitersEst = round2(roadReplenishKm / kmPerLiter); // Litros de reposição na estrada (pagos c/ PIX)
+    const hqStationNotinhaLiters = round2(Math.max(0, totalTripFuelLiters - fuelLitersEst)); // Litros cobertos pelo posto conveniado da sede
     const fullFuelBrl = round2(fuelLitersEst * fuelPricePerLiter);
     const calcFuelBrl = needFuelCash === false ? 0 : fullFuelBrl;
 
@@ -561,6 +602,14 @@ function calculateTravelAdvanceQuote(params) {
         fuelTypeUsed: isDiesel ? 'DIESEL' : 'GASOLINA',
         kmPerLiter,
         fuelPricePerLiter,
+        tankCapacityLiters,
+        tankSafetyReservePct,
+        hqTankDeductionEnabled,
+        hqUsableTankLiters,
+        hqTankRangeKm,
+        totalTripFuelLiters,
+        hqStationNotinhaLiters,
+        roadReplenishKm,
         fuelLitersEst,
         fullFuelBrl,
         needFuelCash: needFuelCash !== false,
@@ -603,6 +652,8 @@ function businessHoursElapsed(sinceIso, nowIso) {
 
 module.exports = {
     KNOWN_CITIES_FROM_BAURU,
+    VEHICLE_TANK_LITERS_BY_PLATE,
+    resolveVehicleTankLiters,
     normalizeCityKey,
     extractUf,
     classifySpZone,

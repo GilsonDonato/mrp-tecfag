@@ -384,6 +384,7 @@ module.exports = function registerFleetModule({
                 color TEXT DEFAULT '',
                 year TEXT DEFAULT '',
                 fuel_type TEXT DEFAULT 'FLEX',
+                tank_liters REAL DEFAULT 44,
                 current_km INTEGER DEFAULT 0,
                 current_fuel_level INTEGER DEFAULT 100,
                 status TEXT DEFAULT 'NO_PATIO',
@@ -615,6 +616,8 @@ module.exports = function registerFleetModule({
             fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN advance_id INTEGER", () => {});
             fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN dest_city TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN advance_id INTEGER", () => {});
+            fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN tank_liters REAL DEFAULT 44", () => {});
+            fleetDb.run("ALTER TABLE fleet_fuel_logs ADD COLUMN payment_method TEXT DEFAULT 'POSTO_CONVENIADO_NOTINHA'", () => {});
 
             fleetDb.run(`CREATE TABLE IF NOT EXISTS fleet_city_routes_cache (
                 city_key TEXT PRIMARY KEY,
@@ -689,6 +692,8 @@ module.exports = function registerFleetModule({
             fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_adv_driver ON fleet_travel_advances(driver_username, status)`);
             fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_adv_res ON fleet_travel_advances(reservation_id)`);
             fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_adv_trip ON fleet_travel_advances(trip_id)`);
+            fleetDb.run("ALTER TABLE fleet_travel_advances ADD COLUMN hq_tank_range_km REAL DEFAULT 0", () => {});
+            fleetDb.run("ALTER TABLE fleet_travel_advances ADD COLUMN road_replenish_km REAL DEFAULT 0", () => {});
 
             fleetDb.run(`CREATE TABLE IF NOT EXISTS fleet_travel_expenses (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -815,15 +820,21 @@ module.exports = function registerFleetModule({
             ];
 
             for (const v of initialVehicles) {
+                const tankLiters = travelFinance.resolveVehicleTankLiters({ vehiclePlate: v.plate, vehicleFuelType: v.fuel_type });
                 await fRun(
                     `INSERT OR IGNORE INTO fleet_vehicles (
-                        code, name, brand_model, plate, category, fuel_type, speed_limit_kmh, tracker_imei, tracker_model, tracker_sim_phone, status, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NO_PATIO', ?, ?)`,
-                    [v.code, v.name, v.brand_model, v.plate, v.category, v.fuel_type, v.speed_limit_kmh, v.tracker_imei, v.tracker_model, v.tracker_sim_phone, now, now]
+                        code, name, brand_model, plate, category, fuel_type, tank_liters, speed_limit_kmh, tracker_imei, tracker_model, tracker_sim_phone, status, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NO_PATIO', ?, ?)`,
+                    [v.code, v.name, v.brand_model, v.plate, v.category, v.fuel_type, tankLiters, v.speed_limit_kmh, v.tracker_imei, v.tracker_model, v.tracker_sim_phone, now, now]
                 );
                 await fRun(
-                    `UPDATE fleet_vehicles SET tracker_imei = COALESCE(tracker_imei, ?), tracker_model = COALESCE(tracker_model, ?), tracker_sim_phone = COALESCE(tracker_sim_phone, ?) WHERE plate = ?`,
-                    [v.tracker_imei, v.tracker_model, v.tracker_sim_phone, v.plate]
+                    `UPDATE fleet_vehicles SET
+                        tracker_imei = COALESCE(tracker_imei, ?),
+                        tracker_model = COALESCE(tracker_model, ?),
+                        tracker_sim_phone = COALESCE(tracker_sim_phone, ?),
+                        tank_liters = CASE WHEN tank_liters IS NULL OR tank_liters = 44 THEN ? ELSE tank_liters END
+                     WHERE plate = ?`,
+                    [v.tracker_imei, v.tracker_model, v.tracker_sim_phone, tankLiters, v.plate]
                 );
             }
 
@@ -1259,6 +1270,8 @@ module.exports = function registerFleetModule({
                 fuel_km_per_liter_flex: '12',
                 fuel_km_per_liter_diesel: '9.5',
                 urban_margin_pct: '10',
+                hq_tank_deduction_enabled: '1',
+                tank_safety_reserve_pct: '18',
                 meal_lunch_brl: '50',
                 meal_snack_brl: '30',
                 meal_dinner_brl: '50',
@@ -1587,6 +1600,8 @@ module.exports = function registerFleetModule({
                 startIso: actualOut,
                 endIso: actualIn,
                 vehicleFuelType: veh ? veh.fuel_type : adv.fuel_type_used,
+                vehiclePlate: veh ? veh.plate : adv.plate,
+                vehicleTankLiters: veh ? veh.tank_liters : null,
                 occupantsCount: adv.occupants_count || 1,
                 needFuelCash: Number(adv.need_fuel_cash) !== 0,
                 extraRequestedBrl: 0,
@@ -2783,7 +2798,19 @@ module.exports = function registerFleetModule({
             );
         }
 
-        // Auditoria 2: Rodagem elevada entre o pernoite em casa à noite e a chegada ao pátio de manhã (> 35 km)
+        // Auditoria 2B: Veículo deve sempre voltar com TANQUE CHEIO (100%) abastecido no posto conveniado em Bauru
+        if (!isNaN(fuelLvl) && fuelLvl < 100) {
+            await fRun(
+                `INSERT INTO fleet_alerts (vehicle_id, trip_id, plate, alert_type, severity, title, description, driver_name, created_at)
+                 VALUES (?, ?, ?, 'RETURNED_NOT_FULL_TANK', 'WARNING', ?, ?, ?, ?)`,
+                [
+                    trip.vehicle_id, trip.id, trip.plate,
+                    `⛽ Devolvido sem Tanque Cheio (${fuelLvl}%) — ${trip.plate}`,
+                    `${trip.driver_name} devolveu ${trip.vehicle_name} no pátio com nível de combustível em ${fuelLvl}% (regra: completar no posto conveniado assinando a notinha antes de guardar).${end_damage_notes ? ' Obs: ' + end_damage_notes : ''}`,
+                    trip.driver_name, now
+                ]
+            );
+        }
         if (overnightToYardKm !== null && overnightToYardKm > 35) {
             await fRun(
                 `INSERT INTO fleet_alerts (vehicle_id, trip_id, plate, alert_type, severity, title, description, driver_name, created_at)
@@ -3032,7 +3059,7 @@ module.exports = function registerFleetModule({
             req.file = null; // Salva o abastecimento em texto mesmo se o disjuntor de foto disparar!
         }
 
-        const { vehicle_id, driver_real_name, km_at_fuel, liters, total_cost_brl, fuel_kind, full_tank, notes } = req.body;
+        const { vehicle_id, driver_real_name, km_at_fuel, liters, total_cost_brl, fuel_kind, full_tank, payment_method, notes } = req.body;
         const veh = await fGet('SELECT * FROM fleet_vehicles WHERE id = ?', [vehicle_id]);
         if (!veh) {
             if (req.file) cleanupUploadedFiles([req.file]);
@@ -3066,16 +3093,20 @@ module.exports = function registerFleetModule({
         const photoUrl = req.file ? `/uploads_frota/${req.file.filename}` : null;
         const pricePerLiter = Math.round((costNum / litNum) * 1000) / 1000;
 
+        const cleanPaymentMethod = ['POSTO_CONVENIADO_NOTINHA', 'PIX_VIAGEM_ESTRADA', 'OUTRO'].includes(String(payment_method || '').toUpperCase())
+            ? String(payment_method).toUpperCase()
+            : 'POSTO_CONVENIADO_NOTINHA';
+
         await fRun(
             `INSERT INTO fleet_fuel_logs (
                 vehicle_id, trip_id, plate, driver_username, driver_name, created_at,
                 km_at_fuel, liters, total_cost_brl, price_per_liter, fuel_kind, full_tank,
-                receipt_photo_url, calculated_km_per_liter, notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                payment_method, receipt_photo_url, calculated_km_per_liter, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 veh.id, veh.current_trip_id || null, veh.plate, req.user.username, driverName, now,
                 kmNum, litNum, costNum, pricePerLiter, fuel_kind || veh.fuel_type, isFull,
-                photoUrl, kmPerLiter, notes || null
+                cleanPaymentMethod, photoUrl, kmPerLiter, notes || null
             ]
         );
 
@@ -3403,6 +3434,8 @@ module.exports = function registerFleetModule({
                 startIso,
                 endIso,
                 vehicleFuelType: veh.fuel_type,
+                vehiclePlate: veh.plate,
+                vehicleTankLiters: veh.tank_liters,
                 occupantsCount: 1 + companionsArr.length,
                 needFuelCash: !(need_fuel_cash === false || need_fuel_cash === 0 || need_fuel_cash === '0' || need_fuel_cash === 'false'),
                 extraRequestedBrl: extraNum,
@@ -3411,7 +3444,7 @@ module.exports = function registerFleetModule({
 
             if (calculatedQuote.totalRequestedBrl <= 0) {
                 return res.status(400).json({
-                    error: 'O valor calculado para este deslocamento local é R$ 0,00. Desmarque a opção de adiantamento em dinheiro para concluir apenas a reserva do carro.'
+                    error: `Para esta viagem (${Math.round(calculatedQuote.estimatedTotalKm)} km), o combustível é 100% coberto pelo tanque cheio da sede (completar na volta no posto conveniado assinando a notinha) e o horário não cruza refeições (PIX = R$ 0,00). Selecione "Não preciso de adiantamento PIX" para confirmar apenas a reserva do veículo.`
                 });
             }
         } else if (cleanCityInput) {
@@ -3463,13 +3496,14 @@ module.exports = function registerFleetModule({
                     driver_id, driver_username, driver_name, driver_pix_key,
                     companions_json, occupants_count, dest_city, dest_uf, client_name,
                     purpose_type, os_number, start_at, end_at,
-                    one_way_km, estimated_total_km, fuel_type_used, fuel_km_per_liter, fuel_price_per_liter,
+                    one_way_km, estimated_total_km, hq_tank_range_km, road_replenish_km,
+                    fuel_type_used, fuel_km_per_liter, fuel_price_per_liter,
                     fuel_liters_est, need_fuel_cash, calc_fuel_brl,
                     lunch_count, snack_count, dinner_count, calc_meals_brl,
                     extra_requested_brl, extra_justification,
                     calculated_ceiling_brl, total_requested_brl,
                     status, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_FINANCE', ?, ?)`,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_FINANCE', ?, ?)`,
                 [
                     r.lastID,
                     null,
@@ -3491,6 +3525,8 @@ module.exports = function registerFleetModule({
                     endIso,
                     resolvedRoute.oneWayKm,
                     calculatedQuote.estimatedTotalKm,
+                    calculatedQuote.hqTankRangeKm,
+                    calculatedQuote.roadReplenishKm,
                     calculatedQuote.fuelTypeUsed,
                     calculatedQuote.kmPerLiter,
                     calculatedQuote.fuelPricePerLiter,
@@ -3684,6 +3720,8 @@ module.exports = function registerFleetModule({
                 fuel_km_per_liter_flex: parseFloat(settings.fuel_km_per_liter_flex) || 12,
                 fuel_km_per_liter_diesel: parseFloat(settings.fuel_km_per_liter_diesel) || 9.5,
                 urban_margin_pct: parseFloat(settings.urban_margin_pct ?? 10),
+                hq_tank_deduction_enabled: String(settings.hq_tank_deduction_enabled ?? '1') !== '0',
+                tank_safety_reserve_pct: parseFloat(settings.tank_safety_reserve_pct ?? 18),
                 meal_lunch_brl: parseFloat(settings.meal_lunch_brl ?? 50),
                 meal_snack_brl: parseFloat(settings.meal_snack_brl ?? 30),
                 meal_dinner_brl: parseFloat(settings.meal_dinner_brl ?? 50),
@@ -3702,7 +3740,7 @@ module.exports = function registerFleetModule({
         const settings = await getSettingsMap();
         const startIso = normalizeIsoTimestamp(start_at);
         const endIso = normalizeIsoTimestamp(end_at);
-        const vehicles = await fAll('SELECT id, code, name, plate, fuel_type FROM fleet_vehicles WHERE active = 1 ORDER BY code ASC');
+        const vehicles = await fAll('SELECT id, code, name, plate, fuel_type, tank_liters FROM fleet_vehicles WHERE active = 1 ORDER BY code ASC');
 
         // Mapa de Rodízio SP para todos os 6 veículos nesta data/cidade
         const rodizioByVehicle = {};
@@ -3762,6 +3800,8 @@ module.exports = function registerFleetModule({
                 startIso,
                 endIso,
                 vehicleFuelType: chosenVeh.fuel_type,
+                vehiclePlate: chosenVeh.plate,
+                vehicleTankLiters: chosenVeh.tank_liters,
                 occupantsCount: 1 + companionsArr.length,
                 needFuelCash: !(need_fuel_cash === false || need_fuel_cash === 0 || need_fuel_cash === '0' || need_fuel_cash === 'false'),
                 extraRequestedBrl: extraNum,
@@ -4345,7 +4385,8 @@ module.exports = function registerFleetModule({
         const financeKeys = [
             'fuel_price_gasoline_brl', 'fuel_price_diesel_brl',
             'fuel_km_per_liter_flex', 'fuel_km_per_liter_diesel',
-            'urban_margin_pct', 'meal_lunch_brl', 'meal_snack_brl',
+            'urban_margin_pct', 'hq_tank_deduction_enabled', 'tank_safety_reserve_pct',
+            'meal_lunch_brl', 'meal_snack_brl',
             'meal_dinner_brl', 'meal_breakfast_brl',
             'settlement_lock_hours', 'company_pix_key_return'
         ];

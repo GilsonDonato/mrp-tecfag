@@ -538,10 +538,10 @@
                             <div id="res-companions-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;"></div>
                         </div>
 
-                        <label style="display:flex;align-items:center;gap:8px;font-size:0.78rem;color:#e2e8f0;margin-bottom:10px;cursor:pointer;text-transform:none;">
-                            <input type="checkbox" id="res-need-fuel" checked onchange="scheduleTravelQuoteRefresh()" style="width:17px;height:17px;accent-color:#10b981;">
-                            <span>⛽ Incluir cálculo de <strong>Combustível</strong> (desmarque se o tanque já estiver cheio)</span>
-                        </label>
+                        <input type="hidden" id="res-need-fuel" value="1">
+                        <div style="background:rgba(14,165,233,0.1);border:1px solid rgba(56,189,248,0.35);border-radius:9px;padding:8px 10px;font-size:0.73rem;color:#bae6fd;line-height:1.45;margin-bottom:10px;">
+                            ⛽ <strong>Tanque Cheio &amp; Posto Conveniado:</strong> O carro sempre sai cheio da sede e, na volta a Bauru, você completa no posto conveniado <strong>assinando a notinha</strong>. Por isso, o PIX calcula <strong>somente a reposição extra na estrada</strong> quando a viagem ultrapassa 1 tanque!
+                        </div>
 
                         <div id="res-quote-box" style="background:#0b0f19;border:1px solid var(--border);border-radius:10px;padding:11px 12px;margin-bottom:10px;font-size:0.77rem;line-height:1.5;">
                             <span style="color:var(--muted);">Selecione a Cidade de Destino e os horários para calcular os quilômetros e refeições automaticamente.</span>
@@ -627,8 +627,8 @@
                     Informe saída, retorno, <strong>Cidade de Destino</strong> e cliente. Toque num carro <strong>🟢 Livre</strong>: sua reserva já fica <strong>Confirmada na hora</strong>! Se o motivo for <em>Instalação</em> ou <em>Assistência SAT</em>, digite o <strong>Nº da O.S. (6 números)</strong>. Carros em <strong>Rodízio em SP</strong> ficam bloqueados automaticamente no dia restrito.
                 </div>
                 <div style="background:#0b0f19;border-left:4px solid #f59e0b;padding:10px 12px;border-radius:9px;">
-                    <strong style="color:#fde68a;">2️⃣ Adiantamento PIX de Viagem:</strong><br>
-                    Na reserva, selecione <strong>💰 Solicitar adiantamento</strong>, inclua quem vai junto <strong>no mesmo carro</strong> e informe sua <strong>Chave PIX</strong>. O sistema calcula sozinho o combustível (1 carro • Sem Parar R$ 0) e as refeições (Café manhã R$ 0 incluso • Almoço R$ 50 • Café tarde R$ 30 • Jantar R$ 50 só retorno &ge; 19h30) e envia p/ aprovação da <strong>Fernanda Cristina</strong>.
+                    <strong style="color:#fde68a;">2️⃣ Tanque Cheio (Posto Conveniado) &amp; Adiantamento PIX:</strong><br>
+                    O carro sempre sai cheio da sede e deve voltar cheio, completando na chegada em Bauru no <strong>posto conveniado (assinando a notinha)</strong>. Por isso, o PIX de combustível cobre <strong>somente a reposição extra na estrada</strong> quando a viagem passa de 1 tanque (Sem Parar R$ 0). Refeições por ocupante no carro: Café manhã R$ 0 • Almoço R$ 50 • Café tarde R$ 30 • Jantar R$ 50 (&ge; 19h30).
                 </div>
                 <div style="background:#0b0f19;border-left:4px solid #0ea5e9;padding:10px 12px;border-radius:9px;">
                     <strong style="color:#7dd3fc;">3️⃣ Retirar e Devolver no Pátio (Aba 🚗 Pátio):</strong><br>
@@ -1397,14 +1397,20 @@
                         </div>
 
                         <div class="form-group">
-                            <label>Nível de Combustível na Entrega *</label>
-                            <input type="hidden" id="ci-fuel-val" value="${v.current_fuel_level ?? 50}">
+                            <label>Nível de Combustível na Entrega (Devolver Cheio!) *</label>
+                            <div style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.4);color:#a7f3d0;border-radius:9px;padding:8px 10px;font-size:0.74rem;line-height:1.4;margin-bottom:8px;">
+                                ⛽ <strong>Regra da Sede:</strong> Antes de guardar no pátio, complete o tanque no <strong>posto conveniado da Tecfag (assine a notinha)</strong> para devolver 100% Cheio!
+                            </div>
+                            <input type="hidden" id="ci-fuel-val" value="100">
                             <div class="pill-group">
                                 ${[0, 25, 50, 75, 100].map(lvl => `
-                                    <button type="button" class="choice-btn ${(v.current_fuel_level ?? 50) === lvl ? 'active' : ''}" onclick="selectFuelPill('ci-fuel', ${lvl}, this)">
+                                    <button type="button" class="choice-btn ${lvl === 100 ? 'active' : ''}" onclick="selectFuelPill('ci-fuel', ${lvl}, this)">
                                         ${lvl === 0 ? 'Reserva' : (lvl === 100 ? 'Cheio' : (lvl === 25 ? '1/4' : (lvl === 50 ? '1/2' : '3/4')))}
                                     </button>
                                 `).join('')}
+                            </div>
+                            <div id="ci-not-full-warn" style="display:none;margin-top:7px;background:rgba(245,158,11,0.15);border:1px solid #f59e0b;color:#fde68a;border-radius:8px;padding:7px 9px;font-size:0.73rem;">
+                                ⚠️ Atenção: Devolução abaixo de Tanque Cheio gera alerta para a Gestão de Frota. Se o posto conveniado estava fechado pelo horário, justifique na observação abaixo.
                             </div>
                         </div>
 
@@ -1507,6 +1513,14 @@
                             </div>
                         </div>
 
+                        <div class="form-group">
+                            <label>Forma de Abastecimento *</label>
+                            <select id="fl-payment" class="input" style="font-weight:800;">
+                                <option value="POSTO_CONVENIADO_NOTINHA" selected>📝 Posto Conveniado Bauru (Assinei a Notinha)</option>
+                                <option value="PIX_VIAGEM_ESTRADA">💸 Pago c/ PIX de Viagem (Reposição na Estrada)</option>
+                            </select>
+                        </div>
+
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                             <div class="form-group">
                                 <label>Combustível</label>
@@ -1526,7 +1540,7 @@
                         </div>
 
                         <div class="form-group">
-                            <label>📸 Foto do Cupom Fiscal / Bomba (Opcional)</label>
+                            <label>📸 Foto da Notinha Assinada / Cupom / Bomba (Opcional)</label>
                             <div class="photo-grid" style="grid-template-columns:1fr;">
                                 ${renderPhotoSlotHtml('receipt_photo', 'Cupom ou Visor da Bomba', 'Recomendado')}
                             </div>
@@ -1569,6 +1583,10 @@
             document.getElementById(prefix + '-val').value = val;
             btn.parentElement.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
+            if (prefix === 'ci-fuel') {
+                const warn = document.getElementById('ci-not-full-warn');
+                if (warn) warn.style.display = val < 100 ? 'block' : 'none';
+            }
         }
 
         function selectSimplePill(inputId, val, btn) {
@@ -1830,6 +1848,9 @@
                 fd.append('total_cost_brl', document.getElementById('fl-cost').value);
                 fd.append('fuel_kind', document.getElementById('fl-kind').value);
                 fd.append('full_tank', document.getElementById('fl-full').value);
+                if (document.getElementById('fl-payment')) {
+                    fd.append('payment_method', document.getElementById('fl-payment').value);
+                }
                 if (compressedPhotos.receipt_photo) {
                     fd.append('receipt_photo', compressedPhotos.receipt_photo, 'cupom.jpg');
                 }
@@ -2232,7 +2253,8 @@
             const rawStart = document.getElementById('res-start-at')?.value || '';
             const rawEnd = document.getElementById('res-end-at')?.value || '';
             const vehId = parseInt(document.getElementById('res-veh-id')?.value) || undefined;
-            const needFuel = document.getElementById('res-need-fuel') ? document.getElementById('res-need-fuel').checked : true;
+            const needFuelEl = document.getElementById('res-need-fuel');
+            const needFuel = needFuelEl ? (needFuelEl.type === 'checkbox' ? needFuelEl.checked : needFuelEl.value !== '0') : true;
             const extraBrl = parseFloat(document.getElementById('res-extra-brl')?.value || '0') || 0;
             const wantAdvance = document.getElementById('res-want-advance')?.value === '1';
             const quoteBox = document.getElementById('res-quote-box');
@@ -2304,9 +2326,10 @@
             const mealsDesc = mealParts.length ? mealParts.join(' + ') : 'Sem janela de refeição no horário selecionado';
 
             const fuelLabel = quote.fuelTypeUsed === 'DIESEL' ? 'Diesel S10' : 'Gasolina';
-            const fuelDesc = quote.needFuelCash
-                ? `${quote.fuelLitersEst.toFixed(1).replace('.', ',')} L (${quote.kmPerLiter} km/L × R$ ${quote.fuelPricePerLiter.toFixed(2).replace('.', ',')}/L)`
-                : 'Tanque já cheio (R$ 0)';
+            const hasRoadReplenish = (quote.roadReplenishKm || 0) > 0 && quote.calcFuelBrl > 0;
+            const fuelDesc = hasRoadReplenish
+                ? `${Math.round(quote.estimatedTotalKm)} km − ${quote.hqTankRangeKm} km (1º tanque cheio da sede) = <strong>+${Math.round(quote.roadReplenishKm)} km na estrada</strong> (${quote.fuelLitersEst.toFixed(1).replace('.', ',')} L × R$ ${quote.fuelPricePerLiter.toFixed(2).replace('.', ',')}/L). Na volta a Bauru, complete no posto conveniado assinando a notinha.`
+                : `✅ <strong>100% coberto pelo tanque cheio da sede</strong> (autonomia segura ~${quote.hqTankRangeKm || 400} km). Na chegada em Bauru, complete no posto conveniado assinando a notinha!`;
 
             quoteBox.innerHTML = `
                 <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:6px;margin-bottom:7px;">
@@ -2317,8 +2340,8 @@
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px;color:#cbd5e1;">
                     <div style="display:flex;justify-content:space-between;gap:8px;">
-                        <span>⛽ <strong>Combustível (1 carro • ${fuelLabel}):</strong><br><span style="font-size:0.7rem;color:var(--muted);">${fuelDesc}</span></span>
-                        <strong style="color:#fff;white-space:nowrap;">R$ ${formatBrl(quote.calcFuelBrl)}</strong>
+                        <span>⛽ <strong>${hasRoadReplenish ? `Reposição na Estrada (PIX • ${fuelLabel})` : `Combustível na Estrada (PIX)`}:</strong><br><span style="font-size:0.7rem;color:var(--muted);">${fuelDesc}</span></span>
+                        <strong style="color:${hasRoadReplenish ? '#fff' : '#34d399'};white-space:nowrap;">R$ ${formatBrl(quote.calcFuelBrl)}</strong>
                     </div>
                     <div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px;">
                         <span>🍽️ <strong>Alimentação (${quote.occupantsCount} ocupante${quote.occupantsCount > 1 ? 's' : ''}):</strong><br><span style="font-size:0.7rem;color:var(--muted);">${mealsDesc} • Café manhã incluso (R$ 0)</span></span>
@@ -2534,7 +2557,8 @@
 
             const wantAdvance = document.getElementById('res-want-advance')?.value === '1';
             const pixKey = (document.getElementById('res-pix-key')?.value || '').trim();
-            const needFuel = document.getElementById('res-need-fuel') ? document.getElementById('res-need-fuel').checked : true;
+            const needFuelEl = document.getElementById('res-need-fuel');
+            const needFuel = needFuelEl ? (needFuelEl.type === 'checkbox' ? needFuelEl.checked : needFuelEl.value !== '0') : true;
             const extraBrl = parseFloat(document.getElementById('res-extra-brl')?.value || '0') || 0;
             const extraJust = (document.getElementById('res-extra-just')?.value || '').trim();
 
