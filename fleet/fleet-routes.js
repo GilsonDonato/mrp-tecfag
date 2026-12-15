@@ -199,6 +199,24 @@ module.exports = function registerFleetModule({
         );
     }
 
+    function isMasterFleetAdmin(user) {
+        if (!user) return false;
+        const role = String(user.role || '').toUpperCase();
+        const uname = String(user.username || '').toLowerCase().trim();
+        return (
+            role === 'ALL' ||
+            role === 'DIRETOR' ||
+            uname === 'gilson' ||
+            uname === 'gilson@tecfag.com.br' ||
+            uname === 'admin'
+        );
+    }
+
+    function requireMasterFleetAdmin(req, res, next) {
+        if (isMasterFleetAdmin(req.user)) return next();
+        return res.status(403).json({ error: 'Exclusão permanente é restrita à Diretoria / Admin Master.' });
+    }
+
     function isFleetManagerUser(user) {
         return canManageVehiclesAndReservations(user) || isRhFleetUser(user) || isFinanceFleetUser(user);
     }
@@ -1283,6 +1301,25 @@ module.exports = function registerFleetModule({
 
             for (const [k, val] of Object.entries(defaultSettings)) {
                 await fRun(`INSERT OR IGNORE INTO fleet_settings (key, value) VALUES (?, ?)`, [k, val]);
+            }
+
+            // Limpeza única e idempotente dos 2 registros de teste iniciais ("teste" — Pirassununga e Juiz de Fora)
+            const cleanedFlag = await fGet("SELECT value FROM fleet_settings WHERE key = 'cleanup_gilson_tests_20261215'");
+            if (!cleanedFlag) {
+                await fRun(
+                    `DELETE FROM fleet_travel_expenses WHERE advance_id IN (
+                        SELECT id FROM fleet_travel_advances WHERE id IN (1, 2) AND LOWER(TRIM(client_name)) = 'teste' AND LOWER(driver_username) = 'gilson'
+                    )`
+                );
+                await fRun(
+                    `DELETE FROM fleet_travel_advances
+                     WHERE id IN (1, 2) AND LOWER(TRIM(client_name)) = 'teste' AND LOWER(driver_username) = 'gilson'`
+                );
+                await fRun(
+                    `DELETE FROM fleet_reservations
+                     WHERE id IN (10, 11) AND LOWER(destination) LIKE 'teste%' AND status = 'CANCELLED'`
+                );
+                await fRun("INSERT OR REPLACE INTO fleet_settings (key, value) VALUES ('cleanup_gilson_tests_20261215', '1')");
             }
         } catch (err) {
             console.error('[FROTA SEED ERROR]:', err.message);
@@ -3237,7 +3274,8 @@ module.exports = function registerFleetModule({
                 isFinanceUser: isFinanceFleetUser(req.user),
                 isFinanceOnly: isFinanceFleetUser(req.user) && !canManageVehiclesAndReservations(req.user),
                 canApproveReservations: canManageVehiclesAndReservations(req.user),
-                canApproveFinance: canApproveTravelFinance(req.user)
+                canApproveFinance: canApproveTravelFinance(req.user),
+                isMasterAdmin: isMasterFleetAdmin(req.user)
             },
             vehicles,
             drivers,
@@ -3616,8 +3654,31 @@ module.exports = function registerFleetModule({
             ]
         );
 
+        if ((nextStatus === 'CANCELLED' || nextStatus === 'REJECTED') && resRow.advance_id) {
+            await fRun(
+                `UPDATE fleet_travel_advances SET status = 'CANCELLED', updated_at = ?
+                 WHERE id = ? AND status = 'PENDING_FINANCE'`,
+                [nowIso, resRow.advance_id]
+            );
+        }
+
         const updated = await fGet('SELECT * FROM fleet_reservations WHERE id = ?', [resRow.id]);
         res.json({ success: true, reservation: updated });
+    }));
+
+    router.delete('/reservations/:id', authenticateFleet, requireMasterFleetAdmin, asyncSafe(async (req, res) => {
+        const resRow = await fGet('SELECT * FROM fleet_reservations WHERE id = ?', [req.params.id]);
+        if (!resRow) return res.status(404).json({ error: 'Reserva não encontrada.' });
+        if (resRow.advance_id && req.query.delete_advance === '1') {
+            const exps = await fAll('SELECT receipt_photo_url FROM fleet_travel_expenses WHERE advance_id = ?', [resRow.advance_id]);
+            exps.forEach(e => { if (e.receipt_photo_url) safeDeletePhotoFile(e.receipt_photo_url); });
+            const adv = await fGet('SELECT return_pix_photo_url FROM fleet_travel_advances WHERE id = ?', [resRow.advance_id]);
+            if (adv && adv.return_pix_photo_url) safeDeletePhotoFile(adv.return_pix_photo_url);
+            await fRun('DELETE FROM fleet_travel_expenses WHERE advance_id = ?', [resRow.advance_id]);
+            await fRun('DELETE FROM fleet_travel_advances WHERE id = ?', [resRow.advance_id]);
+        }
+        await fRun('DELETE FROM fleet_reservations WHERE id = ?', [resRow.id]);
+        res.json({ success: true, message: 'Reserva excluída permanentemente.' });
     }));
 
     router.put('/reservations/:id/service-info', authenticateFleet, requireVehicleReservationManager, asyncSafe(async (req, res) => {
@@ -4101,6 +4162,27 @@ module.exports = function registerFleetModule({
             advance: updated,
             message: '✅ Prestação de contas enviada para conferência do Financeiro (Fernanda Cristina)!'
         });
+    }));
+
+    router.delete('/travel/advances/:id', authenticateFleet, requireMasterFleetAdmin, asyncSafe(async (req, res) => {
+        const adv = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [req.params.id]);
+        if (!adv) return res.status(404).json({ error: 'Adiantamento não encontrado.' });
+
+        const exps = await fAll('SELECT receipt_photo_url FROM fleet_travel_expenses WHERE advance_id = ?', [adv.id]);
+        exps.forEach(e => { if (e.receipt_photo_url) safeDeletePhotoFile(e.receipt_photo_url); });
+        if (adv.return_pix_photo_url) safeDeletePhotoFile(adv.return_pix_photo_url);
+
+        await fRun('DELETE FROM fleet_travel_expenses WHERE advance_id = ?', [adv.id]);
+        await fRun('UPDATE fleet_trips SET advance_id = NULL WHERE advance_id = ?', [adv.id]);
+
+        if (adv.reservation_id && req.query.delete_reservation === '1') {
+            await fRun('DELETE FROM fleet_reservations WHERE id = ? AND fulfilled_trip_id IS NULL', [adv.reservation_id]);
+        } else if (adv.reservation_id) {
+            await fRun('UPDATE fleet_reservations SET advance_id = NULL WHERE id = ?', [adv.reservation_id]);
+        }
+
+        await fRun('DELETE FROM fleet_travel_advances WHERE id = ?', [adv.id]);
+        res.json({ success: true, message: '🗑️ Registro de adiantamento excluído permanentemente.' });
     }));
 
     // 10B. Gestão de Condutores Habilitados & CNH (Tecfag e Valem)

@@ -3318,7 +3318,10 @@
                                     &nbsp;|&nbsp; 📅 ${fmtDt(a.start_at)} até ${fmtDt(a.end_at)}
                                 </div>
                             </div>
-                            ${renderFinanceStatusBadge(a)}
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                ${renderFinanceStatusBadge(a)}
+                                ${mp.isMasterAdmin ? `<button type="button" class="btn btn-red" style="padding:4px 9px;font-size:0.72rem;" onclick="deleteTravelAdvanceAdmin(${a.id}, ${a.reservation_id || 0})" title="Exclusivo Admin: Excluir permanentemente este registro">🗑️ Excluir</button>` : ''}
+                            </div>
                         </div>
 
                         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(205px, 1fr));gap:10px;background:#0b0f19;border:1px solid var(--border);border-radius:10px;padding:11px 13px;font-size:0.77rem;line-height:1.45;">
@@ -3366,6 +3369,19 @@
                     </div>
                 `;
             }).join('');
+        }
+
+        async function deleteTravelAdvanceAdmin(advId, resId) {
+            if (!confirm('🗑️ Exclusão Admin: Deseja excluir permanentemente este registro financeiro de viagem?')) return;
+            const alsoRes = resId ? confirm('Deseja excluir TAMBÉM a reserva de veículo vinculada (se ainda não retirada)?\n\nOK = Excluir adiantamento + reserva\nCancelar = Excluir apenas o adiantamento') : false;
+            try {
+                const qs = alsoRes ? '?delete_reservation=1' : '';
+                const resp = await apiFetch(`/api/fleet/travel/advances/${advId}${qs}`, { method: 'DELETE' });
+                if (resp.message) alert(resp.message);
+                await refreshDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
         }
 
         async function decideTravelFinance(advId, action) {
