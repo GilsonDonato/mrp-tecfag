@@ -18063,6 +18063,11 @@ try {
     console.error('[SEGREGATED MODULE INIT ERROR] Falha isolada no módulo de segregados (MRP segue 100% ativo):', segInitErr);
 }
 
+app.get(['/manual-mrp', '/manual'], (req, res) => {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.sendFile(path.join(__dirname, 'manual_mrp_tecfag.html'));
+});
+
 // Middleware de tratamento global de erros (Multer, JSON parsing, etc.) garantindo respostas em JSON
 app.use((err, req, res, next) => {
     if (err instanceof multer.MulterError) {

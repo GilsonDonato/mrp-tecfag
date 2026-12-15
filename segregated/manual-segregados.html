@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manual Operacional v2.0 — Gestão de Máquinas Segregadas (Local 0013) | Grupo Tecfag</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', Arial, sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body {
+            background: #eef2f6;
+            color: #0f172a;
+            line-height: 1.55;
+            padding: 24px 16px 56px;
+        }
+        .toolbar-no-print {
+            max-width: 960px;
+            margin: 0 auto 18px;
+            background: #0f172a;
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+        }
+        .toolbar-btn {
+            background: #0ea5e9;
+            color: #fff;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: 800;
+            font-size: 0.84rem;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .toolbar-btn.orange { background: #f97316; }
+        .toolbar-btn.secondary { background: #334155; }
+
+        .doc-sheet {
+            max-width: 960px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 14px;
+            box-shadow: 0 12px 38px rgba(15, 23, 42, 0.1);
+            overflow: hidden;
+            border: 1px solid #cbd5e1;
+        }
+        .doc-header {
+            background: linear-gradient(135deg, #0b0f19 0%, #1e293b 100%);
+            color: #ffffff;
+            padding: 24px 34px;
+            border-bottom: 5px solid #f97316;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+        }
+        .doc-header-brand { display: flex; align-items: center; gap: 20px; }
+        .doc-header-logo {
+            height: 40px;
+            width: auto;
+            padding-right: 18px;
+            border-right: 1px solid #334155;
+            flex-shrink: 0;
+        }
+        .doc-header h1 { font-size: 1.28rem; font-weight: 900; letter-spacing: -0.3px; margin-bottom: 4px; }
+        .doc-header p { font-size: 0.82rem; color: #cbd5e1; }
+        .doc-badge {
+            background: #f97316;
+            color: #fff;
+            font-weight: 900;
+            font-size: 0.72rem;
+            padding: 5px 12px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .doc-content { padding: 26px 34px; }
+        .access-banner {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 11px 16px;
+            font-size: 0.82rem;
+            color: #334155;
+            margin-bottom: 16px;
+        }
+        .access-banner code { background: #e2e8f0; padding: 2px 6px; border-radius: 4px; font-weight: 800; color: #0f172a; }
+
+        .rule-box {
+            border-radius: 10px;
+            padding: 13px 18px;
+            margin-bottom: 13px;
+            border: 1px solid;
+            border-left-width: 6px;
+        }
+        .rule-box h3 { font-size: 0.92rem; margin-bottom: 4px; }
+        .rule-box p { font-size: 0.83rem; }
+        .rule-orange { background: #fff7ed; border-color: #fdba74; border-left-color: #ea580c; }
+        .rule-orange h3 { color: #9a3412; }
+        .rule-orange p { color: #7c2d12; }
+        .rule-pink { background: #fdf2f8; border-color: #f9a8d4; border-left-color: #db2777; }
+        .rule-pink h3 { color: #9d174d; }
+        .rule-pink p { color: #831843; }
+        .rule-green { background: #ecfdf5; border-color: #6ee7b7; border-left-color: #059669; }
+        .rule-green h3 { color: #065f46; }
+        .rule-green p { color: #064e3b; }
+
+        .sec-title {
+            font-size: 1.05rem;
+            font-weight: 900;
+            color: #0f172a;
+            margin: 24px 0 12px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .manual-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 18px;
+            font-size: 0.81rem;
+        }
+        .manual-table th, .manual-table td {
+            border: 1px solid #cbd5e1;
+            padding: 9px 11px;
+            text-align: left;
+            vertical-align: top;
+        }
+        .manual-table th {
+            background: #0f172a;
+            color: #f8fafc;
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        .manual-table tr:nth-child(even) td { background: #f8fafc; }
+        .manual-table code { background: #e2e8f0; padding: 1px 5px; border-radius: 4px; font-weight: 800; color: #0369a1; }
+
+        .step-block {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-left: 5px solid var(--bc, #f97316);
+            border-radius: 10px;
+            padding: 14px 18px;
+            margin-bottom: 13px;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        .step-block h3 {
+            font-size: 0.92rem;
+            font-weight: 900;
+            color: #0f172a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+        .sla-pill {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+            font-size: 0.7rem;
+            font-weight: 800;
+            padding: 2px 9px;
+            border-radius: 999px;
+        }
+        .step-block ul { padding-left: 18px; font-size: 0.82rem; color: #334155; }
+        .step-block li { margin-bottom: 5px; }
+
+        .doc-footer {
+            background: #f8fafc;
+            border-top: 1px solid #cbd5e1;
+            padding: 14px 34px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.76rem;
+            color: #64748b;
+        }
+
+        @media print {
+            body { background: #fff; padding: 0; }
+            .toolbar-no-print { display: none !important; }
+            .doc-sheet { box-shadow: none; border: none; max-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="toolbar-no-print">
+        <div>
+            <strong>📖 Manual Oficial v2.0 — Gestão de Máquinas Segregadas (Local 0013)</strong>
+            <div style="font-size:0.75rem; color:#94a3b8;">Trava Patrícia &amp; Márcio, Reposição Automática em Peças, Horas por QR Code (R$ 37/h) e Saída Nova vs. Show Room 0014</div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <a href="/segregados" class="toolbar-btn orange">🛠️ Ir para a Ferramenta</a>
+            <a href="/segregados/guia" class="toolbar-btn secondary">🎯 Roteiro de Treinamento</a>
+            <button class="toolbar-btn" onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
+        </div>
+    </div>
+
+    <article class="doc-sheet">
+        <header class="doc-header">
+            <div class="doc-header-brand">
+                <img src="/media/tecfag_logo_white.png" onerror="this.onerror=null;this.src='/media/tecfag_text.png'" alt="Grupo Tecfag" class="doc-header-logo">
+                <div>
+                    <div style="font-size:0.72rem; font-weight:800; color:#fdba74; letter-spacing:1px; text-transform:uppercase; margin-bottom:3px;">GRUPO TECFAG • ALMOXARIFADO, OFICINA &amp; RECUPERAÇÃO DE ATIVOS</div>
+                    <h1>Manual Operacional v2.0 — Gestão de Máquinas Segregadas (Local 0013)</h1>
+                    <p>Controle das 259 máquinas doadoras, compra vinculada de reposição, apontamento QR Code e reintegração ao estoque.</p>
+                </div>
+            </div>
+            <span class="doc-badge">POP v2.0 • LOCAL 0013</span>
+        </header>
+
+        <div class="doc-content">
+
+            <div class="access-banner">
+                🔗 <strong>Acesso Direto:</strong> <code>https://tecfag-mrp.onrender.com/segregados</code> (ou botão <strong>🛠️ Segregados ↗</strong> no menu lateral do MRP e em <code>/pecas</code>).
+            </div>
+
+            <div class="rule-box rule-pink">
+                <h3>🔒 Regra de Ouro #1 — Dupla Trava de Autorização (Entrada + Antidepenação)</h3>
+                <p>
+                    Toda nova retirada de peça de máquina em estoque nasce bloqueada na <strong>Coluna 1 (Aguardando Autorização)</strong> e só prossegue após aprovação de <strong>Patrícia</strong> (<code>contato@tecfag.com.br</code>), <strong>Márcio Floriano</strong> (<code>almoxarifado2@tecfag.com.br</code>) ou Diretoria. Se alguém solicitar uma <em>2ª retirada</em> de uma máquina já segregada, a trava antidepenação bloqueia novamente evitando que o equipamento vire sucata sem reposição.
+                </p>
+            </div>
+
+            <div class="rule-box rule-orange">
+                <h3>🟠 Regra de Ouro #2 — Integração Automática com Peças &amp; Reposição (Card Laranja-Cobre)</h3>
+                <p>
+                    Em 1 clique, o card segregado gera a solicitação <code>SOL-PEC-XXXX</code> em <code>/pecas</code> identificada em <strong>Laranja-Cobre (ORIGEM: MÁQUINA SEGREGADA 0013)</strong>. Por ser reposição interna, ela <strong>pula automaticamente a etapa de orçamento comercial externo</strong> e, quando a Jhenifer confirma <strong>📦 Chegou na Doca!</strong>, a máquina segregada avança sozinha para a <strong>Coluna 4 (Oficina)</strong>!
+                </p>
+            </div>
+
+            <div class="rule-box rule-green">
+                <h3>⏱️ Regra de Ouro #3 — Horas Técnicas por QR Code (PIN CPF) &amp; Avaliação Nova vs. Show Room (0014)</h3>
+                <p>
+                    Cada etiqueta física impressa (1 por unidade do lote) traz o <strong>QR Code da Oficina</strong>: o técnico lê no celular, valida os <strong>4 primeiros dígitos do CPF</strong> e inicia/pausa/conclui a recomposição (taxa gerencial de <strong>R$ 37,00/h</strong> visível apenas p/ gestão). Após montada, Patrícia/Márcio avaliam se cada unidade volta para <strong>📦 Estoque de Máquinas Novas</strong> ou <strong>🏷️ Show Room (Local 0014)</strong> com Laudo Estético obrigatório.
+                </p>
+            </div>
+
+            <h2 class="sec-title">1. Matriz Oficial de Responsáveis &amp; Permissões</h2>
+            <table class="manual-table">
+                <thead>
+                    <tr>
+                        <th style="width:24%;">Papel / Setor</th>
+                        <th style="width:32%;">Usuários Autorizados</th>
+                        <th style="width:44%;">Responsabilidades Principais</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>🛡️ Gestores do Local 0013</strong></td>
+                        <td><strong>Patrícia</strong> (<code>contato@tecfag.com.br</code>)<br><strong>Márcio Floriano</strong> (<code>almoxarifado2@tecfag.com.br</code>)</td>
+                        <td>Autorizar/recusar retiradas (Coluna 1 e antidepenação), sincronizar planilha ERP 0013, gerenciar cadastro de técnicos/custo-hora, ajustar horas, reverter montagem se necessário e aprovar baixa final (Nova vs. Show Room 0014).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>🔧 Coordenação &amp; Oficina</strong></td>
+                        <td><strong>João Lanza</strong> (<code>joao.lanza</code>) + <strong>8 Técnicos Habilitados</strong> (via QR Code + 4 díg. CPF)</td>
+                        <td>Mapear peças faltantes no passivo, desmembrar unidades de lotes, apontar horas de montagem/teste pelo QR Code no celular e concluir o Passo A da Oficina (<em>Montada &amp; Testada</em>).</td>
+                    </tr>
+                    <tr>
+                        <td><strong>🛒 Compras / Cadastro Peças</strong></td>
+                        <td><strong>Jhenifer</strong> (<code>adm@tecfag.com.br</code>)</td>
+                        <td>Receber os cards Laranja-Cobre em <code>/pecas</code>, consolidar compra/carona em container China e marcar <strong>📦 Chegou na Doca!</strong>.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>👑 Chave-Mestra Admin</strong></td>
+                        <td><strong>Gilson Donato</strong> (<code>gilson</code> / <code>admin</code>)</td>
+                        <td>Acesso total irrestrito, incluindo exclusão limpa de cards de teste (com limpeza conjunta de horas e do SOL-PEC vinculado).</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2 class="sec-title">2. Fluxo Operacional das 5 Colunas do Kanban</h2>
+
+            <div class="step-block" style="--bc:#ec4899;">
+                <h3><span>Coluna 1 — Solicitação &amp; Trava de Autorização</span> <span class="sla-pill">Botão: ➕ Solicitar Retirada</span></h3>
+                <ul>
+                    <li>Busque o SKU da máquina no catálogo inteligente do ERP, informe Nº de Série, Endereço 0013, Quantidade, Motivo/Cliente atendido e as peças que serão retiradas.</li>
+                    <li>Patrícia ou Márcio avaliam as 3 opções: <strong>🚫 Recusar</strong>, <strong>✅ Apenas Autorizar</strong> (envia p/ Coluna 2) ou <strong>✅ Autorizar &amp; Já Gerar Pedido SOL-PEC</strong> (avança direto p/ Coluna 3).</li>
+                </ul>
+            </div>
+
+            <div class="step-block" style="--bc:#f59e0b;">
+                <h3><span>Colunas 2 e 3 — Mapeamento do Passivo, Desmembramento &amp; Reposição</span> <span class="sla-pill">Curva ABC &amp; Fabricantes</span></h3>
+                <ul>
+                    <li>Use a aba <strong>📑 Planilha Curva ABC</strong> para priorizar as máquinas de maior valor imobilizado e <strong>🏭 Agrupamento por Fabricante</strong> para aproveitar embarques da China.</li>
+                    <li>Para cards com mais de 1 unidade física, utilize <strong>✂️ Desmembrar 1 Unidade em Card Separado</strong> para recuperar e liberar unidades prontas sem esperar o lote inteiro.</li>
+                    <li>Clique em <strong>🛒 Gerar Pedido Automático em Peças &amp; Reposição</strong> para enviar todas as peças pendentes ao módulo <code>/pecas</code>.</li>
+                </ul>
+            </div>
+
+            <div class="step-block" style="--bc:#8b5cf6;">
+                <h3><span>Colunas 4 e 5 — QR Code na Oficina, Relatório de Horas &amp; Reintegração ao Estoque</span> <span class="sla-pill">Oficina ➔ Estoque / 0014</span></h3>
+                <ul>
+                    <li>Imprima as etiquetas individuais (tarja vermelha <em>NÃO EXPEDIR</em>) ou use <strong>🏷️ QR Codes em Lote</strong> no topo da tela.</li>
+                    <li>Na bancada, o técnico aponta a câmera para o QR Code, informa os 4 primeiros dígitos do CPF e registra <strong>▶️ Iniciar</strong>, <strong>⏸️ Pausar</strong> ou <strong>✅ Parar &amp; Máquina 100% Pronta</strong> (suporta 2+ técnicos trabalhando juntos na mesma máquina; caso marcado por engano, a gestão dispõe do botão <strong>↩️ Desfazer Montagem</strong>).</li>
+                    <li>Acompanhe e exporte a produtividade e o custo de mão de obra na aba <strong>⏱️ Horas Técnicas &amp; Relatório</strong> (PDF e Excel <code>.xlsx</code> com 3 abas).</li>
+                    <li>No <strong>Passo B — Avaliação Estética</strong>, Patrícia/Márcio definem a quantidade que retorna para <strong>📦 Estoque de Máquinas Novas</strong> (etiqueta Verde) ou <strong>🏷️ Show Room — Local 0014</strong> (etiqueta Âmbar com Laudo Estético impresso).</li>
+                </ul>
+            </div>
+
+        </div>
+
+        <footer class="doc-footer">
+            <span><strong>Grupo Tecfag — Automação &amp; Equipamentos Industriais</strong></span>
+            <span>Manual Operacional v2.0 • Atualizado em 15/12/2026 • Módulo Segregados Local 0013 (<code>/segregados</code>)</span>
+        </footer>
+    </article>
+
+</body>
+</html>

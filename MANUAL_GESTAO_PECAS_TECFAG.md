@@ -1,4 +1,4 @@
-# 📖 Manual Operacional v2.3 — Gestão de Peças Sob Encomenda & Reposição (`Tecfag MRP II`)
+# 📖 Manual Operacional v2.4 — Gestão de Peças Sob Encomenda & Reposição (`Tecfag MRP II`)
 
 - **Link Direto de Acesso:** `https://tecfag-mrp.onrender.com/pecas`
 - **Manual Web / Impressão:** `https://tecfag-mrp.onrender.com/manual-pecas`
@@ -12,6 +12,9 @@
 
 > [!WARNING]
 > **Regra de Ouro #3 — Governança & Trava de Responsabilidade por Etapa:** Todos os usuários podem abrir os cards e consultar/baixar planilhas, mas **somente os responsáveis oficiais da etapa atual podem alterar campos, lançar preços ou registrar compras** (`✏️ Sua Etapa` vs `🔒 Consulta`). Administradores Master (**Gilson** e **Fernando**) possuem chave-mestra total e gerenciam permissões em **`🛡️ Responsáveis por Etapa`**.
+
+> [!NOTE]
+> **Regra de Ouro #4 — Integração Automática com Máquinas Segregadas (Local 0013):** Solicitações geradas pelo módulo **`🛠️ Segregados (/segregados)`** entram identificadas em **Laranja-Cobre (`ORIGEM: MÁQUINA SEGREGADA 0013`)**, **pulam automaticamente a Etapa 3 (Proposta Comercial ao Cliente)** e, ao marcar **`📦 Chegou na Doca!`**, avançam automaticamente a máquina segregada para a Oficina no Local 0013!
 
 ---
 

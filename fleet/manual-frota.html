@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manual Operacional v3.0 — Gestão de Frota, Telemetria 4G & Financeiro de Viagens | Grupo Tecfag</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', Arial, sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        body {
+            background: #eef2f6;
+            color: #0f172a;
+            line-height: 1.55;
+            padding: 24px 16px 56px;
+        }
+        .toolbar-no-print {
+            max-width: 960px;
+            margin: 0 auto 18px;
+            background: #0f172a;
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+        }
+        .toolbar-btn {
+            background: #0ea5e9;
+            color: #fff;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: 800;
+            font-size: 0.84rem;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .toolbar-btn.secondary { background: #334155; }
+        .toolbar-btn.green { background: #10b981; }
+
+        .doc-sheet {
+            max-width: 960px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 14px;
+            box-shadow: 0 12px 38px rgba(15, 23, 42, 0.1);
+            overflow: hidden;
+            border: 1px solid #cbd5e1;
+        }
+        .doc-header {
+            background: linear-gradient(135deg, #0b0f19 0%, #1e293b 100%);
+            color: #ffffff;
+            padding: 24px 34px;
+            border-bottom: 5px solid #10b981;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+        }
+        .doc-header-brand { display: flex; align-items: center; gap: 20px; }
+        .doc-header-logo {
+            height: 40px;
+            width: auto;
+            padding-right: 18px;
+            border-right: 1px solid #334155;
+            flex-shrink: 0;
+        }
+        .doc-header h1 { font-size: 1.28rem; font-weight: 900; letter-spacing: -0.3px; margin-bottom: 4px; }
+        .doc-header p { font-size: 0.82rem; color: #cbd5e1; }
+        .doc-badge {
+            background: #10b981;
+            color: #052e16;
+            font-weight: 900;
+            font-size: 0.72rem;
+            padding: 5px 12px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .doc-content { padding: 26px 34px; }
+        .access-banner {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 11px 16px;
+            font-size: 0.82rem;
+            color: #334155;
+            margin-bottom: 16px;
+        }
+        .access-banner code { background: #e2e8f0; padding: 2px 6px; border-radius: 4px; font-weight: 800; color: #0f172a; }
+
+        .rule-box {
+            border-radius: 10px;
+            padding: 13px 18px;
+            margin-bottom: 13px;
+            border: 1px solid;
+            border-left-width: 6px;
+        }
+        .rule-box h3 { font-size: 0.92rem; margin-bottom: 4px; }
+        .rule-box p { font-size: 0.83rem; }
+        .rule-green { background: #ecfdf5; border-color: #6ee7b7; border-left-color: #059669; }
+        .rule-green h3 { color: #065f46; }
+        .rule-green p { color: #064e3b; }
+        .rule-amber { background: #fffbeb; border-color: #fcd34d; border-left-color: #d97706; }
+        .rule-amber h3 { color: #92400e; }
+        .rule-amber p { color: #78350f; }
+        .rule-blue { background: #f0f9ff; border-color: #7dd3fc; border-left-color: #0284c7; }
+        .rule-blue h3 { color: #075985; }
+        .rule-blue p { color: #0c4a6e; }
+        .rule-red { background: #fef2f2; border-color: #fca5a5; border-left-color: #dc2626; }
+        .rule-red h3 { color: #991b1b; }
+        .rule-red p { color: #7f1d1d; }
+
+        .sec-title {
+            font-size: 1.05rem;
+            font-weight: 900;
+            color: #0f172a;
+            margin: 24px 0 12px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .manual-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 18px;
+            font-size: 0.81rem;
+        }
+        .manual-table th, .manual-table td {
+            border: 1px solid #cbd5e1;
+            padding: 9px 11px;
+            text-align: left;
+            vertical-align: top;
+        }
+        .manual-table th {
+            background: #0f172a;
+            color: #f8fafc;
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        .manual-table tr:nth-child(even) td { background: #f8fafc; }
+        .manual-table code { background: #e2e8f0; padding: 1px 5px; border-radius: 4px; font-weight: 800; color: #0369a1; }
+
+        .step-block {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-left: 5px solid var(--bc, #0ea5e9);
+            border-radius: 10px;
+            padding: 14px 18px;
+            margin-bottom: 13px;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        .step-block h3 {
+            font-size: 0.92rem;
+            font-weight: 900;
+            color: #0f172a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 8px;
+        }
+        .sla-pill {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+            font-size: 0.7rem;
+            font-weight: 800;
+            padding: 2px 9px;
+            border-radius: 999px;
+        }
+        .step-block ul { padding-left: 18px; font-size: 0.82rem; color: #334155; }
+        .step-block li { margin-bottom: 5px; }
+
+        .formula-banner {
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin: 8px 0;
+            font-size: 0.8rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .formula-banner code { color: #34d399; font-weight: 900; font-size: 0.84rem; }
+
+        .doc-footer {
+            background: #f8fafc;
+            border-top: 1px solid #cbd5e1;
+            padding: 14px 34px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.76rem;
+            color: #64748b;
+        }
+
+        @media print {
+            body { background: #fff; padding: 0; }
+            .toolbar-no-print { display: none !important; }
+            .doc-sheet { box-shadow: none; border: none; max-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="toolbar-no-print">
+        <div>
+            <strong>📖 Manual Oficial v3.0 — Frota, Reservas, Telemetria 4G &amp; Financeiro de Viagens</strong>
+            <div style="font-size:0.75rem; color:#94a3b8;">Autoatendimento Mobile, O.S. de 6 Dígitos, Relé de Partida QR Code, Rodízio SP e Prestação de Contas Auditada</div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <a href="/reservar" class="toolbar-btn green">📱 App Motorista / Reservar</a>
+            <a href="/frota" class="toolbar-btn secondary">🖥️ Painel Gestão / Financeiro</a>
+            <button class="toolbar-btn" onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
+        </div>
+    </div>
+
+    <article class="doc-sheet">
+        <header class="doc-header">
+            <div class="doc-header-brand">
+                <img src="/media/tecfag_logo_white.png" onerror="this.onerror=null;this.src='/media/tecfag_text.png'" alt="Grupo Tecfag" class="doc-header-logo">
+                <div>
+                    <div style="font-size:0.72rem; font-weight:800; color:#34d399; letter-spacing:1px; text-transform:uppercase; margin-bottom:3px;">GRUPO TECFAG &amp; VALEM • OPERAÇÕES, FROTA &amp; FINANCEIRO</div>
+                    <h1>Manual Operacional v3.0 — Frota, Reservas, Telemetria 4G &amp; Viagens</h1>
+                    <p>6 veículos rastreados em 4G, reserva imediata no celular, cálculo automático de adiantamento PIX e auditoria de cupons.</p>
+                </div>
+            </div>
+            <span class="doc-badge">POP v3.0 • FROTA</span>
+        </header>
+
+        <div class="doc-content">
+
+            <div class="access-banner">
+                📱 <strong>Link dos Condutores / Vendedores (Celular):</strong> <code>https://tecfag-mrp.onrender.com/reservar</code> &nbsp;|&nbsp;
+                🖥️ <strong>Gestão, Financeiro &amp; RH:</strong> <code>https://tecfag-mrp.onrender.com/frota</code>
+            </div>
+
+            <div class="rule-box rule-green">
+                <h3>⚡ Regra de Ouro #1 — Reserva Direta pelo Celular (Confirmação Automática + Crachá de 1º Uso)</h3>
+                <p>
+                    Na 1ª vez que abrir <code>/reservar</code> ou ler o QR Code do carro, o condutor toca no seu nome e digita os <strong>4 últimos números do CPF</strong> — o aparelho fica vinculado automaticamente por 1 ano. Ao escolher data/hora e tocar em um veículo <strong>🟢 Livre</strong> (com CNH em dia), a reserva já fica <strong>Confirmada na hora</strong>, sem precisar pedir senha master.
+                </p>
+            </div>
+
+            <div class="rule-box rule-amber">
+                <h3>💰 Regra de Ouro #2 — Fim dos Pedidos Aleatórios de Viagem (Cálculo Automático + Sem Parar)</h3>
+                <p>
+                    Não existe campo livre para pedir valores "no chute". O motorista informa a <strong>Cidade de Destino</strong>, os <strong>horários de saída/retorno</strong> e seleciona <strong>quem vai junto no mesmo carro</strong>. O sistema calcula sozinho o combustível de <strong>1 carro apenas</strong> (saindo de Bauru + 10% de margem urbana, com <strong>Pedágio R$ 0 via Sem Parar</strong>) e as refeições por ocupante (<strong>Café da manhã R$ 0 incluso</strong> • <strong>Almoço R$ 50</strong> • <strong>Café da tarde R$ 30</strong> • <strong>Jantar R$ 50 somente p/ retorno &ge; 19h30</strong>).
+                </p>
+            </div>
+
+            <div class="rule-box rule-red">
+                <h3>🚫 Regra de Ouro #3 — Escudo do Rodízio de São Paulo &amp; Trava de 48h Úteis p/ Prestar Contas</h3>
+                <p>
+                    <strong>Rodízio SP:</strong> Para viagens a <strong>São Paulo - SP (Capital)</strong> em dias úteis (07h–10h e 17h–20h), o sistema bloqueia automaticamente os carros cuja placa esteja em rodízio naquele dia da semana e alerta sobre as Marginais na Grande SP.<br>
+                    <strong>Trava Financeira de 48h Úteis:</strong> Após encerrar a viagem, o colaborador tem até <strong>48 horas úteis</strong> (descontando sábado e domingo) para anexar as fotos dos cupons fiscais na aba <strong>💰 Contas</strong>. Passado esse prazo, novos pedidos de adiantamento ficam bloqueados automaticamente até a regularização.
+                </p>
+            </div>
+
+            <div class="rule-box rule-blue">
+                <h3>🔒 Regra de Ouro #4 — Partida Liberada por QR Code (Teltonika 4G) &amp; Nº da O.S. de 6 Dígitos</h3>
+                <p>
+                    Cada veículo conta com rastreador <strong>Teltonika FMC920 4G</strong> e relé de bloqueio de partida (<code>DOUT 1</code>): a partida é destravada automaticamente ao concluir o Check-out no QR Code e travada ao devolver o carro ao pátio. Em saídas de <strong>Instalação</strong> ou <strong>Assistência Técnica / SAT</strong>, o sistema exige obrigatoriamente o <strong>Nº da O.S. com 6 dígitos numéricos</strong> (ex.: <code>014820</code>), deixando visível em qual atendimento o técnico está.
+                </p>
+            </div>
+
+            <h2 class="sec-title">1. Matriz Oficial de Responsabilidades &amp; Perfis de Acesso</h2>
+            <table class="manual-table">
+                <thead>
+                    <tr>
+                        <th style="width:23%;">Perfil / Função</th>
+                        <th style="width:30%;">Responsável / Login</th>
+                        <th style="width:17%;">Tela Principal</th>
+                        <th style="width:30%;">Atribuições no Módulo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>🪪 Condutores Habilitados</strong><br>(Vendas, Técnicos, Compras)</td>
+                        <td>27 condutores cadastrados<br>(Vínculo no celular c/ 4 díg. finais do CPF)</td>
+                        <td><code>/reservar</code><br><code>/motorista</code></td>
+                        <td>Reservar veículo livre, solicitar adiantamento calculado, retirar/devolver carro via QR Code c/ 3 fotos e anexar cupons fiscais.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>🚗 Gestão Operacional de Frota</strong></td>
+                        <td><strong>Patrícia</strong><br>(<code>contato@tecfag.com.br</code> / <code>patricia</code>)</td>
+                        <td><code>/frota</code></td>
+                        <td>Acompanhar posse ao vivo e O.S. dos técnicos, remanejar/trocar carros em reservas, auditar vistorias, multas, manutenções e mapa 4G.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>💰 Financeiro de Viagens</strong></td>
+                        <td><strong>Fernanda Cristina</strong><br>(<code>financeiro3@tecfag.com.br</code> / <code>fernanda</code>)</td>
+                        <td><code>/frota</code><br>(Aba <em>Financeiro &amp; Viagens</em>)</td>
+                        <td>Aprovar e liberar PIX de viagens, ajustar parâmetros de combustível/diárias/PIX Tecfag, conferir cupons fiscais × KM auditado e dar quitação.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>🪪 RH &amp; Controle de CNH</strong></td>
+                        <td><strong>Jerlayne</strong><br>(<code>jerlayne</code> / <code>rh@tecfag.com.br</code>)</td>
+                        <td><code>/frota</code><br>(Aba <em>Condutores &amp; CNH</em>)</td>
+                        <td>Cadastrar novos condutores (Tecfag &amp; Valem), atualizar validade de CNH (bloqueio automático se vencida) e desvincular aparelhos.</td>
+                    </tr>
+                    <tr>
+                        <td><strong>👑 Diretoria / Chave-Mestra</strong></td>
+                        <td><strong>Gilson Donato</strong><br>(<code>gilson</code> / <code>admin</code>)</td>
+                        <td><code>/frota</code> + <code>/reservar</code></td>
+                        <td>Acesso total irrestrito à frota, telemetria Flespi 4G, bloqueio/desbloqueio remoto de partida e aprovação financeira.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h2 class="sec-title">2. Tabela Oficial do Rodízio Municipal de São Paulo nos 6 Veículos</h2>
+            <table class="manual-table">
+                <thead>
+                    <tr>
+                        <th>Dia da Semana (07h–10h e 17h–20h)</th>
+                        <th>Finais Proibidos em SP</th>
+                        <th>Veículos da Frota Bloqueados Automaticamente p/ SP Capital</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td><strong>Segunda-feira</strong></td><td>Finais <code>1</code> e <code>2</code></td><td>🚫 <strong>Chevrolet Montana</strong> (<code>STC0C51</code> — final 1)</td></tr>
+                    <tr><td><strong>Terça-feira</strong></td><td>Finais <code>3</code> e <code>4</code></td><td>✅ Todos os 6 veículos liberados do rodízio</td></tr>
+                    <tr><td><strong>Quarta-feira</strong></td><td>Finais <code>5</code> e <code>6</code></td><td>🚫 <strong>VW Saveiro</strong> (<code>TKQ9C96</code>), <strong>Peugeot Partner</strong> (<code>AWN9J36</code>) e <strong>Fiat Ducato</strong> (<code>QPW3F45</code>)</td></tr>
+                    <tr><td><strong>Quinta-feira</strong></td><td>Finais <code>7</code> e <code>8</code></td><td>🚫 <strong>Renault Kwid</strong> (<code>UPT3A27</code> — final 7)</td></tr>
+                    <tr><td><strong>Sexta-feira</strong></td><td>Finais <code>9</code> e <code>0</code></td><td>🚫 <strong>Renault Kwid</strong> (<code>UPC3J60</code> — final 0)</td></tr>
+                </tbody>
+            </table>
+
+            <h2 class="sec-title">3. Passo a Passo Operacional Completo</h2>
+
+            <div class="step-block" style="--bc:#10b981;">
+                <h3><span>Passo 1 — Reserva no Celular &amp; Solicitação Automática de Adiantamento PIX</span> <span class="sla-pill">Tela: 📅 Reservar</span></h3>
+                <ul>
+                    <li>Abra <code>/reservar</code> no celular (dica: adicione à Tela Inicial do aparelho), informe <strong>Saída Prevista</strong>, <strong>Retorno Previsto</strong>, <strong>Cidade de Destino (UF)</strong> e <strong>Cliente / Empresa</strong>.</li>
+                    <li>Toque em um veículo <strong>🟢 Livre</strong> (carros ocupados ou bloqueados pelo Rodízio de SP aparecem em vermelho e não deixam selecionar por engano).</li>
+                    <li>Selecione o <strong>Motivo da Viagem</strong>: se for <em>Instalação</em> ou <em>Assistência Técnica / SAT</em>, preencha obrigatoriamente o <strong>🧾 Nº da O.S. com 6 dígitos</strong>.</li>
+                    <li><strong>Precisa de dinheiro p/ viagem?</strong> Mude para <strong>💰 Solicitar adiantamento</strong>, inclua os colegas que vão <strong>no mesmo carro</strong> (botão <em>+ Incluir</em>) e informe sua <strong>Chave PIX</strong>:</li>
+                </ul>
+                <div class="formula-banner">
+                    <span>📐 <strong>Cálculo Oficial:</strong> <code>Combustível = ((Ida + Volta) + 10%) ÷ 12 km/L × R$ 6,35</code> (Ducato Diesel: <code>9,5 km/L × R$ 7,18</code>)</span>
+                    <code>Refeições/pax: Almoço R$ 50 • Café Tarde R$ 30 • Jantar R$ 50 (&ge;19h30)</code>
+                </div>
+            </div>
+
+            <div class="step-block" style="--bc:#f59e0b;">
+                <h3><span>Passo 2 — Aprovação &amp; Liberação do PIX pelo Financeiro (Fernanda Cristina)</span> <span class="sla-pill">Tela: /frota ➔ 💰 Financeiro</span></h3>
+                <ul>
+                    <li>A reserva do carro já fica garantida na hora, enquanto o pedido de adiantamento entra como <strong>⏳ Aguardando Liberação PIX</strong> na fila da <strong>Fernanda Cristina</strong> (<code>financeiro3@tecfag.com.br</code>).</li>
+                    <li>Fernanda confere rota, ocupantes no carro e eventual despesa extra justificada (Hotel/Estacionamento), clica em <strong>📋 Copiar PIX</strong>, realiza a transferência e confirma em <strong>💸 Aprovar &amp; Confirmar PIX</strong>.</li>
+                </ul>
+            </div>
+
+            <div class="step-block" style="--bc:#0ea5e9;">
+                <h3><span>Passo 3 — Retirada no Pátio via QR Code, Pernoite &amp; Devolução Auditada</span> <span class="sla-pill">Tela: 🚗 Pátio / QR Code</span></h3>
+                <ul>
+                    <li><strong>Na saída do pátio:</strong> Aponte a câmera para o <strong>QR Code no painel do carro</strong> (já traz o destino e O.S. da sua reserva preenchidos!), confira o KM e combustível, tire as <strong>3 fotos obrigatórias ao vivo</strong> (Painel aceso, Frente/Lat. Esq. e Traseira/Lat. Dir.) e confirme — a partida do veículo é liberada automaticamente via 4G!</li>
+                    <li><strong>Chegou tarde e vai dormir com o carro em casa?</strong> Abra o veículo no celular e registre a aba <strong>🌙 Pernoite Casa</strong> (pede apenas 1 foto do painel aceso na garagem). Na manhã seguinte, faça a devolução final no pátio da Tecfag.</li>
+                    <li><strong>Na devolução ao pátio:</strong> Informe o <strong>KM Final do painel</strong> + 3 fotos da entrega. O sistema trava a partida automaticamente e <strong>recalcula na hora o teto real da viagem</strong> com base no KM efetivamente rodado e no horário real de chegada (estornando jantar/café se retornou mais cedo).</li>
+                </ul>
+            </div>
+
+            <div class="step-block" style="--bc:#8b5cf6;">
+                <h3><span>Passo 4 — Envio dos Cupons Fiscais &amp; Quitação Final em até 48h Úteis</span> <span class="sla-pill">Tela: 💰 Contas</span></h3>
+                <ul>
+                    <li>Logo após devolver o carro, na aba <strong>💰 Contas</strong> do celular, fotografe cada <strong>Cupom Fiscal</strong> (Combustível, Almoço, Café da Tarde, Jantar, Estacionamento/Hotel) e clique em <strong>💾 Anexar Cupom</strong>.</li>
+                    <li>Se sobrar saldo não utilizado, o aplicativo mostra o valor exato a devolver + botão para copiar a <strong>Chave PIX da Tecfag</strong> e anexar o comprovante do PIX de devolução.</li>
+                    <li>Toque em <strong>📨 Enviar Prestação de Contas p/ Fernanda</strong>. No painel <code>/frota</code>, Fernanda visualiza os cupons lado a lado com os alertas de KM/horário real e clica em <strong>✅ Dar Quitação Final</strong>!</li>
+                </ul>
+            </div>
+
+        </div>
+
+        <footer class="doc-footer">
+            <span><strong>Grupo Tecfag &amp; Valem — Automação &amp; Equipamentos Industriais</strong></span>
+            <span>Manual Operacional v3.0 • Atualizado em 15/12/2026 • Módulo Frota, Telemetria 4G &amp; Viagens (<code>/frota</code> &amp; <code>/reservar</code>)</span>
+        </footer>
+    </article>
+
+</body>
+</html>

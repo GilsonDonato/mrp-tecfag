@@ -1196,6 +1196,14 @@ module.exports = function registerSegregatedModule({
         res.sendFile(path.join(__dirname, 'guia-treinamento.html'));
     });
 
+    // Servir o Manual Operacional Oficial da Ferramenta (/manual-segregados)
+    app.get(['/manual-segregados', '/segregados/manual'], (req, res) => {
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.set('Pragma', 'no-cache');
+        res.set('Expires', '0');
+        res.sendFile(path.join(__dirname, 'manual-segregados.html'));
+    });
+
     // Servir a Página Mobile Simples do Técnico via QR Code (/segregados/qr/:segCode?k=...)
     app.get('/segregados/qr/:segCode', (req, res) => {
         res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
