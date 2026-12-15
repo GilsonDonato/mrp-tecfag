@@ -486,15 +486,27 @@
                 </div>
 
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                    <div class="form-group">
-                        <label>Cidade de Destino (UF) *</label>
-                        <input type="text" id="res-city" class="input" list="travel-cities-datalist" placeholder="Ex: São Paulo - SP" onchange="onReservationCityChanged()" oninput="scheduleTravelQuoteRefresh()" required>
+                    <div class="form-group" style="margin-bottom:6px;">
+                        <label id="res-city-label">Cidade de Destino (UF) *</label>
+                        <input type="text" id="res-city" class="input" list="travel-cities-datalist" placeholder="Ex: Campinas - SP" onchange="onReservationCityChanged()" oninput="scheduleTravelQuoteRefresh()" required>
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" style="margin-bottom:6px;">
                         <label id="res-dest-label">Cliente / Empresa *</label>
-                        <input type="text" id="res-destination" class="input" placeholder="Ex: Vibrants / Laticínios" required>
+                        <input type="text" id="res-destination" class="input" placeholder="Ex: Vibrants / Laticínios" oninput="scheduleTravelQuoteRefresh(400)" required>
                     </div>
                 </div>
+
+                <!-- PARADAS EXTRAS DO ROTEIRO (OPCIONAL: ZERO POLUIÇÃO QUANDO SÓ HÁ 1 CIDADE) -->
+                <div id="res-extra-stops-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:6px;"></div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px;flex-wrap:wrap;">
+                    <button type="button" id="btn-add-extra-stop" onclick="addExtraItineraryStop()" style="background:rgba(14,165,233,0.11);border:1px dashed rgba(56,189,248,0.48);color:#7dd3fc;border-radius:9px;padding:6px 11px;font-size:0.74rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+                        ➕ Vai passar em mais de uma cidade? Adicionar parada
+                    </button>
+                </div>
+
+                <!-- CARD DE ITINERÁRIO INTELIGENTE & SUGESTÃO AUTOMÁTICA DE ROTA (APARECE C/ 2+ CIDADES) -->
+                <div id="res-itinerary-box" style="display:none;background:rgba(14,165,233,0.08);border:1.5px solid rgba(56,189,248,0.38);border-radius:12px;padding:11px 12px;margin-bottom:13px;font-size:0.76rem;line-height:1.45;"></div>
 
                 <div class="form-group">
                     <label style="display:flex;justify-content:space-between;align-items:center;">
@@ -623,8 +635,8 @@
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;font-size:0.78rem;line-height:1.5;color:#cbd5e1;">
                 <div style="background:#0b0f19;border-left:4px solid #10b981;padding:10px 12px;border-radius:9px;">
-                    <strong style="color:#6ee7b7;">1️⃣ Reservar Carro (Aba 📅 Reservar):</strong><br>
-                    Informe saída, retorno, <strong>Cidade de Destino</strong> e cliente. Toque num carro <strong>🟢 Livre</strong>: sua reserva já fica <strong>Confirmada na hora</strong>! Se o motivo for <em>Instalação</em> ou <em>Assistência SAT</em>, digite o <strong>Nº da O.S. (6 números)</strong>. Carros em <strong>Rodízio em SP</strong> ficam bloqueados automaticamente no dia restrito.
+                    <strong style="color:#6ee7b7;">1️⃣ Reservar Carro &amp; Roteiro Multi-Cidades (Aba 📅 Reservar):</strong><br>
+                    Informe saída, retorno, <strong>Cidade de Destino</strong> e cliente. Vai visitar 2 ou mais cidades na mesma saída? Toque em <strong>➕ Adicionar parada</strong>: o sistema calcula a rota trecho a trecho e já <strong>propõe automaticamente o melhor itinerário</strong> (sem zigue-zague) + botão de 1 toque p/ abrir no Google Maps! Se o motivo for <em>Instalação</em> ou <em>Assistência SAT</em>, digite o <strong>Nº da O.S. (6 números)</strong>. Carros em <strong>Rodízio em SP</strong> ficam bloqueados automaticamente se qualquer parada cair em SP no dia restrito.
                 </div>
                 <div style="background:#0b0f19;border-left:4px solid #f59e0b;padding:10px 12px;border-radius:9px;">
                     <strong style="color:#fde68a;">2️⃣ Tanque Cheio (Posto Conveniado) &amp; Adiantamento PIX:</strong><br>
@@ -659,10 +671,11 @@
         let activeSubMode = 'CHECKIN'; // CHECKIN (devolução), OVERNIGHT (pernoite), FUEL (abastecimento)
         let compressedPhotos = {}; // slot -> Blob
 
-        // Estado do Módulo Integrado de Orçamento de Viagem, Rodízio SP & Prestação de Contas
+        // Estado do Módulo Integrado de Orçamento de Viagem, Múltiplas Paradas, Rodízio SP & Prestação de Contas
         let travelCitiesCache = [];
         let travelParams = {};
         let resCompanions = [];
+        let extraItineraryStops = []; // [{ city: '', client: '' }] para 2ª até 7ª parada
         let currentRodizioByVehicle = {};
         let currentTravelQuote = null;
         let currentResolvedRoute = null;
@@ -707,18 +720,42 @@
             return ['INSTALACAO_TECNICA', 'ASSISTENCIA_SAT', 'INSTALACAO_SAT'].includes(String(val || '').toUpperCase());
         }
 
+        function syncFirstStopLabels() {
+            const purpEl = document.getElementById('res-purpose');
+            const tech = purpEl ? isTechPurpose(purpEl.value) : false;
+            const cityLbl = document.getElementById('res-city-label');
+            const destLbl = document.getElementById('res-dest-label');
+            const addBtn = document.getElementById('btn-add-extra-stop');
+            const hasExtras = extraItineraryStops.length > 0;
+            if (cityLbl) {
+                cityLbl.textContent = hasExtras ? '1ª Parada — Cidade (UF) *' : 'Cidade de Destino (UF) *';
+            }
+            if (destLbl) {
+                if (hasExtras) {
+                    destLbl.textContent = tech ? 'Cliente na 1ª Parada *' : 'Cliente / Empresa (1ª) *';
+                } else {
+                    destLbl.textContent = tech ? 'Cliente do Atendimento *' : 'Cliente / Empresa *';
+                }
+            }
+            if (addBtn) {
+                addBtn.innerHTML = hasExtras
+                    ? `➕ Adicionar próxima cidade (${extraItineraryStops.length + 1}/7)`
+                    : '➕ Vai passar em mais de uma cidade? Adicionar parada';
+                addBtn.style.display = extraItineraryStops.length >= 6 ? 'none' : 'inline-flex';
+            }
+        }
+
         function toggleResOsField() {
             const purpEl = document.getElementById('res-purpose');
             const wrap = document.getElementById('res-os-wrap');
             const inp = document.getElementById('res-os');
-            const destLbl = document.getElementById('res-dest-label');
             const destInp = document.getElementById('res-destination');
             if (!purpEl || !wrap || !inp) return;
             const tech = isTechPurpose(purpEl.value);
             wrap.style.display = tech ? 'block' : 'none';
             inp.required = tech;
             if (!tech) inp.value = '';
-            if (destLbl) destLbl.textContent = tech ? 'Cliente do Atendimento *' : 'Cliente / Empresa *';
+            syncFirstStopLabels();
             if (destInp) destInp.placeholder = tech ? 'Ex: Frigorífico Silva' : 'Ex: Vibrants / Laticínios';
         }
 
@@ -2013,6 +2050,230 @@
             return { restricted: false, blocked: false, warning: false, zone };
         }
 
+        function getAllReservationStops() {
+            const firstCity = (document.getElementById('res-city')?.value || '').trim();
+            const firstClient = (document.getElementById('res-destination')?.value || '').trim();
+            const list = [];
+            if (firstCity) {
+                list.push({ city: firstCity, client: firstClient });
+            }
+            extraItineraryStops.forEach(s => {
+                const c = String(s.city || '').trim();
+                if (c) list.push({ city: c, client: String(s.client || '').trim() });
+            });
+            return list;
+        }
+
+        function setAllReservationStops(newStopsArr) {
+            const arr = Array.isArray(newStopsArr) && newStopsArr.length > 0
+                ? newStopsArr
+                : [{ city: '', client: '' }];
+            const cityEl = document.getElementById('res-city');
+            const destEl = document.getElementById('res-destination');
+            if (cityEl) cityEl.value = arr[0].city || arr[0].cityLabel || '';
+            if (destEl) destEl.value = arr[0].client || arr[0].clientName || '';
+            extraItineraryStops = arr.slice(1).map(s => ({
+                city: s.cityLabel || s.city || '',
+                client: s.clientName !== undefined ? s.clientName : (s.client || '')
+            }));
+            renderExtraStopsUI();
+        }
+
+        function addExtraItineraryStop() {
+            if (extraItineraryStops.length >= 6) {
+                showToast('Limite máximo de 7 cidades por roteiro.', true);
+                return;
+            }
+            extraItineraryStops.push({ city: '', client: '' });
+            renderExtraStopsUI();
+            const newInp = document.getElementById(`extra-stop-city-${extraItineraryStops.length - 1}`);
+            if (newInp) newInp.focus();
+        }
+
+        function removeExtraItineraryStop(extraIdx) {
+            extraItineraryStops.splice(extraIdx, 1);
+            currentRodizioByVehicle = {};
+            renderExtraStopsUI();
+            refreshReservationVehicleAvailability();
+            scheduleTravelQuoteRefresh(80);
+        }
+
+        function moveExtraItineraryStop(extraIdx, dir) {
+            const full = [
+                {
+                    city: document.getElementById('res-city')?.value || '',
+                    client: document.getElementById('res-destination')?.value || ''
+                },
+                ...extraItineraryStops
+            ];
+            const globalIdx = extraIdx + 1;
+            const targetIdx = globalIdx + dir;
+            if (targetIdx < 0 || targetIdx >= full.length) return;
+            const tmp = full[globalIdx];
+            full[globalIdx] = full[targetIdx];
+            full[targetIdx] = tmp;
+            setAllReservationStops(full);
+            currentRodizioByVehicle = {};
+            refreshReservationVehicleAvailability();
+            scheduleTravelQuoteRefresh(80);
+        }
+
+        function onExtraStopInput(extraIdx, field, val) {
+            if (!extraItineraryStops[extraIdx]) return;
+            extraItineraryStops[extraIdx][field] = val;
+            if (field === 'city') {
+                currentRodizioByVehicle = {};
+                refreshReservationVehicleAvailability();
+                scheduleTravelQuoteRefresh(240);
+            } else {
+                scheduleTravelQuoteRefresh(420);
+            }
+        }
+
+        function renderExtraStopsUI() {
+            syncFirstStopLabels();
+            const wrap = document.getElementById('res-extra-stops-list');
+            if (!wrap) return;
+            if (!extraItineraryStops.length) {
+                wrap.innerHTML = '';
+                renderItinerarySuggestionBox(null);
+                return;
+            }
+            wrap.innerHTML = extraItineraryStops.map((s, idx) => {
+                const stopNum = idx + 2;
+                const isLast = idx === extraItineraryStops.length - 1;
+                return `
+                    <div style="background:#0b0f19;border:1px solid rgba(56,189,248,0.32);border-radius:10px;padding:8px 9px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                            <span style="font-size:0.71rem;font-weight:900;color:#7dd3fc;">📍 ${stopNum}ª Parada do Roteiro</span>
+                            <div style="display:flex;align-items:center;gap:4px;">
+                                <button type="button" onclick="moveExtraItineraryStop(${idx}, -1)" title="Subir parada" style="background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:6px;padding:2px 7px;font-size:0.72rem;font-weight:900;cursor:pointer;">↑</button>
+                                ${!isLast ? `<button type="button" onclick="moveExtraItineraryStop(${idx}, 1)" title="Descer parada" style="background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:6px;padding:2px 7px;font-size:0.72rem;font-weight:900;cursor:pointer;">↓</button>` : ''}
+                                <button type="button" onclick="removeExtraItineraryStop(${idx})" title="Remover parada" style="background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;border-radius:6px;padding:2px 7px;font-size:0.72rem;font-weight:900;cursor:pointer;">✕</button>
+                            </div>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+                            <input type="text" id="extra-stop-city-${idx}" class="input" list="travel-cities-datalist" value="${escapeHtml(s.city)}" placeholder="Cidade - UF (ex: Jundiaí - SP)" oninput="onExtraStopInput(${idx}, 'city', this.value)" onchange="onExtraStopInput(${idx}, 'city', this.value)" style="padding:9px 10px;font-size:0.81rem;" required>
+                            <input type="text" id="extra-stop-client-${idx}" class="input" value="${escapeHtml(s.client)}" placeholder="Cliente nesta cidade (opcional)" oninput="onExtraStopInput(${idx}, 'client', this.value)" style="padding:9px 10px;font-size:0.81rem;">
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function formatDriveDuration(totalMin) {
+            const m = Math.max(0, Math.round(Number(totalMin) || 0));
+            const h = Math.floor(m / 60);
+            const rem = m % 60;
+            if (h <= 0) return `${rem} min`;
+            return rem > 0 ? `${h}h${String(rem).padStart(2, '0')}` : `${h}h`;
+        }
+
+        function applySuggestedItinerary() {
+            if (!currentResolvedRoute || !Array.isArray(currentResolvedRoute.suggestedStops) || !currentResolvedRoute.suggestedStops.length) {
+                return;
+            }
+            const firstClientFallback = (document.getElementById('res-destination')?.value || '').trim();
+            const nextStops = currentResolvedRoute.suggestedStops.map((s, idx) => ({
+                city: s.cityLabel,
+                client: s.clientName || (idx === 0 && currentResolvedRoute.suggestedStops.every(x => !x.clientName) ? firstClientFallback : '')
+            }));
+            setAllReservationStops(nextStops);
+            currentRodizioByVehicle = {};
+            showToast('✨ Melhor itinerário aplicado automaticamente!');
+            refreshReservationVehicleAvailability();
+            scheduleTravelQuoteRefresh(40);
+        }
+
+        function renderItinerarySuggestionBox(route, errMsg = '') {
+            const box = document.getElementById('res-itinerary-box');
+            if (!box) return;
+            const enteredStops = getAllReservationStops();
+            if (extraItineraryStops.length === 0 && (!route || !route.isMultiStop)) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+                return;
+            }
+            box.style.display = 'block';
+
+            if (errMsg) {
+                box.innerHTML = `<span style="color:#fca5a5;font-weight:800;">⚠️ ${escapeHtml(errMsg)}</span>`;
+                return;
+            }
+            if (!route || !route.isMultiStop) {
+                box.innerHTML = `<span style="color:#bae6fd;">✍️ Preencha a próxima cidade do roteiro acima para o sistema calcular os trechos e propor o melhor itinerário...</span>`;
+                return;
+            }
+
+            let suggestionBannerHtml = '';
+            if (route.hasBetterSuggestion && route.suggestionKind === 'SAVE_KM') {
+                suggestionBannerHtml = `
+                    <div style="background:rgba(16,185,129,0.16);border:1.5px solid #10b981;border-radius:10px;padding:9px 10px;margin-bottom:9px;">
+                        <div style="font-weight:900;color:#6ee7b7;font-size:0.78rem;">
+                            ✨ Roteiro Inteligente Sugerido — Economize ${route.savedKm} km (~${formatDriveDuration(route.savedMin)} de estrada)!
+                        </div>
+                        <div style="color:#e2e8f0;font-size:0.73rem;margin-top:3px;">
+                            Melhor ordem: <strong style="color:#fff;">Bauru ➔ ${escapeHtml(route.suggestedSummaryLabel)} ➔ Bauru</strong>
+                        </div>
+                        <button type="button" onclick="applySuggestedItinerary()" style="margin-top:7px;width:100%;background:#10b981;color:#052e16;border:none;border-radius:8px;padding:8px 10px;font-weight:900;font-size:0.77rem;cursor:pointer;">
+                            ✅ Usar Este Itinerário Recomendado (1 toque)
+                        </button>
+                    </div>
+                `;
+            } else if (route.hasBetterSuggestion && route.suggestionKind === 'OUTBOUND_ORDER') {
+                const firstSug = route.suggestedStops && route.suggestedStops[0] ? route.suggestedStops[0].cityLabel : '';
+                suggestionBannerHtml = `
+                    <div style="background:rgba(56,189,248,0.13);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:8px 10px;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span style="color:#e0f2fe;font-size:0.73rem;">💡 <strong>${escapeHtml(firstSug)}</strong> fica mais próxima na saída de Bauru.</span>
+                        <button type="button" onclick="applySuggestedItinerary()" style="background:#38bdf8;color:#082f49;border:none;border-radius:7px;padding:5px 10px;font-weight:900;font-size:0.72rem;cursor:pointer;">
+                            🔄 Visitar na ida
+                        </button>
+                    </div>
+                `;
+            } else {
+                suggestionBannerHtml = `
+                    <div style="background:rgba(16,185,129,0.11);border:1px solid rgba(16,185,129,0.35);color:#6ee7b7;border-radius:8px;padding:5px 9px;margin-bottom:8px;font-size:0.72rem;font-weight:800;">
+                        ✅ Melhor sequência rodoviária ativa (sem zigue-zague)
+                    </div>
+                `;
+            }
+
+            const legsHtml = (route.legs || []).map((leg, i) => {
+                const icon = leg.isReturnToHq ? '🏁' : `${i + 1}️⃣`;
+                const clientTag = leg.clientName ? ` <span style="color:#94a3b8;">(${escapeHtml(leg.clientName)})</span>` : '';
+                return `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:3px 0;border-bottom:1px dashed rgba(51,65,85,0.5);">
+                        <span style="color:${leg.isReturnToHq ? '#94a3b8' : '#e2e8f0'};">${icon} <strong>${escapeHtml(leg.toLabel)}</strong>${clientTag}</span>
+                        <span style="color:#7dd3fc;font-weight:800;white-space:nowrap;font-size:0.71rem;">+${leg.distanceKm} km • ~${formatDriveDuration(leg.durationMin)}</span>
+                    </div>
+                `;
+            }).join('');
+
+            box.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap;">
+                    <strong style="color:#38bdf8;font-size:0.8rem;">🗺️ Itinerário (${route.stopsCount} paradas • ${Math.round(route.circuitRoadKm)} km estrada • ~${formatDriveDuration(route.totalDriveMin)})</strong>
+                    ${route.googleMapsUrl ? `<a href="${escapeHtml(route.googleMapsUrl)}" target="_blank" rel="noopener" style="background:#0b0f19;border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;text-decoration:none;padding:3px 8px;border-radius:7px;font-size:0.7rem;font-weight:900;">🗺️ Abrir no Maps ↗</a>` : ''}
+                </div>
+                ${suggestionBannerHtml}
+                <div style="background:#0b0f19;border:1px solid var(--border);border-radius:9px;padding:7px 10px;font-size:0.73rem;">
+                    <div style="color:#34d399;font-weight:800;padding-bottom:3px;border-bottom:1px dashed rgba(51,65,85,0.5);">🟢 Saída: Bauru (Sede Tecfag)</div>
+                    ${legsHtml}
+                </div>
+            `;
+        }
+
+        function evalClientSpRodizioForStops(plate, stopsArr, startIso, endIso) {
+            let firstWarn = null;
+            for (const s of (stopsArr || [])) {
+                const c = typeof s === 'string' ? s : (s && s.city);
+                if (!c) continue;
+                const res = evalClientSpRodizio(plate, c, startIso, endIso);
+                if (res.blocked) return res;
+                if (res.warning && !firstWarn) firstWarn = res;
+            }
+            return firstWarn || { restricted: false, blocked: false, warning: false };
+        }
+
         function onReservationCityChanged() {
             currentRodizioByVehicle = {};
             refreshReservationVehicleAvailability();
@@ -2040,7 +2301,7 @@
 
             const rawStart = document.getElementById('res-start-at')?.value || '';
             const rawEnd = document.getElementById('res-end-at')?.value || '';
-            const cityVal = document.getElementById('res-city')?.value || '';
+            const allStops = getAllReservationStops();
             const startIso = rawStart ? new Date(rawStart).toISOString() : '';
             const endIso = rawEnd ? new Date(rawEnd).toISOString() : '';
             const validWindow = startIso && endIso && endIso > startIso;
@@ -2057,7 +2318,7 @@
                 }
                 const rodizio = (currentRodizioByVehicle && currentRodizioByVehicle[v.id])
                     ? currentRodizioByVehicle[v.id]
-                    : (validWindow && cityVal ? evalClientSpRodizio(v.plate, cityVal, startIso, endIso) : { blocked: false, warning: false });
+                    : (validWindow && allStops.length ? evalClientSpRodizioForStops(v.plate, allStops, startIso, endIso) : { blocked: false, warning: false });
 
                 const nextScheduled = reservationsList.find(r =>
                     r.vehicle_id === v.id &&
@@ -2249,7 +2510,8 @@
         }
 
         async function fetchLiveTravelQuote() {
-            const cityVal = (document.getElementById('res-city')?.value || '').trim();
+            const stopsList = getAllReservationStops();
+            const cityVal = stopsList.length > 0 ? stopsList[0].city : '';
             const rawStart = document.getElementById('res-start-at')?.value || '';
             const rawEnd = document.getElementById('res-end-at')?.value || '';
             const vehId = parseInt(document.getElementById('res-veh-id')?.value) || undefined;
@@ -2259,9 +2521,15 @@
             const wantAdvance = document.getElementById('res-want-advance')?.value === '1';
             const quoteBox = document.getElementById('res-quote-box');
 
-            if (!cityVal && !wantAdvance) return;
-            if (wantAdvance && quoteBox && !cityVal) {
-                quoteBox.innerHTML = `<span style="color:var(--muted);">Digite ou escolha a <strong>Cidade de Destino</strong> acima (ex: <em>São Paulo - SP</em>) para calcular automaticamente a quilometragem e as refeições.</span>`;
+            if (!stopsList.length && !wantAdvance) {
+                renderItinerarySuggestionBox(null);
+                return;
+            }
+            if (!stopsList.length) {
+                renderItinerarySuggestionBox(null);
+                if (wantAdvance && quoteBox) {
+                    quoteBox.innerHTML = `<span style="color:var(--muted);">Digite ou escolha a <strong>Cidade de Destino</strong> acima (ex: <em>São Paulo - SP</em>) para calcular automaticamente a quilometragem e as refeições.</span>`;
+                }
                 return;
             }
 
@@ -2278,6 +2546,7 @@
                         vehicle_id: vehId,
                         driver_id: fbDrvId,
                         dest_city: cityVal,
+                        stops: stopsList,
                         start_at: startIso,
                         end_at: endIso,
                         companions: resCompanions,
@@ -2296,6 +2565,7 @@
                 if (!data.success) {
                     currentTravelQuote = null;
                     currentResolvedRoute = null;
+                    renderItinerarySuggestionBox(null, data.error || 'Não foi possível calcular a rota.');
                     if (quoteBox) {
                         quoteBox.innerHTML = `<span style="color:#fca5a5;font-weight:700;">⚠️ ${escapeHtml(data.error || 'Não foi possível calcular a rota para esta cidade.')}</span>`;
                     }
@@ -2303,8 +2573,10 @@
                 }
                 currentResolvedRoute = data.route;
                 currentTravelQuote = data.quote;
+                renderItinerarySuggestionBox(data.route);
                 renderTravelQuoteBox(data.route, data.quote);
             } catch (err) {
+                renderItinerarySuggestionBox(null, err.message);
                 if (quoteBox) {
                     quoteBox.innerHTML = `<span style="color:#fca5a5;">⚠️ ${escapeHtml(err.message)}</span>`;
                 }
@@ -2331,12 +2603,24 @@
                 ? `${Math.round(quote.estimatedTotalKm)} km − ${quote.hqTankRangeKm} km (1º tanque cheio da sede) = <strong>+${Math.round(quote.roadReplenishKm)} km na estrada</strong> (${quote.fuelLitersEst.toFixed(1).replace('.', ',')} L × R$ ${quote.fuelPricePerLiter.toFixed(2).replace('.', ',')}/L). Na volta a Bauru, complete no posto conveniado assinando a notinha.`
                 : `✅ <strong>100% coberto pelo tanque cheio da sede</strong> (autonomia segura ~${quote.hqTankRangeKm || 400} km). Na chegada em Bauru, complete no posto conveniado assinando a notinha!`;
 
+            const routeTitle = route.isMultiStop
+                ? `🛣️ Circuito (${route.stopsCount} cidades): Bauru ➔ ${escapeHtml(route.cityLabel)} ➔ Bauru`
+                : `🛣️ Bauru ↔ ${escapeHtml(route.cityLabel)}`;
+            const routeBadge = route.isLocalBauru
+                ? 'Rota Local Bauru'
+                : (route.isMultiStop
+                    ? `${Math.round(route.circuitRoadKm)} km estrada • ${Math.round(quote.estimatedTotalKm)} km total (+${quote.urbanMarginPct}%)`
+                    : `${route.oneWayKm} km ida • ${Math.round(quote.estimatedTotalKm)} km total (+${quote.urbanMarginPct}%)`);
+
             quoteBox.innerHTML = `
-                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:6px;margin-bottom:7px;">
-                    <strong style="color:#38bdf8;font-size:0.81rem;">🛣️ Bauru ↔ ${escapeHtml(route.cityLabel)}</strong>
-                    <span style="background:rgba(56,189,248,0.14);color:#7dd3fc;padding:2px 7px;border-radius:6px;font-weight:900;font-size:0.71rem;">
-                        ${route.isLocalBauru ? 'Rota Local Bauru' : `${route.oneWayKm} km ida • ${Math.round(quote.estimatedTotalKm)} km total (+${quote.urbanMarginPct}%)`}
-                    </span>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px solid #1e293b;padding-bottom:6px;margin-bottom:7px;flex-wrap:wrap;">
+                    <strong style="color:#38bdf8;font-size:0.8rem;">${routeTitle}</strong>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                        <span style="background:rgba(56,189,248,0.14);color:#7dd3fc;padding:2px 7px;border-radius:6px;font-weight:900;font-size:0.71rem;">
+                            ${routeBadge}
+                        </span>
+                        ${!route.isMultiStop && route.googleMapsUrl ? `<a href="${escapeHtml(route.googleMapsUrl)}" target="_blank" rel="noopener" style="color:#7dd3fc;font-size:0.69rem;font-weight:900;text-decoration:none;">🗺️ Maps ↗</a>` : ''}
+                    </div>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px;color:#cbd5e1;">
                     <div style="display:flex;justify-content:space-between;gap:8px;">
@@ -2546,6 +2830,14 @@
                 document.getElementById('res-city')?.focus();
                 return;
             }
+            for (let i = 0; i < extraItineraryStops.length; i++) {
+                if (!String(extraItineraryStops[i].city || '').trim()) {
+                    showToast(`Informe a cidade da ${i + 2}ª parada ou toque no ✕ para removê-la.`, true);
+                    document.getElementById(`extra-stop-city-${i}`)?.focus();
+                    return;
+                }
+            }
+            const stopsList = getAllReservationStops();
             const purpVal = document.getElementById('res-purpose').value;
             const osInp = document.getElementById('res-os');
             const osVal = osInp ? osInp.value.replace(/\D/g, '') : '';
@@ -2600,6 +2892,7 @@
                         purpose_type: purpVal,
                         dest_city: cityVal,
                         destination: document.getElementById('res-destination').value.trim(),
+                        stops: stopsList,
                         companions: resCompanions,
                         request_advance: wantAdvance,
                         need_fuel_cash: needFuel,
@@ -2616,6 +2909,8 @@
                 showToast(res.message || 'Reserva confirmada com sucesso!');
                 document.getElementById('res-city').value = '';
                 document.getElementById('res-destination').value = '';
+                extraItineraryStops = [];
+                renderExtraStopsUI();
                 if (osInp) osInp.value = '';
                 document.getElementById('res-project').value = '';
                 document.getElementById('res-notes').value = '';
@@ -2625,6 +2920,7 @@
                 resCompanions = [];
                 currentRodizioByVehicle = {};
                 currentTravelQuote = null;
+                currentResolvedRoute = null;
                 onToggleWantAdvance();
                 await loadAppContext();
             } catch (err) {

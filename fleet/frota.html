@@ -3300,6 +3300,18 @@
                     `;
                 }
 
+                const itin = a.itinerary || null;
+                const multiStopNoteHtml = (itin && itin.isMultiStop) ? `
+                    <div style="background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.32);border-radius:9px;padding:8px 11px;font-size:0.75rem;color:#cbd5e1;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <div>
+                            🗺️ <strong style="color:#7dd3fc;">Roteiro com ${itin.stopsCount} paradas (${Math.round(itin.circuitRoadKm || 0)} km estrada):</strong>
+                            Bauru ➔ ${(itin.stops || []).map(s => `${escHtml(s.cityLabel)}${s.clientName ? ` <span style="color:#94a3b8;">(${escHtml(s.clientName)})</span>` : ''}`).join(' ➔ ')} ➔ Bauru
+                            ${(itin.manualExtraKm || 0) >= 15 ? `<div style="margin-top:3px;color:#fcd34d;font-weight:700;">ℹ️ Condutor manteve ordem manual (+${itin.manualExtraKm} km acima do itinerário otimizado sugerido: ${escHtml(itin.optimalSummaryLabel || '')}) — ex: horário fixo em cliente.</div>` : ''}
+                        </div>
+                        ${itin.googleMapsUrl ? `<a href="${escHtml(itin.googleMapsUrl)}" target="_blank" rel="noopener" class="btn" style="padding:3px 8px;font-size:0.7rem;color:#7dd3fc;text-decoration:none;">🗺️ Ver Mapa ↗</a>` : ''}
+                    </div>
+                ` : '';
+
                 return `
                     <div style="background:#111827;border:1.5px solid ${borderCol};border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:11px;">
                         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
@@ -3309,6 +3321,7 @@
                                     <span style="font-size:0.76rem;background:rgba(14,165,233,0.16);border:1px solid rgba(14,165,233,0.35);color:#bae6fd;padding:2px 8px;border-radius:99px;font-weight:800;">
                                         👥 ${a.occupants_count || 1} ocupante(s) no carro${companions.length ? `: + ${companions.map(escHtml).join(', ')}` : ''}
                                     </span>
+                                    ${itin && itin.isMultiStop ? `<span style="font-size:0.72rem;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#6ee7b7;padding:2px 8px;border-radius:99px;font-weight:800;">🗺️ ${itin.stopsCount} Cidades</span>` : ''}
                                     ${a.os_number ? renderOsPill(a.os_number) : ''}
                                 </div>
                                 <div style="font-size:0.81rem;color:#cbd5e1;margin-top:4px;">
@@ -3323,6 +3336,8 @@
                                 ${mp.isMasterAdmin ? `<button type="button" class="btn btn-red" style="padding:4px 9px;font-size:0.72rem;" onclick="deleteTravelAdvanceAdmin(${a.id}, ${a.reservation_id || 0})" title="Exclusivo Admin: Excluir permanentemente este registro">🗑️ Excluir</button>` : ''}
                             </div>
                         </div>
+
+                        ${multiStopNoteHtml}
 
                         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(205px, 1fr));gap:10px;background:#0b0f19;border:1px solid var(--border);border-radius:10px;padding:11px 13px;font-size:0.77rem;line-height:1.45;">
                             <div>

@@ -632,6 +632,7 @@ module.exports = function registerFleetModule({
             fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN dest_city TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN companions_json TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN advance_id INTEGER", () => {});
+            fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN itinerary_json TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN dest_city TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN advance_id INTEGER", () => {});
             fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN tank_liters REAL DEFAULT 44", () => {});
@@ -712,6 +713,7 @@ module.exports = function registerFleetModule({
             fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_adv_trip ON fleet_travel_advances(trip_id)`);
             fleetDb.run("ALTER TABLE fleet_travel_advances ADD COLUMN hq_tank_range_km REAL DEFAULT 0", () => {});
             fleetDb.run("ALTER TABLE fleet_travel_advances ADD COLUMN road_replenish_km REAL DEFAULT 0", () => {});
+            fleetDb.run("ALTER TABLE fleet_travel_advances ADD COLUMN itinerary_json TEXT", () => {});
 
             fleetDb.run(`CREATE TABLE IF NOT EXISTS fleet_travel_expenses (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1731,8 +1733,10 @@ module.exports = function registerFleetModule({
         return advances.map(a => {
             let companions = [];
             let auditAlerts = [];
+            let itinerary = null;
             try { companions = JSON.parse(a.companions_json || '[]'); } catch (e) {}
             try { auditAlerts = JSON.parse(a.audit_alerts_json || '[]'); } catch (e) {}
+            try { if (a.itinerary_json) itinerary = JSON.parse(a.itinerary_json); } catch (e) {}
 
             let overdueHours = 0;
             let isOverdue48h = false;
@@ -1746,6 +1750,7 @@ module.exports = function registerFleetModule({
 
             return Object.assign({}, a, {
                 companions,
+                itinerary,
                 audit_alerts: auditAlerts,
                 expenses: byAdv.get(a.id) || [],
                 overdue_business_hours: overdueHours,
@@ -3331,10 +3336,33 @@ module.exports = function registerFleetModule({
         res.json({ success: true, reservations: rows });
     }));
 
+    function normalizeStopsPayload(body = {}) {
+        const rawStops = Array.isArray(body.stops) ? body.stops : [];
+        const parsed = rawStops
+            .map(s => {
+                if (typeof s === 'string') return { city: s.trim(), client: '' };
+                return {
+                    city: String((s && (s.city || s.cityLabel)) || '').trim(),
+                    client: String((s && (s.client || s.clientName)) || '').trim()
+                };
+            })
+            .filter(x => x.city.length > 0)
+            .slice(0, 7);
+
+        if (parsed.length > 0) return parsed;
+
+        const singleCity = String(body.dest_city || '').trim();
+        const singleClient = String(body.destination || '').trim();
+        if (singleCity) {
+            return [{ city: singleCity, client: singleClient }];
+        }
+        return [];
+    }
+
     router.post('/reservations', authenticateFleet, asyncSafe(async (req, res) => {
         const {
             vehicle_id, driver_id, driver_real_name, purpose_type, destination,
-            dest_city, companions, request_advance, need_fuel_cash,
+            dest_city, stops, companions, request_advance, need_fuel_cash,
             driver_pix_key, extra_requested_brl, extra_justification,
             override_rodizio,
             os_number, project_code, start_at, end_at, notes
@@ -3356,9 +3384,10 @@ module.exports = function registerFleetModule({
         if (endIso <= nowIso) {
             return res.status(400).json({ error: 'O período informado já passou. Escolha uma data/hora futura.' });
         }
-        const cleanDest = String(destination || '').trim();
-        const cleanCityInput = String(dest_city || '').trim();
-        if (!cleanDest && !cleanCityInput) {
+        const stopsPayload = normalizeStopsPayload(req.body);
+        const cleanDest = String(destination || (stopsPayload[0] && stopsPayload[0].client) || '').trim();
+        const cleanCityInput = String(dest_city || (stopsPayload[0] && stopsPayload[0].city) || '').trim();
+        if (!cleanDest && !cleanCityInput && !stopsPayload.length) {
             return res.status(400).json({ error: 'Informe a cidade de destino e o cliente da visita agendada.' });
         }
         const osCheck = normalizeAndValidateOsNumber(os_number, purpose_type);
@@ -3368,9 +3397,9 @@ module.exports = function registerFleetModule({
 
         const isResMgr = canManageVehiclesAndReservations(req.user);
 
-        // Regra do Rodízio Municipal de São Paulo (bloqueia placa em rodízio na capital SP)
-        const cityForRodizio = cleanCityInput || cleanDest;
-        const rodizioCheck = travelFinance.evaluateSpRodizio(veh.plate, cityForRodizio, startIso, endIso);
+        // Regra do Rodízio Municipal de São Paulo (varre todas as paradas do roteiro!)
+        const citiesForRodizio = stopsPayload.length > 0 ? stopsPayload : (cleanCityInput || cleanDest);
+        const rodizioCheck = travelFinance.evaluateSpRodizio(veh.plate, citiesForRodizio, startIso, endIso);
         if (rodizioCheck.blocked && !(isResMgr && override_rodizio === true)) {
             return res.status(409).json({
                 error: rodizioCheck.message,
@@ -3445,10 +3474,10 @@ module.exports = function registerFleetModule({
                 });
             }
 
-            if (!cleanCityInput) {
-                return res.status(400).json({ error: 'Selecione ou digite a Cidade de Destino (ex: São Paulo - SP) para calcular o adiantamento.' });
+            if (!stopsPayload.length) {
+                return res.status(400).json({ error: 'Selecione ou digite ao menos uma Cidade de Destino (ex: São Paulo - SP) para calcular o adiantamento.' });
             }
-            resolvedRoute = await travelFinance.resolveCityDistanceFromBauru(cleanCityInput, {
+            resolvedRoute = await travelFinance.resolveMultiStopItinerary(stopsPayload, {
                 fGet,
                 fRun,
                 yardLat: settings.yard_lat,
@@ -3468,6 +3497,7 @@ module.exports = function registerFleetModule({
 
             calculatedQuote = travelFinance.calculateTravelAdvanceQuote({
                 oneWayKm: resolvedRoute.oneWayKm,
+                circuitRoadKm: resolvedRoute.circuitRoadKm,
                 isLocalBauru: resolvedRoute.isLocalBauru,
                 startIso,
                 endIso,
@@ -3482,11 +3512,11 @@ module.exports = function registerFleetModule({
 
             if (calculatedQuote.totalRequestedBrl <= 0) {
                 return res.status(400).json({
-                    error: `Para esta viagem (${Math.round(calculatedQuote.estimatedTotalKm)} km), o combustível é 100% coberto pelo tanque cheio da sede (completar na volta no posto conveniado assinando a notinha) e o horário não cruza refeições (PIX = R$ 0,00). Selecione "Não preciso de adiantamento PIX" para confirmar apenas a reserva do veículo.`
+                    error: `Para este roteiro (${Math.round(calculatedQuote.estimatedTotalKm)} km), o combustível é 100% coberto pelo tanque cheio da sede (completar na volta no posto conveniado assinando a notinha) e o horário não cruza refeições (PIX = R$ 0,00). Selecione "Não preciso de adiantamento PIX" para confirmar apenas a reserva do veículo.`
                 });
             }
-        } else if (cleanCityInput) {
-            resolvedRoute = await travelFinance.resolveCityDistanceFromBauru(cleanCityInput, {
+        } else if (stopsPayload.length > 0) {
+            resolvedRoute = await travelFinance.resolveMultiStopItinerary(stopsPayload, {
                 fGet,
                 fRun,
                 yardLat: settings.yard_lat,
@@ -3494,9 +3524,41 @@ module.exports = function registerFleetModule({
             }).catch(() => null);
         }
 
-        const displayDestination = cleanCityInput && cleanDest && !cleanDest.toLowerCase().includes(cleanCityInput.split('-')[0].trim().toLowerCase())
-            ? `${cleanDest} — ${resolvedRoute && resolvedRoute.ok ? resolvedRoute.cityLabel : cleanCityInput}`
-            : (cleanDest || (resolvedRoute && resolvedRoute.ok ? resolvedRoute.cityLabel : cleanCityInput));
+        let displayDestination = '';
+        let clientSummary = cleanDest;
+        let itineraryJsonStr = null;
+        if (resolvedRoute && resolvedRoute.ok) {
+            itineraryJsonStr = JSON.stringify({
+                isMultiStop: resolvedRoute.isMultiStop,
+                stopsCount: resolvedRoute.stopsCount,
+                circuitRoadKm: resolvedRoute.circuitRoadKm,
+                totalDriveMin: resolvedRoute.totalDriveMin,
+                stops: resolvedRoute.stops,
+                legs: resolvedRoute.legs,
+                isOptimalOrder: resolvedRoute.isOptimalOrder,
+                manualExtraKm: resolvedRoute.savedKm || 0,
+                optimalSummaryLabel: resolvedRoute.suggestedSummaryLabel || resolvedRoute.cityLabel,
+                googleMapsUrl: resolvedRoute.googleMapsUrl
+            });
+            if (resolvedRoute.isMultiStop) {
+                const clientsList = resolvedRoute.stops.map(s => s.clientName).filter(Boolean);
+                clientSummary = clientsList.length ? clientsList.join(' / ') : (cleanDest || `${resolvedRoute.stopsCount} cidades`);
+                displayDestination = resolvedRoute.stops
+                    .map(s => s.clientName ? `${s.cityLabel} (${s.clientName})` : s.cityLabel)
+                    .join(' ➔ ');
+            } else {
+                const s0City = resolvedRoute.cityLabel;
+                const s0Client = (resolvedRoute.stops[0] && resolvedRoute.stops[0].clientName) || cleanDest;
+                clientSummary = s0Client || s0City;
+                displayDestination = s0Client && !s0Client.toLowerCase().includes(s0City.split('-')[0].trim().toLowerCase())
+                    ? `${s0Client} — ${s0City}`
+                    : (s0Client || s0City);
+            }
+        } else {
+            displayDestination = cleanCityInput && cleanDest && !cleanDest.toLowerCase().includes(cleanCityInput.split('-')[0].trim().toLowerCase())
+                ? `${cleanDest} — ${cleanCityInput}`
+                : (cleanDest || cleanCityInput);
+        }
 
         // Opção A: Sem conflito de horário e CNH válida = reserva já nasce CONFIRMADA/APROVADA na hora!
         const initialStatus = 'APPROVED';
@@ -3504,9 +3566,9 @@ module.exports = function registerFleetModule({
         const r = await fRun(
             `INSERT INTO fleet_reservations (
                 vehicle_id, plate, vehicle_name, driver_id, driver_username, driver_name,
-                purpose_type, destination, dest_city, companions_json, os_number, project_code, start_at, end_at, notes,
+                purpose_type, destination, dest_city, itinerary_json, companions_json, os_number, project_code, start_at, end_at, notes,
                 status, reviewed_by, reviewed_at, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 veh.id, veh.plate, veh.name,
                 targetDrv ? targetDrv.id : null,
@@ -3514,6 +3576,7 @@ module.exports = function registerFleetModule({
                 purpose_type || 'VISITA_COMERCIAL',
                 displayDestination,
                 (resolvedRoute && resolvedRoute.ok ? resolvedRoute.cityLabel : cleanCityInput) || null,
+                itineraryJsonStr,
                 JSON.stringify(companionsArr),
                 osCheck.osNumber,
                 project_code ? String(project_code).trim() : null,
@@ -3532,7 +3595,7 @@ module.exports = function registerFleetModule({
                 `INSERT INTO fleet_travel_advances (
                     reservation_id, trip_id, vehicle_id, plate, vehicle_name,
                     driver_id, driver_username, driver_name, driver_pix_key,
-                    companions_json, occupants_count, dest_city, dest_uf, client_name,
+                    companions_json, occupants_count, dest_city, dest_uf, client_name, itinerary_json,
                     purpose_type, os_number, start_at, end_at,
                     one_way_km, estimated_total_km, hq_tank_range_km, road_replenish_km,
                     fuel_type_used, fuel_km_per_liter, fuel_price_per_liter,
@@ -3541,7 +3604,7 @@ module.exports = function registerFleetModule({
                     extra_requested_brl, extra_justification,
                     calculated_ceiling_brl, total_requested_brl,
                     status, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_FINANCE', ?, ?)`,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_FINANCE', ?, ?)`,
                 [
                     r.lastID,
                     null,
@@ -3556,7 +3619,8 @@ module.exports = function registerFleetModule({
                     calculatedQuote.occupantsCount,
                     resolvedRoute.cityLabel,
                     resolvedRoute.uf,
-                    cleanDest || resolvedRoute.cityLabel,
+                    clientSummary || resolvedRoute.cityLabel,
+                    itineraryJsonStr,
                     purpose_type || 'VISITA_COMERCIAL',
                     osCheck.osNumber,
                     startIso,
@@ -3794,20 +3858,21 @@ module.exports = function registerFleetModule({
 
     router.post('/travel/quote', authenticateFleet, asyncSafe(async (req, res) => {
         const {
-            vehicle_id, dest_city, start_at, end_at, companions,
+            vehicle_id, start_at, end_at, companions,
             need_fuel_cash, extra_requested_brl, driver_id
         } = req.body || {};
 
+        const stopsPayload = normalizeStopsPayload(req.body || {});
         const settings = await getSettingsMap();
         const startIso = normalizeIsoTimestamp(start_at);
         const endIso = normalizeIsoTimestamp(end_at);
         const vehicles = await fAll('SELECT id, code, name, plate, fuel_type, tank_liters FROM fleet_vehicles WHERE active = 1 ORDER BY code ASC');
 
-        // Mapa de Rodízio SP para todos os 6 veículos nesta data/cidade
+        // Mapa de Rodízio SP para todos os 6 veículos considerando TODAS as paradas do roteiro
         const rodizioByVehicle = {};
-        if (dest_city && startIso && endIso && endIso > startIso) {
+        if (stopsPayload.length > 0 && startIso && endIso && endIso > startIso) {
             for (const v of vehicles) {
-                rodizioByVehicle[v.id] = travelFinance.evaluateSpRodizio(v.plate, dest_city, startIso, endIso);
+                rodizioByVehicle[v.id] = travelFinance.evaluateSpRodizio(v.plate, stopsPayload, startIso, endIso);
             }
         }
 
@@ -3823,7 +3888,7 @@ module.exports = function registerFleetModule({
             settings
         );
 
-        if (!dest_city || !String(dest_city).trim()) {
+        if (!stopsPayload.length) {
             return res.json({
                 success: true,
                 route: null,
@@ -3833,7 +3898,7 @@ module.exports = function registerFleetModule({
             });
         }
 
-        const route = await travelFinance.resolveCityDistanceFromBauru(dest_city, {
+        const route = await travelFinance.resolveMultiStopItinerary(stopsPayload, {
             fGet,
             fRun,
             yardLat: settings.yard_lat,
@@ -3857,6 +3922,7 @@ module.exports = function registerFleetModule({
         const quote = (startIso && endIso && endIso > startIso)
             ? travelFinance.calculateTravelAdvanceQuote({
                 oneWayKm: route.oneWayKm,
+                circuitRoadKm: route.circuitRoadKm,
                 isLocalBauru: route.isLocalBauru,
                 startIso,
                 endIso,
