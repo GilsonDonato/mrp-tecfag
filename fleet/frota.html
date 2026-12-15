@@ -378,10 +378,10 @@
                 <img src="/media/tecfag_emblem.png" alt="Tecfag" style="height:36px;width:36px;object-fit:contain;">
                 <img src="/media/tecfag_text.png" alt="TECFAG" style="height:20px;width:auto;filter:brightness(0) invert(1);">
             </div>
-            <h3 style="margin-bottom:8px;">🔐 Acesso Gestão de Frota & RH</h3>
-            <p style="font-size:0.8rem;color:var(--muted);margin-bottom:16px;">Entre com seu usuário autorizado (Diretoria, Gestão de Frota ou RH).</p>
+            <h3 style="margin-bottom:8px;">🔐 Acesso Gestão de Frota, Financeiro & RH</h3>
+            <p style="font-size:0.8rem;color:var(--muted);margin-bottom:16px;">Entre com seu usuário autorizado (Diretoria, Financeiro, Gestão de Frota ou RH).</p>
             <form onsubmit="handleManagerLogin(event)" style="display:flex;flex-direction:column;gap:12px;">
-                <input type="text" id="mgr-user" class="input" placeholder="Usuário (ex: patricia, jerlayne, gilson)" required>
+                <input type="text" id="mgr-user" class="input" placeholder="Usuário ou E-mail (ex: financeiro3@tecfag.com.br, patricia, gilson)" required>
                 <input type="password" id="mgr-pass" class="input" placeholder="Senha" required>
                 <div id="mgr-err" style="display:none;color:#f87171;font-size:0.8rem;font-weight:700;"></div>
                 <button type="submit" class="btn btn-primary" style="justify-content:center;padding:12px;">Entrar no Painel de Frota</button>
@@ -405,6 +405,9 @@
                 Limpeza automática: fotos s/ avaria > 45 dias
             </div>
         </div>
+
+        <!-- FAIXA DO FINANCEIRO (ADIANTAMENTOS PIX & PRESTAÇÕES DE CONTAS) -->
+        <div id="pending-finance-banner" style="margin-bottom: 14px; display: none;"></div>
 
         <!-- FAIXA DE RESERVAS PENDENTES DE APROVAÇÃO -->
         <div id="pending-reservations-banner" style="margin-bottom: 14px; display: none;"></div>
@@ -445,6 +448,7 @@
         <div class="tabs-nav">
             <button type="button" class="tab-btn active" id="tab-btn-live" onclick="switchTab('live', this)">🚗 Frota ao Vivo (6 Carros)</button>
             <button type="button" class="tab-btn" id="tab-btn-reservations" onclick="switchTab('reservations', this)">📅 Agenda & Reservas <span id="tab-res-badge"></span></button>
+            <button type="button" class="tab-btn" id="tab-btn-finance" onclick="switchTab('finance', this)">💰 Financeiro & Viagens <span id="tab-fin-badge"></span></button>
             <button type="button" class="tab-btn" onclick="switchTab('drivers', this)">🪪 Condutores & CNH (<span id="tab-drv-count">20</span>)</button>
             <button type="button" class="tab-btn" onclick="switchTab('map', this)">🗺️ Mapa, Velocidade & Trechos</button>
             <button type="button" class="tab-btn" onclick="switchTab('trips', this)">📸 Vistorias (Antes x Depois)</button>
@@ -709,6 +713,137 @@
                     </table>
                 </div>
             </div>
+        </div>
+
+        <!-- ABA 8: FINANCEIRO & VIAGENS (APROVAÇÃO PIX FERNANDA CRISTINA & AUDITORIA PÓS-VIAGEM) -->
+        <div id="tab-finance" class="tab-pane">
+            <div class="card-panel" style="border-color:rgba(16,185,129,0.42);">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px;margin-bottom:16px;">
+                    <div style="max-width:740px;">
+                        <h3 style="font-size:1.06rem;font-weight:900;color:#34d399;">💰 Aprovação de Adiantamentos PIX & Prestação de Contas Auditada</h3>
+                        <p style="font-size:0.8rem;color:var(--muted);margin-top:4px;line-height:1.5;" id="fin-rules-summary-text">
+                            Sem pedidos aleatórios: o sistema calcula automaticamente o combustível (<strong>1 carro</strong> desde Bauru + margem urbana, com <strong>Sem Parar R$ 0</strong>) e as refeições conforme o horário e acompanhantes nomeados no carro (<strong>Café da manhã R$ 0 incluso</strong>). Na devolução do veículo, o MRP cruza o <strong>KM real do odômetro + horário real de chegada</strong> e estorna diárias não utilizadas.
+                        </p>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" id="btn-open-fin-settings" class="btn" style="border-color:rgba(56,189,248,0.45);color:#38bdf8;" onclick="openFinanceSettingsModal()">⚙️ Parâmetros (Gasolina, Refeições & PIX Tecfag)</button>
+                        <button type="button" class="btn" onclick="exportFinanceAdvancesCsv()">📥 Exportar CSV Financeiro</button>
+                    </div>
+                </div>
+
+                <!-- Mini KPIs Financeiros -->
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:12px;margin-bottom:16px;">
+                    <div style="background:#0b0f19;border:1px solid rgba(245,158,11,0.4);border-radius:11px;padding:12px 14px;">
+                        <div style="font-size:0.7rem;color:#fde68a;font-weight:800;text-transform:uppercase;">⏳ Aguardando Liberação PIX</div>
+                        <div style="font-size:1.4rem;font-weight:900;color:#fbbf24;margin-top:3px;" id="fin-kpi-pending">0</div>
+                        <div style="font-size:0.72rem;color:var(--muted);">Aprovação Fernanda / Diretoria</div>
+                    </div>
+                    <div style="background:#0b0f19;border:1px solid rgba(56,189,248,0.4);border-radius:11px;padding:12px 14px;">
+                        <div style="font-size:0.7rem;color:#bae6fd;font-weight:800;text-transform:uppercase;">🧾 Prestações p/ Conferir</div>
+                        <div style="font-size:1.4rem;font-weight:900;color:#38bdf8;margin-top:3px;" id="fin-kpi-review">0</div>
+                        <div style="font-size:0.72rem;color:var(--muted);">Cupons enviados p/ quitação</div>
+                    </div>
+                    <div style="background:#0b0f19;border:1px solid rgba(239,68,68,0.4);border-radius:11px;padding:12px 14px;">
+                        <div style="font-size:0.7rem;color:#fecaca;font-weight:800;text-transform:uppercase;">🚨 Atrasados (&gt; 48h Úteis)</div>
+                        <div style="font-size:1.4rem;font-weight:900;color:#f87171;margin-top:3px;" id="fin-kpi-overdue">0</div>
+                        <div style="font-size:0.72rem;color:var(--muted);">Bloqueados p/ novo adiantamento</div>
+                    </div>
+                    <div style="background:#0b0f19;border:1px solid rgba(16,185,129,0.4);border-radius:11px;padding:12px 14px;">
+                        <div style="font-size:0.7rem;color:#a7f3d0;font-weight:800;text-transform:uppercase;">💵 PIX Liberados no Mês</div>
+                        <div style="font-size:1.4rem;font-weight:900;color:#34d399;margin-top:3px;" id="fin-kpi-month">R$ 0,00</div>
+                        <div style="font-size:0.72rem;color:var(--muted);">Acumulado mensal desembolsado</div>
+                    </div>
+                </div>
+
+                <!-- Filtros da Fila do Financeiro -->
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;">
+                    <div style="min-width:260px;">
+                        <label class="lbl">Fila / Status Financeiro</label>
+                        <select id="flt-fin-status" class="input" onchange="renderFinanceTab()">
+                            <option value="ALL">📋 Todos os Adiantamentos</option>
+                            <option value="ACTION_NEEDED">⚡ Fila Pendente (Liberar PIX + Conferir Contas)</option>
+                            <option value="PENDING_FINANCE">⏳ Somente Aguardando PIX</option>
+                            <option value="SETTLEMENT_SUBMITTED">🧾 Somente Prestações p/ Conferir</option>
+                            <option value="DISBURSED">🛣️ PIX Liberado (Em Viagem / Aguardando Cupons)</option>
+                            <option value="OVERDUE">🚨 Atrasados &gt; 48h Úteis (Bloqueados)</option>
+                            <option value="SETTLED">✅ Quitados / Encerrados</option>
+                        </select>
+                    </div>
+                    <div style="flex:1;min-width:220px;">
+                        <label class="lbl">Buscar Colaborador, Acompanhante, Cidade, Cliente ou Placa</label>
+                        <input type="text" id="flt-fin-search" class="input" placeholder="Ex: São Paulo, Vibrants, Alex, STC0C51..." oninput="renderFinanceTab()">
+                    </div>
+                </div>
+
+                <div id="finance-advances-container" style="display:flex;flex-direction:column;gap:14px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PARÂMETROS FINANCEIROS DE VIAGEM (GASOLINA, REFEIÇÕES, TRAVA 48H & PIX TECFAG) -->
+    <div class="modal-overlay" id="modal-finance-settings" onclick="if(event.target===this)this.style.display='none'">
+        <div class="modal" style="max-width:600px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <h3 style="font-size:1.05rem;font-weight:900;color:#34d399;">⚙️ Parâmetros Oficiais de Cálculo de Viagem</h3>
+                <button type="button" class="btn" onclick="document.getElementById('modal-finance-settings').style.display='none'">✕</button>
+            </div>
+            <form onsubmit="saveFinanceSettingsModal(event)" style="display:flex;flex-direction:column;gap:12px;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div>
+                        <label class="lbl">Preço Médio Gasolina (R$/L) *</label>
+                        <input type="number" step="0.01" min="1" id="fset-gas-price" class="input" required>
+                    </div>
+                    <div>
+                        <label class="lbl">Consumo Carros Flex (km/L) *</label>
+                        <input type="number" step="0.1" min="3" id="fset-flex-kml" class="input" required>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+                    <div>
+                        <label class="lbl">Preço Diesel S10 (R$/L) *</label>
+                        <input type="number" step="0.01" min="1" id="fset-diesel-price" class="input" required>
+                    </div>
+                    <div>
+                        <label class="lbl">Consumo Ducato (km/L) *</label>
+                        <input type="number" step="0.1" min="3" id="fset-diesel-kml" class="input" required>
+                    </div>
+                    <div>
+                        <label class="lbl">Margem Urbana (%) *</label>
+                        <input type="number" step="1" min="0" max="40" id="fset-urban-pct" class="input" required>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+                    <div>
+                        <label class="lbl">Almoço por Pessoa (R$) *</label>
+                        <input type="number" step="0.5" min="0" id="fset-lunch" class="input" required>
+                    </div>
+                    <div>
+                        <label class="lbl">Café da Tarde / Pessoa (R$) *</label>
+                        <input type="number" step="0.5" min="0" id="fset-snack" class="input" required>
+                    </div>
+                    <div>
+                        <label class="lbl">Jantar (&ge; 19h30) / Pessoa (R$) *</label>
+                        <input type="number" step="0.5" min="0" id="fset-dinner" class="input" required>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:0.8fr 1.2fr;gap:10px;">
+                    <div>
+                        <label class="lbl">Trava Inadimplência (Horas Úteis) *</label>
+                        <input type="number" step="1" min="12" id="fset-lock-hours" class="input" required>
+                    </div>
+                    <div>
+                        <label class="lbl">Chave PIX da Tecfag (p/ Devolução de Troco)</label>
+                        <input type="text" id="fset-company-pix" class="input" placeholder="Ex: CNPJ ou E-mail PIX da Tecfag">
+                    </div>
+                </div>
+                <div style="font-size:0.74rem;color:var(--muted);background:#0b0f19;padding:9px 11px;border-radius:8px;border:1px solid var(--border);">
+                    ℹ️ <strong>Café da Manhã = R$ 0,00</strong> (saída de Bauru em casa / pernoite incluso na diária do hotel) e <strong>Pedágios = R$ 0,00</strong> (todos os 6 veículos equipados com Tag Sem Parar).
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+                    <button type="button" class="btn" onclick="document.getElementById('modal-finance-settings').style.display='none'">Cancelar</button>
+                    <button type="submit" class="btn btn-green">💾 Salvar Parâmetros Financeiros</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -1202,7 +1337,7 @@
                     if (res.status === 403) {
                         const errEl = document.getElementById('mgr-err');
                         if (errEl) {
-                            errEl.textContent = 'A sessão atual deste navegador não tem permissão de Gestão/RH. Entre abaixo com patricia, jerlayne ou gilson.';
+                            errEl.textContent = 'A sessão atual deste navegador não tem permissão de Gestão/Financeiro/RH. Entre abaixo com financeiro3@tecfag.com.br, patricia, jerlayne ou gilson.';
                             errEl.style.display = 'block';
                         }
                     }
@@ -1301,6 +1436,8 @@
                 renderDriversTable();
             } else if (tabId === 'reservations') {
                 renderReservationsTab();
+            } else if (tabId === 'finance') {
+                renderFinanceTab();
             }
         }
 
@@ -1353,12 +1490,38 @@
                     }
                 }
 
+                // Badge da aba Financeiro & Viagens
+                const finPendPix = m.pendingFinanceCount || 0;
+                const finReview = m.pendingSettlementReviewCount || 0;
+                const finOverdue = m.overdueSettlementCount || 0;
+                const finActionTotal = finPendPix + finReview;
+                const finBadgeEl = document.getElementById('tab-fin-badge');
+                if (finBadgeEl) {
+                    if (finActionTotal > 0) {
+                        finBadgeEl.innerHTML = `<span style="background:#10b981;color:#052e16;padding:1px 7px;border-radius:10px;font-size:0.72rem;font-weight:900;margin-left:4px;">${finActionTotal}</span>`;
+                    } else if (finOverdue > 0) {
+                        finBadgeEl.innerHTML = `<span style="background:#ef4444;color:#fff;padding:1px 6px;border-radius:10px;font-size:0.7rem;font-weight:900;margin-left:4px;">! ${finOverdue}</span>`;
+                    } else {
+                        finBadgeEl.innerHTML = '';
+                    }
+                }
+
+                renderPendingFinanceBanner(data.travelAdvances || [], m, mp);
                 renderPendingReservationsBanner(data.reservations || []);
                 populateVehicleSelects(data.vehicles);
                 renderAlertsBanner(data.openAlerts || []);
                 renderLiveVehicles(data.vehicles || []);
                 renderDriversTable();
                 renderReservationsTab();
+                renderFinanceTab();
+
+                if (!window._initialRoleTabApplied) {
+                    window._initialRoleTabApplied = true;
+                    const savedTab = (() => { try { return sessionStorage.getItem('tecfag_fleet_restore_tab'); } catch (e) { return null; } })();
+                    if (!savedTab && mp.isFinanceOnly) {
+                        switchTab('finance');
+                    }
+                }
 
                 if (document.getElementById('tab-qrcodes').classList.contains('active')) {
                     renderQrStickers();
@@ -1510,7 +1673,7 @@
 
                 let immobBadge = '';
                 let immobActionBtn = '';
-                const canControlVehicles = !(dashState.managerProfile && dashState.managerProfile.isRhOnly);
+                const canControlVehicles = !dashState.managerProfile || dashState.managerProfile.canApproveReservations !== false;
                 if (Number(v.immobilizer_enabled) === 1) {
                     const isLocked = Number(v.immobilizer_locked) === 1;
                     const hwSyncTxt = (v.last_dout1 !== null && v.last_dout1 !== undefined)
@@ -1560,8 +1723,8 @@
                             <div style="display:flex;gap:6px;flex-wrap:wrap;">
                                 ${immobActionBtn}
                                 ${v.current_trip_id ? `<button type="button" class="btn" style="padding:5px 10px;font-size:0.73rem;" onclick="openTripCompareModal(${v.current_trip_id})">📸 Fotos Saída</button>` : ''}
-                                ${v.current_trip_id ? `<button type="button" class="btn btn-red" style="padding:5px 10px;font-size:0.73rem;" onclick="forceCloseTrip(${v.current_trip_id}, '${v.name}', ${v.current_km || 0})">⏹️ Dar Baixa</button>` : ''}
-                                <button type="button" class="btn" style="padding:5px 10px;font-size:0.73rem;" onclick="openEditVehicleModal(${v.id})">⚙️ Editar / Rastreador</button>
+                                ${canControlVehicles && v.current_trip_id ? `<button type="button" class="btn btn-red" style="padding:5px 10px;font-size:0.73rem;" onclick="forceCloseTrip(${v.current_trip_id}, '${v.name}', ${v.current_km || 0})">⏹️ Dar Baixa</button>` : ''}
+                                ${canControlVehicles ? `<button type="button" class="btn" style="padding:5px 10px;font-size:0.73rem;" onclick="openEditVehicleModal(${v.id})">⚙️ Editar / Rastreador</button>` : ''}
                             </div>
                         </div>
                     </div>
@@ -2480,7 +2643,21 @@
                 return;
             }
 
-            tbody.innerHTML = list.map(r => `
+            const allAdvances = dashState.travelAdvances || [];
+            tbody.innerHTML = list.map(r => {
+                const linkedAdv = r.advance_id ? allAdvances.find(a => a.id === r.advance_id || a.reservation_id === r.id) : null;
+                let advTagHtml = '';
+                if (linkedAdv) {
+                    const st = linkedAdv.status;
+                    const amt = fmtBrl(linkedAdv.approved_amount_brl ?? linkedAdv.total_requested_brl);
+                    const lbl = st === 'PENDING_FINANCE' ? `⏳ PIX Pendente (R$ ${amt})`
+                        : (st === 'DISBURSED' ? `💸 PIX Liberado (R$ ${amt})`
+                        : (st === 'SETTLEMENT_SUBMITTED' ? `🧾 Contas Enviadas`
+                        : (st === 'SETTLED' ? `✅ Contas Quitadas` : `❌ PIX Recusado`)));
+                    const cls = st === 'PENDING_FINANCE' ? 'b-amber' : (st === 'SETTLEMENT_SUBMITTED' ? 'b-blue' : (st === 'REJECTED' ? 'b-red' : 'b-green'));
+                    advTagHtml = `<button type="button" class="badge ${cls}" style="cursor:pointer;margin-top:4px;border-style:solid;" onclick="switchTab('finance')" title="Abrir no Financeiro">${lbl} ➔</button>`;
+                }
+                return `
                 <tr>
                     <td>
                         <strong>${r.vehicle_name}</strong><br>
@@ -2505,6 +2682,7 @@
                         <div style="font-size:0.74rem;color:var(--muted);">${PURPOSE_NAMES[r.purpose_type] || r.purpose_type}</div>
                         ${r.notes ? `<div style="font-size:0.72rem;color:#fde68a;">📝 ${r.notes}</div>` : ''}
                         ${r.manager_notes ? `<div style="font-size:0.72rem;color:#38bdf8;">💬 Gestão: ${r.manager_notes}</div>` : ''}
+                        ${advTagHtml}
                     </td>
                     <td>${renderMgrResBadge(r.status)}</td>
                     <td>
@@ -2521,7 +2699,8 @@
                         </div>
                     </td>
                 </tr>
-            `).join('');
+            `;
+            }).join('');
         }
 
         async function decideReservation(id, action) {
@@ -2837,6 +3016,420 @@
             } catch (err) {
                 alert(err.message);
             }
+        }
+
+        // =========================================================================
+        // ABA 8: FINANCEIRO & VIAGENS (FERNANDA CRISTINA & DIRETORIA)
+        // =========================================================================
+        const FIN_EXP_LABELS = {
+            COMBUSTIVEL: '⛽ Combustível',
+            ALMOCO: '🍽️ Almoço',
+            CAFE_TARDE: '☕ Café Tarde',
+            JANTAR: '🌙 Jantar',
+            ESTACIONAMENTO: '🅿️ Estacionamento',
+            HOTEL: '🏨 Hotel',
+            OUTROS: '🧾 Outros'
+        };
+
+        function fmtBrl(val) {
+            return (Number(val) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function escHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function renderPendingFinanceBanner(advances, metrics, mp) {
+            const box = document.getElementById('pending-finance-banner');
+            if (!box) return;
+            const pendPix = metrics.pendingFinanceCount || 0;
+            const pendRev = metrics.pendingSettlementReviewCount || 0;
+            const overdue = metrics.overdueSettlementCount || 0;
+            if (!mp.canApproveFinance || (pendPix === 0 && pendRev === 0 && overdue === 0)) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+                return;
+            }
+            const parts = [];
+            if (pendPix > 0) parts.push(`<strong style="color:#fde68a;">⏳ ${pendPix} pedido(s) aguardando liberação de PIX</strong>`);
+            if (pendRev > 0) parts.push(`<strong style="color:#7dd3fc;">🧾 ${pendRev} prestação(ões) de contas p/ conferir</strong>`);
+            if (overdue > 0) parts.push(`<strong style="color:#fca5a5;">🚨 ${overdue} colaborador(es) atrasado(s) &gt; 48h úteis</strong>`);
+
+            box.style.display = 'block';
+            box.innerHTML = `
+                <div style="background:rgba(16,185,129,0.12);border:1.5px solid #10b981;border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                    <div style="font-size:0.83rem;">
+                        💰 <strong>Fila do Financeiro de Viagens:</strong> ${parts.join(' &nbsp;•&nbsp; ')}
+                    </div>
+                    <button type="button" class="btn btn-green" onclick="switchTab('finance'); document.getElementById('flt-fin-status').value='ACTION_NEEDED'; renderFinanceTab();">
+                        💰 Abrir Fila do Financeiro ➔
+                    </button>
+                </div>
+            `;
+        }
+
+        function renderFinanceStatusBadge(a) {
+            if (a.is_overdue_48h) {
+                return `<span class="badge b-red">🚨 ATRASADO &gt; 48H ÚTEIS (${Math.floor(a.overdue_business_hours || 48)}h • BLOQUEADO)</span>`;
+            }
+            if (a.status === 'PENDING_FINANCE') return `<span class="badge b-amber">⏳ AGUARDANDO LIBERAÇÃO PIX</span>`;
+            if (a.status === 'DISBURSED') return `<span class="badge b-purple">💸 PIX LIBERADO (EM VIAGEM / AGUARD. CUPONS)</span>`;
+            if (a.status === 'SETTLEMENT_SUBMITTED') return `<span class="badge b-blue">🧾 CONTAS ENVIADAS P/ CONFERÊNCIA</span>`;
+            if (a.status === 'SETTLED') return `<span class="badge b-green">✅ QUITADO / CONFERIDO</span>`;
+            if (a.status === 'REJECTED') return `<span class="badge b-red">❌ RECUSADO</span>`;
+            return `<span class="badge" style="background:#1e293b;color:#94a3b8;">🚫 CANCELADO</span>`;
+        }
+
+        function copyFinancePixKey(pixKey) {
+            if (!pixKey) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(pixKey).then(() => {
+                    alert(`📋 Chave PIX copiada:\n${pixKey}`);
+                }).catch(() => prompt('Copie a Chave PIX:', pixKey));
+            } else {
+                prompt('Copie a Chave PIX:', pixKey);
+            }
+        }
+
+        function renderFinanceTab() {
+            const container = document.getElementById('finance-advances-container');
+            if (!container) return;
+
+            const m = dashState.metrics || {};
+            const s = dashState.settings || {};
+            const mp = dashState.managerProfile || {};
+            const canApproveFin = Boolean(mp.canApproveFinance);
+
+            const elPend = document.getElementById('fin-kpi-pending');
+            const elRev = document.getElementById('fin-kpi-review');
+            const elOver = document.getElementById('fin-kpi-overdue');
+            const elMonth = document.getElementById('fin-kpi-month');
+            if (elPend) elPend.textContent = m.pendingFinanceCount || 0;
+            if (elRev) elRev.textContent = m.pendingSettlementReviewCount || 0;
+            if (elOver) elOver.textContent = m.overdueSettlementCount || 0;
+            if (elMonth) elMonth.textContent = 'R$ ' + fmtBrl(m.monthDisbursedBrl || 0);
+
+            const btnSet = document.getElementById('btn-open-fin-settings');
+            if (btnSet) {
+                btnSet.style.display = (canApproveFin || mp.canApproveReservations) ? 'inline-flex' : 'none';
+            }
+            const summaryEl = document.getElementById('fin-rules-summary-text');
+            if (summaryEl) {
+                const gas = fmtBrl(s.fuel_price_gasoline_brl || 6.35);
+                const kmlF = s.fuel_km_per_liter_flex || 12;
+                const dsl = fmtBrl(s.fuel_price_diesel_brl || 7.18);
+                const kmlD = s.fuel_km_per_liter_diesel || 9.5;
+                const lun = fmtBrl(s.meal_lunch_brl || 50);
+                const snk = fmtBrl(s.meal_snack_brl || 30);
+                const din = fmtBrl(s.meal_dinner_brl || 50);
+                const lck = s.settlement_lock_hours || 48;
+                summaryEl.innerHTML = `
+                    Parâmetros vigentes: <strong>Gasolina R$ ${gas}/L (${kmlF} km/L)</strong> • <strong>Diesel R$ ${dsl}/L (${kmlD} km/L)</strong> • <strong>Sem Parar R$ 0</strong> •
+                    <strong>Café manhã R$ 0 (incluso)</strong> • <strong>Almoço R$ ${lun}</strong> • <strong>Café tarde R$ ${snk}</strong> • <strong>Jantar R$ ${din} (retorno &ge; 19h30)</strong> •
+                    <strong>Bloqueio automático após ${lck}h úteis</strong> sem prestar contas.
+                `;
+            }
+
+            const statusFilter = (document.getElementById('flt-fin-status') || {}).value || 'ALL';
+            const q = String((document.getElementById('flt-fin-search') || {}).value || '')
+                .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+            let list = (dashState.travelAdvances || []).slice();
+            if (statusFilter === 'ACTION_NEEDED') {
+                list = list.filter(a => ['PENDING_FINANCE', 'SETTLEMENT_SUBMITTED'].includes(a.status));
+            } else if (statusFilter === 'OVERDUE') {
+                list = list.filter(a => a.is_overdue_48h);
+            } else if (statusFilter !== 'ALL') {
+                list = list.filter(a => a.status === statusFilter);
+            }
+
+            if (q) {
+                list = list.filter(a => {
+                    const blob = [
+                        a.driver_name, a.dest_city, a.client_name, a.plate, a.vehicle_name,
+                        a.os_number, ...(Array.isArray(a.companions) ? a.companions : [])
+                    ].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    return blob.includes(q);
+                });
+            }
+
+            if (!list.length) {
+                container.innerHTML = `
+                    <div style="text-align:center;color:var(--muted);padding:28px;background:#0b0f19;border-radius:12px;border:1px dashed var(--border);font-size:0.84rem;">
+                        Nenhuma solicitação de adiantamento ou prestação de contas encontrada para este filtro.
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = list.map(a => {
+                const companions = Array.isArray(a.companions) ? a.companions : [];
+                const alerts = Array.isArray(a.audit_alerts) ? a.audit_alerts : [];
+                const expenses = Array.isArray(a.expenses) ? a.expenses : [];
+                const pixClean = String(a.driver_pix_key || '').replace(/'/g, '');
+                const borderCol = a.is_overdue_48h
+                    ? '#ef4444'
+                    : (a.status === 'PENDING_FINANCE' ? '#f59e0b'
+                    : (a.status === 'SETTLEMENT_SUBMITTED' ? '#38bdf8'
+                    : (a.status === 'SETTLED' ? '#10b981' : '#334155')));
+
+                const alertsHtml = alerts.length ? `
+                    <div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);border-radius:9px;padding:9px 12px;font-size:0.77rem;color:#fde68a;line-height:1.45;">
+                        <strong>🔍 Cruzamento Automático (KM Odômetro &amp; Horário Real):</strong>
+                        <ul style="margin:4px 0 0 18px;">
+                            ${alerts.map(al => `<li>${escHtml(al)}</li>`).join('')}
+                        </ul>
+                    </div>
+                ` : '';
+
+                const expensesHtml = expenses.length ? `
+                    <div style="background:#0b0f19;border:1px solid var(--border);border-radius:10px;padding:10px 12px;">
+                        <div style="font-size:0.72rem;font-weight:800;color:#cbd5e1;text-transform:uppercase;margin-bottom:7px;">
+                            🧾 Cupons Fiscais Anexados (${expenses.length}) — Soma: <span style="color:#34d399;">R$ ${fmtBrl(a.receipts_total_brl || 0)}</span>
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                            ${expenses.map(ex => `
+                                <a href="${ex.receipt_photo_url || '#'}" target="_blank" style="text-decoration:none;background:#151c2c;border:1px solid #334155;border-radius:8px;padding:6px 10px;font-size:0.76rem;color:#e2e8f0;display:inline-flex;align-items:center;gap:7px;">
+                                    <span><strong>${FIN_EXP_LABELS[ex.category] || ex.category}:</strong> <span style="color:#34d399;font-weight:900;">R$ ${fmtBrl(ex.amount_brl)}</span>${ex.description ? ` <em style="color:var(--muted);">(${escHtml(ex.description)})</em>` : ''}</span>
+                                    <span style="color:#38bdf8;font-weight:800;">📷 Cupom ↗</span>
+                                </a>
+                            `).join('')}
+                        </div>
+                        ${a.settlement_notes ? `<div style="margin-top:7px;font-size:0.75rem;color:#93c5fd;">📝 <strong>Nota do Colaborador:</strong> ${escHtml(a.settlement_notes)}</div>` : ''}
+                    </div>
+                ` : '';
+
+                let actionsHtml = '';
+                if (canApproveFin && a.status === 'PENDING_FINANCE') {
+                    actionsHtml = `
+                        <div style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.38);border-radius:10px;padding:11px 12px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;">
+                            <div style="width:170px;">
+                                <label class="lbl" style="color:#6ee7b7;">Valor PIX a Liberar (R$)</label>
+                                <input type="number" step="0.01" min="0" id="fin-appr-amt-${a.id}" class="input" value="${Number(a.total_requested_brl || 0).toFixed(2)}" style="font-weight:900;color:#34d399;">
+                            </div>
+                            <div style="flex:1;min-width:210px;">
+                                <label class="lbl">Observação do Financeiro (opcional)</label>
+                                <input type="text" id="fin-appr-note-${a.id}" class="input" placeholder="Ex: PIX enviado p/ chave informada / Extra aprovado">
+                            </div>
+                            <div style="display:flex;gap:8px;">
+                                <button type="button" class="btn btn-red" onclick="decideTravelFinance(${a.id}, 'REJECT')">❌ Recusar</button>
+                                <button type="button" class="btn btn-green" onclick="decideTravelFinance(${a.id}, 'APPROVE_DISBURSE')">💸 Aprovar &amp; Confirmar PIX</button>
+                            </div>
+                        </div>
+                    `;
+                } else if (canApproveFin && ['SETTLEMENT_SUBMITTED', 'DISBURSED'].includes(a.status)) {
+                    const hasReturn = (parseFloat(a.balance_to_return_brl) || 0) > 0.01;
+                    actionsHtml = `
+                        <div style="background:rgba(14,165,233,0.08);border:1px solid rgba(14,165,233,0.38);border-radius:10px;padding:11px 12px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;">
+                            ${hasReturn ? `
+                                <label style="display:flex;align-items:center;gap:7px;font-size:0.78rem;color:#fde68a;font-weight:800;cursor:pointer;padding-bottom:8px;">
+                                    <input type="checkbox" id="fin-ret-ok-${a.id}" ${a.return_pix_confirmed ? 'checked' : ''} style="width:17px;height:17px;accent-color:#10b981;">
+                                    <span>PIX de devolução (R$ ${fmtBrl(a.balance_to_return_brl)}) conferido na conta Tecfag</span>
+                                </label>
+                            ` : ''}
+                            <div style="flex:1;min-width:220px;">
+                                <label class="lbl">Parecer do Financeiro / Motivo se pedir correção</label>
+                                <input type="text" id="fin-appr-note-${a.id}" class="input" value="${escHtml(a.finance_notes || '')}" placeholder="Ex: Cupons conferidos e quitados">
+                            </div>
+                            <div style="display:flex;gap:8px;">
+                                <button type="button" class="btn btn-amber" onclick="decideTravelFinance(${a.id}, 'REQUEST_CORRECTION')">↩️ Pedir Correção / Cupom</button>
+                                <button type="button" class="btn btn-green" onclick="decideTravelFinance(${a.id}, 'SETTLE')">✅ Dar Quitação Final</button>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div style="background:#111827;border:1.5px solid ${borderCol};border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:11px;">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+                            <div>
+                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                    <span style="font-size:1rem;font-weight:900;color:#fff;">👤 ${escHtml(a.driver_name)}</span>
+                                    <span style="font-size:0.76rem;background:rgba(14,165,233,0.16);border:1px solid rgba(14,165,233,0.35);color:#bae6fd;padding:2px 8px;border-radius:99px;font-weight:800;">
+                                        👥 ${a.occupants_count || 1} ocupante(s) no carro${companions.length ? `: + ${companions.map(escHtml).join(', ')}` : ''}
+                                    </span>
+                                    ${a.os_number ? renderOsPill(a.os_number) : ''}
+                                </div>
+                                <div style="font-size:0.81rem;color:#cbd5e1;margin-top:4px;">
+                                    📍 <strong style="color:#38bdf8;">${escHtml(a.dest_city)}</strong>
+                                    ${a.client_name && a.client_name !== a.dest_city ? ` • 🏢 <strong>${escHtml(a.client_name)}</strong>` : ''}
+                                    &nbsp;|&nbsp; 🚗 <strong>${escHtml(a.vehicle_name)}</strong> (<code>${escHtml(a.plate)}</code>)
+                                    &nbsp;|&nbsp; 📅 ${fmtDt(a.start_at)} até ${fmtDt(a.end_at)}
+                                </div>
+                            </div>
+                            ${renderFinanceStatusBadge(a)}
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(205px, 1fr));gap:10px;background:#0b0f19;border:1px solid var(--border);border-radius:10px;padding:11px 13px;font-size:0.77rem;line-height:1.45;">
+                            <div>
+                                <div style="color:var(--muted);font-weight:800;font-size:0.68rem;text-transform:uppercase;">🛣️ Rota &amp; Combustível (1 Carro)</div>
+                                <div>Orçado: <strong>${Math.round(a.estimated_total_km || 0)} km</strong> (${a.one_way_km || 0} km ida) = <strong style="color:#fff;">R$ ${fmtBrl(a.calc_fuel_brl)}</strong></div>
+                                <div style="font-size:0.72rem;color:${a.actual_trip_km !== null && a.actual_trip_km !== undefined ? '#7dd3fc' : 'var(--muted)'};">
+                                    ${a.actual_trip_km !== null && a.actual_trip_km !== undefined
+                                        ? `Odômetro real: <strong>${a.actual_trip_km} km</strong> (Teto real: R$ ${fmtBrl(a.audited_allowed_fuel_brl ?? a.calc_fuel_brl)})`
+                                        : `${Number(a.need_fuel_cash) ? `${Number(a.fuel_liters_est || 0).toFixed(1)} L × R$ ${fmtBrl(a.fuel_price_per_liter)}` : 'Tanque cheio (R$ 0)'}`}
+                                </div>
+                            </div>
+                            <div>
+                                <div style="color:var(--muted);font-weight:800;font-size:0.68rem;text-transform:uppercase;">🍽️ Alimentação (${a.occupants_count || 1} Pax)</div>
+                                <div>${a.lunch_count || 0} Alm. • ${a.snack_count || 0} Café • ${a.dinner_count || 0} Jant. = <strong style="color:#fff;">R$ ${fmtBrl(a.calc_meals_brl)}</strong></div>
+                                <div style="font-size:0.72rem;color:${a.audited_allowed_meals_brl !== null && a.audited_allowed_meals_brl !== undefined ? '#7dd3fc' : 'var(--muted)'};">
+                                    ${a.audited_allowed_meals_brl !== null && a.audited_allowed_meals_brl !== undefined
+                                        ? `Auditado pelo horário real: <strong>R$ ${fmtBrl(a.audited_allowed_meals_brl)}</strong>`
+                                        : 'Café manhã R$ 0 • Sem Parar R$ 0'}
+                                </div>
+                            </div>
+                            <div>
+                                <div style="color:var(--muted);font-weight:800;font-size:0.68rem;text-transform:uppercase;">🔑 Chave PIX &amp; Teto Solicitado</div>
+                                <div style="font-size:0.94rem;font-weight:900;color:#fde68a;">Solicitado: R$ ${fmtBrl(a.total_requested_brl)}</div>
+                                ${a.extra_requested_brl > 0 ? `<div style="font-size:0.72rem;color:#fbbf24;font-weight:700;">➕ Extra R$ ${fmtBrl(a.extra_requested_brl)}: "${escHtml(a.extra_justification)}"</div>` : ''}
+                                <div style="margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                    <code style="background:#151c2c;padding:2px 6px;border-radius:5px;color:#38bdf8;font-size:0.73rem;">${escHtml(a.driver_pix_key || '-')}</code>
+                                    ${a.driver_pix_key ? `<button type="button" class="btn" style="padding:2px 7px;font-size:0.68rem;" onclick="copyFinancePixKey('${pixClean}')">📋 Copiar PIX</button>` : ''}
+                                </div>
+                            </div>
+                            <div>
+                                <div style="color:var(--muted);font-weight:800;font-size:0.68rem;text-transform:uppercase;">💵 Desembolso &amp; Saldo</div>
+                                <div>PIX Liberado: <strong style="color:#34d399;font-size:0.9rem;">${a.approved_amount_brl !== null && a.approved_amount_brl !== undefined ? 'R$ ' + fmtBrl(a.approved_amount_brl) : 'Pendente'}</strong></div>
+                                <div style="font-size:0.73rem;">Cupons: <strong>R$ ${fmtBrl(a.receipts_total_brl || 0)}</strong> • Devolver: <strong style="color:${(a.balance_to_return_brl || 0) > 0.01 ? '#fbbf24' : '#34d399'};">R$ ${fmtBrl(a.balance_to_return_brl || 0)}</strong></div>
+                                ${a.return_pix_photo_url ? `<div style="margin-top:2px;"><a href="${a.return_pix_photo_url}" target="_blank" style="color:#38bdf8;font-size:0.72rem;font-weight:800;">📎 Ver Comprovante PIX Devolução ↗</a></div>` : ''}
+                                ${a.settled_by ? `<div style="font-size:0.69rem;color:#6ee7b7;">Quitado por ${escHtml(a.settled_by)} em ${fmtDt(a.settled_at)}</div>` : (a.finance_approved_by ? `<div style="font-size:0.69rem;color:var(--muted);">Liberado por ${escHtml(a.finance_approved_by)}</div>` : '')}
+                            </div>
+                        </div>
+
+                        ${alertsHtml}
+                        ${expensesHtml}
+                        ${actionsHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function decideTravelFinance(advId, action) {
+            const amtEl = document.getElementById(`fin-appr-amt-${advId}`);
+            const noteEl = document.getElementById(`fin-appr-note-${advId}`);
+            const retOkEl = document.getElementById(`fin-ret-ok-${advId}`);
+            let notes = noteEl ? noteEl.value.trim() : '';
+
+            if (action === 'REJECT' && !notes) {
+                const typed = prompt('Informe o motivo da recusa do adiantamento para o colaborador:', '');
+                if (typed === null) return;
+                notes = typed.trim();
+            }
+            if (action === 'REQUEST_CORRECTION' && !notes) {
+                const typed = prompt('Informe o que falta para o colaborador corrigir (ex: anexar cupom do posto ou comprovante do PIX de troco):', '');
+                if (typed === null) return;
+                notes = typed.trim();
+            }
+            if (action === 'SETTLE' && !confirm('Confirmar conferência dos cupons e dar QUITAÇÃO FINAL desta viagem?')) {
+                return;
+            }
+
+            try {
+                const resp = await apiFetch(`/api/fleet/travel/advances/${advId}/finance-decision`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        action,
+                        approved_amount_brl: amtEl ? amtEl.value : undefined,
+                        finance_notes: notes,
+                        return_pix_confirmed: retOkEl ? retOkEl.checked : undefined
+                    })
+                });
+                if (resp.message) alert(resp.message);
+                await refreshDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function openFinanceSettingsModal() {
+            const s = dashState.settings || {};
+            document.getElementById('fset-gas-price').value = s.fuel_price_gasoline_brl || '6.35';
+            document.getElementById('fset-flex-kml').value = s.fuel_km_per_liter_flex || '12';
+            document.getElementById('fset-diesel-price').value = s.fuel_price_diesel_brl || '7.18';
+            document.getElementById('fset-diesel-kml').value = s.fuel_km_per_liter_diesel || '9.5';
+            document.getElementById('fset-urban-pct').value = s.urban_margin_pct ?? '10';
+            document.getElementById('fset-lunch').value = s.meal_lunch_brl ?? '50';
+            document.getElementById('fset-snack').value = s.meal_snack_brl ?? '30';
+            document.getElementById('fset-dinner').value = s.meal_dinner_brl ?? '50';
+            document.getElementById('fset-lock-hours').value = s.settlement_lock_hours || '48';
+            document.getElementById('fset-company-pix').value = s.company_pix_key_return || '';
+            document.getElementById('modal-finance-settings').style.display = 'flex';
+        }
+
+        async function saveFinanceSettingsModal(e) {
+            e.preventDefault();
+            try {
+                await apiFetch('/api/fleet/settings', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        fuel_price_gasoline_brl: document.getElementById('fset-gas-price').value,
+                        fuel_km_per_liter_flex: document.getElementById('fset-flex-kml').value,
+                        fuel_price_diesel_brl: document.getElementById('fset-diesel-price').value,
+                        fuel_km_per_liter_diesel: document.getElementById('fset-diesel-kml').value,
+                        urban_margin_pct: document.getElementById('fset-urban-pct').value,
+                        meal_lunch_brl: document.getElementById('fset-lunch').value,
+                        meal_snack_brl: document.getElementById('fset-snack').value,
+                        meal_dinner_brl: document.getElementById('fset-dinner').value,
+                        settlement_lock_hours: document.getElementById('fset-lock-hours').value,
+                        company_pix_key_return: document.getElementById('fset-company-pix').value.trim()
+                    })
+                });
+                document.getElementById('modal-finance-settings').style.display = 'none';
+                alert('✅ Parâmetros financeiros de viagem atualizados com sucesso!');
+                await refreshDashboard();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function exportFinanceAdvancesCsv() {
+            const list = dashState.travelAdvances || [];
+            if (!list.length) {
+                alert('Nenhum registro financeiro para exportar.');
+                return;
+            }
+            const headers = [
+                'ID', 'Status', 'Solicitante', 'Ocupantes', 'Acompanhantes', 'Cidade', 'Cliente',
+                'Placa', 'Saida_Prevista', 'Retorno_Previsto', 'KM_Estimado', 'KM_Real',
+                'Combustivel_Orcado_BRL', 'Refeicoes_Orcadas_BRL', 'Extra_BRL', 'Total_Solicitado_BRL',
+                'PIX_Liberado_BRL', 'Teto_Auditado_BRL', 'Total_Cupons_BRL', 'Saldo_Devolver_BRL',
+                'Chave_PIX', 'Aprovado_Por', 'Quitado_Por'
+            ];
+            const rows = list.map(a => [
+                a.id,
+                a.status,
+                a.driver_name,
+                a.occupants_count || 1,
+                (a.companions || []).join(' + '),
+                a.dest_city,
+                a.client_name || '',
+                a.plate,
+                fmtDt(a.start_at),
+                fmtDt(a.end_at),
+                Math.round(a.estimated_total_km || 0),
+                a.actual_trip_km ?? '',
+                a.calc_fuel_brl,
+                a.calc_meals_brl,
+                a.extra_requested_brl || 0,
+                a.total_requested_brl,
+                a.approved_amount_brl ?? '',
+                a.audited_ceiling_brl ?? '',
+                a.receipts_total_brl || 0,
+                a.balance_to_return_brl || 0,
+                a.driver_pix_key || '',
+                a.finance_approved_by || '',
+                a.settled_by || ''
+            ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';'));
+
+            const csv = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `tecfag_viagens_financeiro_${new Date().toISOString().slice(0, 10)}.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
         }
 
         function refreshFleetPage() {

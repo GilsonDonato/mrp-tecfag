@@ -1599,7 +1599,9 @@ function seedDefaultUsers() {
     // Usuários individuais sem sobrescrita de senha a cada restart (preserva troca de senha do usuário)
     const nonDestructiveUsers = [
         { username: 'willian', password: 'willian#tecfag99', role: 'ESTOQUE', email: 'operacional@valempack.com.br' },
-        { username: 'marcio', password: 'marcio#tecfag99', role: 'ESTOQUE', email: 'almoxarifado2@tecfag.com.br' }
+        { username: 'marcio', password: 'marcio#tecfag99', role: 'ESTOQUE', email: 'almoxarifado2@tecfag.com.br' },
+        { username: 'financeiro3@tecfag.com.br', password: 'fernanda#tecfag99', role: 'FINANCEIRO', email: 'financeiro3@tecfag.com.br' },
+        { username: 'fernanda', password: 'fernanda#tecfag99', role: 'FINANCEIRO', email: 'financeiro3@tecfag.com.br' }
     ];
     nonDestructiveUsers.forEach((u) => {
         db.get('SELECT username, email FROM users WHERE LOWER(username) = LOWER(?)', [u.username], (err, row) => {
@@ -2694,7 +2696,10 @@ app.post('/api/auth/login', async (req, res) => {
             'almoxarifado2@tecfag.com.br': 'marcio',
             'almoxarifado2': 'marcio',
             'joao': 'joao.lanza',
-            'joão': 'joao.lanza'
+            'joão': 'joao.lanza',
+            'fernanda': 'financeiro3@tecfag.com.br',
+            'fernanda.cristina': 'financeiro3@tecfag.com.br',
+            'financeiro3': 'financeiro3@tecfag.com.br'
         };
         if (aliasMap[cleanUser]) {
             cleanUser = aliasMap[cleanUser];

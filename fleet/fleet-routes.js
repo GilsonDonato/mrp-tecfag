@@ -7,6 +7,7 @@ const zlib = require('zlib');
 const crypto = require('crypto');
 const os = require('os');
 const qrGenerator = require('./qrcode');
+const travelFinance = require('./fleet-travel-finance');
 
 function detectLocalLanIp() {
     try {
@@ -119,6 +120,10 @@ module.exports = function registerFleetModule({
         'almoxarifado2': 'Márcio Floriano (Líder de Estoque)',
         'almoxarifado2@tecfag.com.br': 'Márcio Floriano (Líder de Estoque)',
         'jerlayne': 'Jerlayne (RH • CNH & Multas)',
+        'financeiro3@tecfag.com.br': 'Fernanda Cristina (Financeiro)',
+        'financeiro3': 'Fernanda Cristina (Financeiro)',
+        'fernanda': 'Fernanda Cristina (Financeiro)',
+        'fernanda.cristina': 'Fernanda Cristina (Financeiro)',
         'joao.lanza': 'João Lanza (Diretor)',
         'gerente': 'Gerente de Projetos',
         'gerente_comercial': 'Gerente Comercial',
@@ -146,6 +151,34 @@ module.exports = function registerFleetModule({
         return role === 'RH' || uname === 'jerlayne' || uname === 'lerlayne' || uname === 'rh' || uname === 'rh@tecfag.com.br';
     }
 
+    function isFinanceFleetUser(user) {
+        if (!user) return false;
+        const role = String(user.role || '').toUpperCase();
+        const uname = String(user.username || '').toLowerCase().trim();
+        return (
+            role === 'FINANCEIRO' ||
+            uname === 'financeiro3@tecfag.com.br' ||
+            uname === 'financeiro3' ||
+            uname === 'fernanda' ||
+            uname === 'fernanda.cristina'
+        );
+    }
+
+    function canApproveTravelFinance(user) {
+        if (!user) return false;
+        const role = String(user.role || '').toUpperCase();
+        const uname = String(user.username || '').toLowerCase().trim();
+        return (
+            isFinanceFleetUser(user) ||
+            role === 'ALL' ||
+            role === 'DIRETOR' ||
+            role === 'GERENTE' ||
+            uname === 'gilson' ||
+            uname === 'gilson@tecfag.com.br' ||
+            uname === 'admin'
+        );
+    }
+
     function canManageVehiclesAndReservations(user) {
         if (!user) return false;
         const role = String(user.role || '').toUpperCase();
@@ -167,13 +200,13 @@ module.exports = function registerFleetModule({
     }
 
     function isFleetManagerUser(user) {
-        return canManageVehiclesAndReservations(user) || isRhFleetUser(user);
+        return canManageVehiclesAndReservations(user) || isRhFleetUser(user) || isFinanceFleetUser(user);
     }
 
     function requireFleetManager(req, res, next) {
         if (isFleetManagerUser(req.user)) return next();
         return res.status(403).json({
-            error: 'Acesso restrito à Diretoria / Gestão de Frota / RH. Para retirar ou devolver veículos, use o painel /motorista.'
+            error: 'Acesso restrito à Diretoria / Gestão de Frota / Financeiro / RH. Para retirar ou devolver veículos, use o painel /motorista.'
         });
     }
 
@@ -181,6 +214,20 @@ module.exports = function registerFleetModule({
         if (canManageVehiclesAndReservations(req.user)) return next();
         return res.status(403).json({
             error: 'Aprovação de reservas e gestão direta dos veículos é responsabilidade de Patrícia / Diretoria.'
+        });
+    }
+
+    function requireFinanceApprover(req, res, next) {
+        if (canApproveTravelFinance(req.user)) return next();
+        return res.status(403).json({
+            error: 'Aprovação de adiantamentos e quitação financeira é restrita ao Financeiro (Fernanda Cristina) / Diretoria.'
+        });
+    }
+
+    function requireSettingsEditor(req, res, next) {
+        if (canManageVehiclesAndReservations(req.user) || canApproveTravelFinance(req.user)) return next();
+        return res.status(403).json({
+            error: 'Permissão restrita à Gestão de Frota / Financeiro / Diretoria.'
         });
     }
 
@@ -563,6 +610,99 @@ module.exports = function registerFleetModule({
             fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN flespi_device_id INTEGER", () => {});
             fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN immobilizer_updated_at TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN immobilizer_updated_by TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN dest_city TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN companions_json TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN advance_id INTEGER", () => {});
+            fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN dest_city TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN advance_id INTEGER", () => {});
+
+            fleetDb.run(`CREATE TABLE IF NOT EXISTS fleet_city_routes_cache (
+                city_key TEXT PRIMARY KEY,
+                city_label TEXT NOT NULL,
+                lat REAL,
+                lng REAL,
+                one_way_km REAL NOT NULL,
+                source TEXT,
+                updated_at TEXT NOT NULL
+            )`);
+
+            fleetDb.run(`CREATE TABLE IF NOT EXISTS fleet_travel_advances (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                reservation_id INTEGER,
+                trip_id INTEGER,
+                vehicle_id INTEGER NOT NULL,
+                plate TEXT NOT NULL,
+                vehicle_name TEXT NOT NULL,
+                driver_id INTEGER,
+                driver_username TEXT NOT NULL,
+                driver_name TEXT NOT NULL,
+                driver_pix_key TEXT,
+                companions_json TEXT DEFAULT '[]',
+                occupants_count INTEGER DEFAULT 1,
+                dest_city TEXT NOT NULL,
+                dest_uf TEXT DEFAULT 'SP',
+                client_name TEXT,
+                purpose_type TEXT,
+                os_number TEXT,
+                start_at TEXT NOT NULL,
+                end_at TEXT NOT NULL,
+                one_way_km REAL NOT NULL,
+                estimated_total_km REAL NOT NULL,
+                fuel_type_used TEXT DEFAULT 'GASOLINA',
+                fuel_km_per_liter REAL DEFAULT 12,
+                fuel_price_per_liter REAL DEFAULT 6.35,
+                fuel_liters_est REAL DEFAULT 0,
+                need_fuel_cash INTEGER DEFAULT 1,
+                calc_fuel_brl REAL DEFAULT 0,
+                lunch_count INTEGER DEFAULT 0,
+                snack_count INTEGER DEFAULT 0,
+                dinner_count INTEGER DEFAULT 0,
+                calc_meals_brl REAL DEFAULT 0,
+                extra_requested_brl REAL DEFAULT 0,
+                extra_justification TEXT,
+                calculated_ceiling_brl REAL NOT NULL,
+                total_requested_brl REAL NOT NULL,
+                status TEXT DEFAULT 'PENDING_FINANCE',
+                approved_amount_brl REAL,
+                finance_approved_by TEXT,
+                finance_approved_at TEXT,
+                finance_notes TEXT,
+                actual_trip_km REAL,
+                actual_checkout_at TEXT,
+                actual_checkin_at TEXT,
+                audited_allowed_fuel_brl REAL,
+                audited_allowed_meals_brl REAL,
+                audited_ceiling_brl REAL,
+                receipts_total_brl REAL DEFAULT 0,
+                balance_to_return_brl REAL DEFAULT 0,
+                return_pix_photo_url TEXT,
+                return_pix_confirmed INTEGER DEFAULT 0,
+                audit_alerts_json TEXT DEFAULT '[]',
+                settlement_notes TEXT,
+                settlement_submitted_at TEXT,
+                settled_by TEXT,
+                settled_at TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )`);
+            fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_adv_status ON fleet_travel_advances(status, created_at DESC)`);
+            fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_adv_driver ON fleet_travel_advances(driver_username, status)`);
+            fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_adv_res ON fleet_travel_advances(reservation_id)`);
+            fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_adv_trip ON fleet_travel_advances(trip_id)`);
+
+            fleetDb.run(`CREATE TABLE IF NOT EXISTS fleet_travel_expenses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                advance_id INTEGER NOT NULL,
+                trip_id INTEGER,
+                category TEXT NOT NULL,
+                amount_brl REAL NOT NULL,
+                description TEXT,
+                receipt_photo_url TEXT,
+                created_by TEXT,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(advance_id) REFERENCES fleet_travel_advances(id) ON DELETE CASCADE
+            )`);
+            fleetDb.run(`CREATE INDEX IF NOT EXISTS idx_fleet_exp_adv ON fleet_travel_expenses(advance_id)`);
 
             fleetDb.run(`CREATE TABLE IF NOT EXISTS fleet_settings (
                 key TEXT PRIMARY KEY,
@@ -574,17 +714,24 @@ module.exports = function registerFleetModule({
             });
         });
 
-        // Garantir login dedicado para o RH caso ainda não exista na tabela users do MRP (sem alterar usuários existentes)
+        // Garantir logins dedicados para o RH e Financeiro (Fernanda Cristina) sem sobrescrever senhas alteradas
         if (mrpDb && typeof hashPassword === 'function') {
-            mrpDb.get("SELECT username FROM users WHERE username = 'rh'", [], (err, row) => {
-                if (!err && !row) {
-                    const { salt, hash } = hashPassword('rh@tecfag22');
-                    mrpDb.run(
-                        "INSERT INTO users (username, password_hash, salt, role) VALUES ('rh', ?, ?, 'RH')",
-                        [hash, salt],
-                        () => console.log('[FROTA AUTH] Usuário dedicado "rh" habilitado para check-in de frota.')
-                    );
-                }
+            const dedicatedUsers = [
+                { u: 'rh', p: 'rh@tecfag22', r: 'RH', e: null },
+                { u: 'financeiro3@tecfag.com.br', p: 'fernanda#tecfag99', r: 'FINANCEIRO', e: 'financeiro3@tecfag.com.br' },
+                { u: 'fernanda', p: 'fernanda#tecfag99', r: 'FINANCEIRO', e: 'financeiro3@tecfag.com.br' }
+            ];
+            dedicatedUsers.forEach(acct => {
+                mrpDb.get("SELECT username FROM users WHERE LOWER(username) = LOWER(?)", [acct.u], (err, row) => {
+                    if (!err && !row) {
+                        const { salt, hash } = hashPassword(acct.p);
+                        mrpDb.run(
+                            "INSERT INTO users (username, password_hash, salt, role, email) VALUES (?, ?, ?, ?, ?)",
+                            [acct.u, hash, salt, acct.r, acct.e],
+                            () => console.log(`[FROTA AUTH] Usuário "${acct.u}" (${acct.r}) habilitado.`)
+                        );
+                    }
+                });
             });
         }
     }
@@ -1107,6 +1254,17 @@ module.exports = function registerFleetModule({
                 yard_radius_meters: '220',
                 default_speed_limit_kmh: '110',
                 photo_retention_days: '45',
+                fuel_price_gasoline_brl: '6.35',
+                fuel_price_diesel_brl: '7.18',
+                fuel_km_per_liter_flex: '12',
+                fuel_km_per_liter_diesel: '9.5',
+                urban_margin_pct: '10',
+                meal_lunch_brl: '50',
+                meal_snack_brl: '30',
+                meal_dinner_brl: '50',
+                meal_breakfast_brl: '0',
+                settlement_lock_hours: '48',
+                company_pix_key_return: '',
                 webhook_secret: crypto.randomBytes(12).toString('hex')
             };
 
@@ -1339,6 +1497,209 @@ module.exports = function registerFleetModule({
         if (fs.existsSync(fullPath)) {
             try { fs.unlinkSync(fullPath); } catch (e) {}
         }
+    }
+
+    // Verifica se o motorista possui adiantamento já pago (DISBURSED) de viagem encerrada há > 48h úteis sem prestar contas
+    async function getDriverPendingSettlementLock(driverId, driverUsername, driverName, settings) {
+        const lockHours = Math.max(12, parseFloat(settings && settings.settlement_lock_hours) || 48);
+        const uname = String(driverUsername || '').toLowerCase().trim();
+        const dname = String(driverName || '').toUpperCase().trim();
+
+        const candidates = await fAll(
+            `SELECT a.*, t.status AS linked_trip_status, t.checkin_at AS linked_trip_checkin_at
+             FROM fleet_travel_advances a
+             LEFT JOIN fleet_trips t ON a.trip_id = t.id
+             WHERE a.status = 'DISBURSED'
+               AND (
+                 (? IS NOT NULL AND a.driver_id = ?)
+                 OR LOWER(a.driver_username) = ?
+                 OR UPPER(a.driver_name) = ?
+               )
+             ORDER BY a.created_at ASC`,
+            [driverId || null, driverId || null, uname, dname]
+        );
+
+        const nowIso = new Date().toISOString();
+        for (const adv of candidates) {
+            // Referência do fim da viagem: devolução real no pátio OU previsão de retorno já encerrada
+            const refEndIso = (adv.linked_trip_status === 'CLOSED' && adv.linked_trip_checkin_at)
+                ? adv.linked_trip_checkin_at
+                : (adv.actual_checkin_at || (adv.end_at < nowIso && (!adv.linked_trip_status || adv.linked_trip_status === 'CLOSED') ? adv.end_at : null));
+
+            if (!refEndIso) continue;
+            const elapsedBizHours = travelFinance.businessHoursElapsed(refEndIso, nowIso);
+            if (elapsedBizHours >= lockHours) {
+                return {
+                    locked: true,
+                    lockHours,
+                    elapsedBizHours,
+                    blockingAdvance: {
+                        id: adv.id,
+                        dest_city: adv.dest_city,
+                        plate: adv.plate,
+                        approved_amount_brl: adv.approved_amount_brl || adv.total_requested_brl,
+                        end_at: refEndIso
+                    },
+                    message: `⛔ Novo adiantamento bloqueado: Você possui uma viagem anterior encerrada (${adv.dest_city} • R$ ${Number(adv.approved_amount_brl || adv.total_requested_brl).toFixed(2).replace('.', ',')}) há ${Math.floor(elapsedBizHours)}h úteis sem prestação de contas. Envie os cupons fiscais na aba "💰 Viagens & Contas" para liberar novos pedidos!`
+                };
+            }
+        }
+        return { locked: false, lockHours };
+    }
+
+    // Recalcula auditoria automática "Orçado vs Rodado Real / Horário Real GPS 4G" e saldo de cupons
+    async function recomputeTravelAdvanceAudit(advanceId) {
+        const adv = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [advanceId]);
+        if (!adv) return null;
+
+        const settings = await getSettingsMap();
+        const expenses = await fAll('SELECT * FROM fleet_travel_expenses WHERE advance_id = ? ORDER BY created_at ASC', [adv.id]);
+        const receiptsTotal = travelFinance.round2(
+            expenses.reduce((acc, e) => acc + (parseFloat(e.amount_brl) || 0), 0)
+        );
+
+        let actualKm = adv.actual_trip_km;
+        let actualOut = adv.actual_checkout_at;
+        let actualIn = adv.actual_checkin_at;
+
+        if (adv.trip_id) {
+            const trip = await fGet('SELECT * FROM fleet_trips WHERE id = ?', [adv.trip_id]);
+            if (trip) {
+                actualOut = trip.checkout_at || actualOut;
+                if (trip.status === 'CLOSED') {
+                    actualKm = trip.distance_km !== null && trip.distance_km !== undefined ? Number(trip.distance_km) : actualKm;
+                    actualIn = trip.checkin_at || actualIn;
+                }
+            }
+        }
+
+        let auditedFuel = adv.audited_allowed_fuel_brl;
+        let auditedMeals = adv.audited_allowed_meals_brl;
+        let auditedCeiling = adv.audited_ceiling_brl;
+        const alerts = [];
+
+        if (actualOut && actualIn) {
+            const veh = await fGet('SELECT * FROM fleet_vehicles WHERE id = ?', [adv.vehicle_id]);
+            const reQuote = travelFinance.calculateTravelAdvanceQuote({
+                oneWayKm: adv.one_way_km,
+                isLocalBauru: adv.one_way_km < 25,
+                actualDistanceKm: (actualKm !== null && actualKm !== undefined) ? actualKm : adv.estimated_total_km,
+                startIso: actualOut,
+                endIso: actualIn,
+                vehicleFuelType: veh ? veh.fuel_type : adv.fuel_type_used,
+                occupantsCount: adv.occupants_count || 1,
+                needFuelCash: Number(adv.need_fuel_cash) !== 0,
+                extraRequestedBrl: 0,
+                settings
+            });
+
+            auditedFuel = reQuote.calcFuelBrl;
+            auditedMeals = reQuote.calcMealsBrl;
+            auditedCeiling = travelFinance.round2(auditedFuel + auditedMeals + (parseFloat(adv.extra_requested_brl) || 0));
+
+            if (adv.dinner_count > reQuote.dinnerCount) {
+                const diffDinner = (adv.dinner_count - reQuote.dinnerCount) * (reQuote.mealDinnerUnitBrl || 50) * (adv.occupants_count || 1);
+                alerts.push(`🕒 Retorno real ao pátio antes das 19h30: Jantar orçado (R$ ${diffDinner.toFixed(2).replace('.', ',')}) estornado na auditoria.`);
+            }
+            if (adv.snack_count > reQuote.snackCount) {
+                const diffSnack = (adv.snack_count - reQuote.snackCount) * (reQuote.mealSnackUnitBrl || 30) * (adv.occupants_count || 1);
+                alerts.push(`🕒 Retorno antes da janela da tarde: Café da tarde (R$ ${diffSnack.toFixed(2).replace('.', ',')}) estornado na auditoria.`);
+            }
+            if (actualKm !== null && actualKm !== undefined && adv.estimated_total_km > 40) {
+                if (actualKm < adv.estimated_total_km * 0.72) {
+                    alerts.push(`🛣️ Rodagem real no painel (${actualKm} km) ficou abaixo da rota estimada (${Math.round(adv.estimated_total_km)} km). Teto de combustível ajustado para R$ ${auditedFuel.toFixed(2).replace('.', ',')}.`);
+                } else if (actualKm > adv.estimated_total_km * 1.25) {
+                    alerts.push(`⚠️ Rodagem real (${actualKm} km) superou em +${Math.round(((actualKm / adv.estimated_total_km) - 1) * 100)}% o roteiro previsto (${Math.round(adv.estimated_total_km)} km).`);
+                }
+            }
+        }
+
+        const effectiveCeiling = (auditedCeiling !== null && auditedCeiling !== undefined)
+            ? auditedCeiling
+            : adv.total_requested_brl;
+        if (receiptsTotal > effectiveCeiling + 0.5) {
+            alerts.push(`🧾 Soma dos cupons lançados (R$ ${receiptsTotal.toFixed(2).replace('.', ',')}) excede o teto auditado da viagem (R$ ${Number(effectiveCeiling).toFixed(2).replace('.', ',')}).`);
+        }
+
+        const disbursedBrl = parseFloat(adv.approved_amount_brl) || 0;
+        const validClaimBrl = Math.min(receiptsTotal, effectiveCeiling > 0 ? Math.max(effectiveCeiling, disbursedBrl) : receiptsTotal);
+        const balanceToReturn = adv.status === 'PENDING_FINANCE'
+            ? 0
+            : travelFinance.round2(Math.max(0, disbursedBrl - validClaimBrl));
+
+        const nowIso = new Date().toISOString();
+        await fRun(
+            `UPDATE fleet_travel_advances SET
+                actual_trip_km = ?,
+                actual_checkout_at = ?,
+                actual_checkin_at = ?,
+                audited_allowed_fuel_brl = ?,
+                audited_allowed_meals_brl = ?,
+                audited_ceiling_brl = ?,
+                receipts_total_brl = ?,
+                balance_to_return_brl = ?,
+                audit_alerts_json = ?,
+                updated_at = ?
+             WHERE id = ?`,
+            [
+                actualKm !== undefined ? actualKm : null,
+                actualOut || null,
+                actualIn || null,
+                auditedFuel !== undefined ? auditedFuel : null,
+                auditedMeals !== undefined ? auditedMeals : null,
+                auditedCeiling !== undefined ? auditedCeiling : null,
+                receiptsTotal,
+                balanceToReturn,
+                JSON.stringify(alerts),
+                nowIso,
+                adv.id
+            ]
+        );
+
+        return fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [adv.id]);
+    }
+
+    async function enrichAdvancesWithExpenses(advances, settings) {
+        if (!advances || !advances.length) return [];
+        const ids = advances.map(a => a.id);
+        const placeholders = ids.map(() => '?').join(',');
+        const allExp = await fAll(
+            `SELECT * FROM fleet_travel_expenses WHERE advance_id IN (${placeholders}) ORDER BY created_at ASC`,
+            ids
+        );
+        const byAdv = new Map();
+        allExp.forEach(e => {
+            if (!byAdv.has(e.advance_id)) byAdv.set(e.advance_id, []);
+            byAdv.get(e.advance_id).push(e);
+        });
+
+        const lockHours = Math.max(12, parseFloat(settings && settings.settlement_lock_hours) || 48);
+        const nowIso = new Date().toISOString();
+
+        return advances.map(a => {
+            let companions = [];
+            let auditAlerts = [];
+            try { companions = JSON.parse(a.companions_json || '[]'); } catch (e) {}
+            try { auditAlerts = JSON.parse(a.audit_alerts_json || '[]'); } catch (e) {}
+
+            let overdueHours = 0;
+            let isOverdue48h = false;
+            if (a.status === 'DISBURSED') {
+                const refEnd = a.actual_checkin_at || (a.end_at < nowIso ? a.end_at : null);
+                if (refEnd) {
+                    overdueHours = travelFinance.businessHoursElapsed(refEnd, nowIso);
+                    if (overdueHours >= lockHours) isOverdue48h = true;
+                }
+            }
+
+            return Object.assign({}, a, {
+                companions,
+                audit_alerts: auditAlerts,
+                expenses: byAdv.get(a.id) || [],
+                overdue_business_hours: overdueHours,
+                is_overdue_48h: isOverdue48h
+            });
+        });
     }
 
     async function runFleetMaintenance() {
@@ -2146,18 +2507,44 @@ module.exports = function registerFleetModule({
                 `UPDATE fleet_reservations SET status = 'FULFILLED', fulfilled_trip_id = ?, updated_at = ? WHERE id = ?`,
                 [tripId, now, ownRes.id]
             );
-        } else if (activeOrNearRes.length > 0) {
-            const otherRes = activeOrNearRes[0];
-            await fRun(
-                `INSERT INTO fleet_alerts (vehicle_id, trip_id, plate, alert_type, severity, title, description, driver_name, created_at)
-                 VALUES (?, ?, ?, 'RESERVA_CORRIDA_RAPIDA', 'WARNING', ?, ?, ?, ?)`,
-                [
-                    veh.id, tripId, veh.plate,
-                    `Veículo reservado retirado p/ corrida rápida (${veh.plate})`,
-                    `${finalDriverName} retirou ${veh.name} (${veh.plate}) p/ "${String(destination).trim()}" ciente da reserva aprovada de ${otherRes.driver_name} (${formatIsoBr(otherRes.start_at)} até ${formatIsoBr(otherRes.end_at)}).`,
-                    finalDriverName, now
-                ]
+            if (ownRes.advance_id) {
+                await fRun(
+                    `UPDATE fleet_travel_advances SET trip_id = ?, actual_checkout_at = ?, updated_at = ? WHERE id = ?`,
+                    [tripId, now, now, ownRes.advance_id]
+                );
+                await fRun(
+                    `UPDATE fleet_trips SET advance_id = ?, dest_city = COALESCE(dest_city, ?) WHERE id = ?`,
+                    [ownRes.advance_id, ownRes.dest_city || null, tripId]
+                );
+            }
+        } else {
+            // Caso exista adiantamento aprovado p/ este motorista e veículo na janela de hoje sem vínculo ainda
+            const looseAdv = await fGet(
+                `SELECT id, dest_city FROM fleet_travel_advances
+                 WHERE vehicle_id = ? AND trip_id IS NULL
+                   AND status IN ('PENDING_FINANCE', 'DISBURSED')
+                   AND LOWER(driver_username) = ?
+                   AND start_at <= ? AND end_at >= ?
+                 ORDER BY id DESC LIMIT 1`,
+                [veh.id, uname, in8hIso, new Date(Date.now() - 12 * 3600 * 1000).toISOString()]
             );
+            if (looseAdv) {
+                await fRun(`UPDATE fleet_travel_advances SET trip_id = ?, actual_checkout_at = ?, updated_at = ? WHERE id = ?`, [tripId, now, now, looseAdv.id]);
+                await fRun(`UPDATE fleet_trips SET advance_id = ?, dest_city = ? WHERE id = ?`, [looseAdv.id, looseAdv.dest_city, tripId]);
+            }
+            if (activeOrNearRes.length > 0) {
+                const otherRes = activeOrNearRes[0];
+                await fRun(
+                    `INSERT INTO fleet_alerts (vehicle_id, trip_id, plate, alert_type, severity, title, description, driver_name, created_at)
+                     VALUES (?, ?, ?, 'RESERVA_CORRIDA_RAPIDA', 'WARNING', ?, ?, ?, ?)`,
+                    [
+                        veh.id, tripId, veh.plate,
+                        `Veículo reservado retirado p/ corrida rápida (${veh.plate})`,
+                        `${finalDriverName} retirou ${veh.name} (${veh.plate}) p/ "${String(destination).trim()}" ciente da reserva aprovada de ${otherRes.driver_name} (${formatIsoBr(otherRes.start_at)} até ${formatIsoBr(otherRes.end_at)}).`,
+                        finalDriverName, now
+                    ]
+                );
+            }
         }
 
         let immobInfo = null;
@@ -2430,6 +2817,12 @@ module.exports = function registerFleetModule({
             }
         }
 
+        // Auditoria 4: Cruzamento automático de Adiantamento de Viagem com KM Real + Horário Real de Devolução
+        const linkedAdv = await fGet('SELECT id FROM fleet_travel_advances WHERE trip_id = ? LIMIT 1', [trip.id]);
+        if (linkedAdv) {
+            await recomputeTravelAdvanceAudit(linkedAdv.id);
+        }
+
         let immobCheckin = null;
         let immobCheckinSuffix = '';
         if (vehAfter && Number(vehAfter.immobilizer_enabled) === 1) {
@@ -2441,7 +2834,8 @@ module.exports = function registerFleetModule({
             success: true,
             distance_km: distanceKm,
             immobilizer: immobCheckin,
-            message: `Veículo devolvido com sucesso! Distância percorrida: ${distanceKm.toLocaleString('pt-BR')} km.${immobCheckinSuffix}`
+            has_travel_advance: Boolean(linkedAdv),
+            message: `Veículo devolvido com sucesso! Distância percorrida: ${distanceKm.toLocaleString('pt-BR')} km.${immobCheckinSuffix}${linkedAdv ? ' 🧾 Lembre-se de anexar os cupons fiscais na aba Viagens & Contas!' : ''}`
         });
     }));
 
@@ -2482,6 +2876,11 @@ module.exports = function registerFleetModule({
              WHERE id = ?`,
             [Math.max(endKm, trip.start_km), now, trip.vehicle_id]
         );
+
+        const linkedForceAdv = await fGet('SELECT id FROM fleet_travel_advances WHERE trip_id = ? LIMIT 1', [trip.id]);
+        if (linkedForceAdv) {
+            await recomputeTravelAdvanceAudit(linkedForceAdv.id);
+        }
 
         let immobForce = null;
         if (veh && Number(veh.immobilizer_enabled) === 1) {
@@ -2767,6 +3166,28 @@ module.exports = function registerFleetModule({
         const upcomingApprovedCount = reservations.filter(r => r.status === 'APPROVED' && r.end_at >= nowIso).length;
 
         const settings = await getSettingsMap();
+        const rawAdvances = await fAll(
+            `SELECT * FROM fleet_travel_advances
+             ORDER BY
+               CASE status
+                 WHEN 'PENDING_FINANCE' THEN 0
+                 WHEN 'SETTLEMENT_SUBMITTED' THEN 1
+                 WHEN 'DISBURSED' THEN 2
+                 ELSE 3
+               END,
+               created_at DESC
+             LIMIT 150`
+        );
+        const travelAdvances = await enrichAdvancesWithExpenses(rawAdvances, settings);
+        const pendingFinanceCount = travelAdvances.filter(a => a.status === 'PENDING_FINANCE').length;
+        const pendingSettlementReviewCount = travelAdvances.filter(a => a.status === 'SETTLEMENT_SUBMITTED').length;
+        const overdueSettlementCount = travelAdvances.filter(a => a.is_overdue_48h).length;
+        const monthDisbursedBrl = travelFinance.round2(
+            travelAdvances
+                .filter(a => ['DISBURSED', 'SETTLEMENT_SUBMITTED', 'SETTLED'].includes(a.status) && String(a.created_at || '').startsWith(monthPrefix))
+                .reduce((acc, a) => acc + (parseFloat(a.approved_amount_brl) || 0), 0)
+        );
+
         const disk = checkDiskSafetyBreaker();
         const localLanIp = detectLocalLanIp();
         const publicCloudUrl = (process.env.RENDER_EXTERNAL_URL || process.env.BASE_URL || '').replace(/\/$/, '');
@@ -2776,12 +3197,16 @@ module.exports = function registerFleetModule({
             managerProfile: {
                 username: req.user.username,
                 friendlyName: getFriendlyUserName(req.user.username),
-                isRhOnly: isRhFleetUser(req.user) && !canManageVehiclesAndReservations(req.user),
-                canApproveReservations: canManageVehiclesAndReservations(req.user)
+                isRhOnly: isRhFleetUser(req.user) && !canManageVehiclesAndReservations(req.user) && !isFinanceFleetUser(req.user),
+                isFinanceUser: isFinanceFleetUser(req.user),
+                isFinanceOnly: isFinanceFleetUser(req.user) && !canManageVehiclesAndReservations(req.user),
+                canApproveReservations: canManageVehiclesAndReservations(req.user),
+                canApproveFinance: canApproveTravelFinance(req.user)
             },
             vehicles,
             drivers,
             reservations,
+            travelAdvances,
             openAlerts,
             recentTrips,
             metrics: {
@@ -2792,6 +3217,10 @@ module.exports = function registerFleetModule({
                 openAlertsCount: openAlerts.length,
                 pendingReservationsCount,
                 upcomingApprovedCount,
+                pendingFinanceCount,
+                pendingSettlementReviewCount,
+                overdueSettlementCount,
+                monthDisbursedBrl,
                 driversCount: drivers.filter(d => d.active === 1).length,
                 cnhAttentionCount: drivers.filter(d => d.active === 1 && d.cnh_status !== 'VALID').length,
                 monthKm: monthKm ? monthKm.km_month : 0,
@@ -2810,11 +3239,18 @@ module.exports = function registerFleetModule({
     router.get('/reservations', authenticateFleet, asyncSafe(async (req, res) => {
         const cutoffIso = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString();
         const rows = await fAll(
-            `SELECT * FROM fleet_reservations
-             WHERE status IN ('PENDING', 'APPROVED') OR start_at >= ?
+            `SELECT r.*,
+                    a.status AS advance_status,
+                    a.total_requested_brl AS advance_requested_brl,
+                    a.approved_amount_brl AS advance_approved_brl,
+                    a.estimated_total_km AS advance_est_km,
+                    a.occupants_count AS advance_occupants
+             FROM fleet_reservations r
+             LEFT JOIN fleet_travel_advances a ON r.advance_id = a.id
+             WHERE r.status IN ('PENDING', 'APPROVED') OR r.start_at >= ?
              ORDER BY
-               CASE status WHEN 'PENDING' THEN 0 WHEN 'APPROVED' THEN 1 ELSE 2 END,
-               start_at ASC
+               CASE r.status WHEN 'PENDING' THEN 0 WHEN 'APPROVED' THEN 1 ELSE 2 END,
+               r.start_at ASC
              LIMIT 120`,
             [cutoffIso]
         );
@@ -2824,6 +3260,9 @@ module.exports = function registerFleetModule({
     router.post('/reservations', authenticateFleet, asyncSafe(async (req, res) => {
         const {
             vehicle_id, driver_id, driver_real_name, purpose_type, destination,
+            dest_city, companions, request_advance, need_fuel_cash,
+            driver_pix_key, extra_requested_brl, extra_justification,
+            override_rodizio,
             os_number, project_code, start_at, end_at, notes
         } = req.body;
 
@@ -2843,8 +3282,10 @@ module.exports = function registerFleetModule({
         if (endIso <= nowIso) {
             return res.status(400).json({ error: 'O período informado já passou. Escolha uma data/hora futura.' });
         }
-        if (!destination || !String(destination).trim()) {
-            return res.status(400).json({ error: 'Informe o cliente ou destino da visita agendada.' });
+        const cleanDest = String(destination || '').trim();
+        const cleanCityInput = String(dest_city || '').trim();
+        if (!cleanDest && !cleanCityInput) {
+            return res.status(400).json({ error: 'Informe a cidade de destino e o cliente da visita agendada.' });
         }
         const osCheck = normalizeAndValidateOsNumber(os_number, purpose_type);
         if (osCheck.error) {
@@ -2852,6 +3293,18 @@ module.exports = function registerFleetModule({
         }
 
         const isResMgr = canManageVehiclesAndReservations(req.user);
+
+        // Regra do Rodízio Municipal de São Paulo (bloqueia placa em rodízio na capital SP)
+        const cityForRodizio = cleanCityInput || cleanDest;
+        const rodizioCheck = travelFinance.evaluateSpRodizio(veh.plate, cityForRodizio, startIso, endIso);
+        if (rodizioCheck.blocked && !(isResMgr && override_rodizio === true)) {
+            return res.status(409).json({
+                error: rodizioCheck.message,
+                rodizio_blocked: true,
+                rodizio: rodizioCheck
+            });
+        }
+
         let targetDrv = req.fleetDriver || null;
         if ((isResMgr || !targetDrv) && driver_id) {
             const found = await fGet('SELECT * FROM fleet_drivers WHERE id = ?', [parseInt(driver_id)]);
@@ -2893,21 +3346,99 @@ module.exports = function registerFleetModule({
             ? (targetDrv.mrp_username || targetDrv.login_key)
             : req.user.username;
 
+        const companionsArr = Array.isArray(companions)
+            ? companions.map(c => String(c || '').trim()).filter(Boolean).slice(0, 6)
+            : [];
+
+        const wantsAdvance = request_advance === true || request_advance === 1 || request_advance === '1' || request_advance === 'true';
+        const settings = await getSettingsMap();
+        let resolvedRoute = null;
+        let calculatedQuote = null;
+
+        if (wantsAdvance) {
+            // Trava de 48h úteis: bloquear novo pedido de dinheiro de quem tem prestação de contas vencida
+            const lockCheck = await getDriverPendingSettlementLock(
+                targetDrv ? targetDrv.id : null,
+                finalDriverUsername,
+                finalDriverName,
+                settings
+            );
+            if (lockCheck.locked && !isResMgr) {
+                return res.status(403).json({
+                    error: lockCheck.message,
+                    pending_settlement_locked: true,
+                    blocking_advance: lockCheck.blockingAdvance
+                });
+            }
+
+            if (!cleanCityInput) {
+                return res.status(400).json({ error: 'Selecione ou digite a Cidade de Destino (ex: São Paulo - SP) para calcular o adiantamento.' });
+            }
+            resolvedRoute = await travelFinance.resolveCityDistanceFromBauru(cleanCityInput, {
+                fGet,
+                fRun,
+                yardLat: settings.yard_lat,
+                yardLng: settings.yard_lng
+            });
+            if (!resolvedRoute.ok) {
+                return res.status(400).json({ error: resolvedRoute.error });
+            }
+
+            const extraNum = Math.max(0, parseFloat(String(extra_requested_brl || '0').replace(',', '.')) || 0);
+            if (extraNum > 0 && (!extra_justification || String(extra_justification).trim().length < 5)) {
+                return res.status(400).json({ error: 'Informe a justificativa detalhada para a despesa extra solicitada (ex: Estacionamento / Hotel).' });
+            }
+            if (!driver_pix_key || String(driver_pix_key).trim().length < 4) {
+                return res.status(400).json({ error: 'Informe sua Chave PIX (CPF, Celular ou E-mail) para o Financeiro liberar o adiantamento.' });
+            }
+
+            calculatedQuote = travelFinance.calculateTravelAdvanceQuote({
+                oneWayKm: resolvedRoute.oneWayKm,
+                isLocalBauru: resolvedRoute.isLocalBauru,
+                startIso,
+                endIso,
+                vehicleFuelType: veh.fuel_type,
+                occupantsCount: 1 + companionsArr.length,
+                needFuelCash: !(need_fuel_cash === false || need_fuel_cash === 0 || need_fuel_cash === '0' || need_fuel_cash === 'false'),
+                extraRequestedBrl: extraNum,
+                settings
+            });
+
+            if (calculatedQuote.totalRequestedBrl <= 0) {
+                return res.status(400).json({
+                    error: 'O valor calculado para este deslocamento local é R$ 0,00. Desmarque a opção de adiantamento em dinheiro para concluir apenas a reserva do carro.'
+                });
+            }
+        } else if (cleanCityInput) {
+            resolvedRoute = await travelFinance.resolveCityDistanceFromBauru(cleanCityInput, {
+                fGet,
+                fRun,
+                yardLat: settings.yard_lat,
+                yardLng: settings.yard_lng
+            }).catch(() => null);
+        }
+
+        const displayDestination = cleanCityInput && cleanDest && !cleanDest.toLowerCase().includes(cleanCityInput.split('-')[0].trim().toLowerCase())
+            ? `${cleanDest} — ${resolvedRoute && resolvedRoute.ok ? resolvedRoute.cityLabel : cleanCityInput}`
+            : (cleanDest || (resolvedRoute && resolvedRoute.ok ? resolvedRoute.cityLabel : cleanCityInput));
+
         // Opção A: Sem conflito de horário e CNH válida = reserva já nasce CONFIRMADA/APROVADA na hora!
         const initialStatus = 'APPROVED';
         const reviewedByTag = isResMgr ? req.user.username : 'AUTO_CELULAR';
         const r = await fRun(
             `INSERT INTO fleet_reservations (
                 vehicle_id, plate, vehicle_name, driver_id, driver_username, driver_name,
-                purpose_type, destination, os_number, project_code, start_at, end_at, notes,
+                purpose_type, destination, dest_city, companions_json, os_number, project_code, start_at, end_at, notes,
                 status, reviewed_by, reviewed_at, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 veh.id, veh.plate, veh.name,
                 targetDrv ? targetDrv.id : null,
                 finalDriverUsername, finalDriverName,
                 purpose_type || 'VISITA_COMERCIAL',
-                String(destination).trim(),
+                displayDestination,
+                (resolvedRoute && resolvedRoute.ok ? resolvedRoute.cityLabel : cleanCityInput) || null,
+                JSON.stringify(companionsArr),
                 osCheck.osNumber,
                 project_code ? String(project_code).trim() : null,
                 startIso, endIso,
@@ -2919,11 +3450,74 @@ module.exports = function registerFleetModule({
             ]
         );
 
+        let createdAdvance = null;
+        if (wantsAdvance && calculatedQuote && resolvedRoute) {
+            const advIns = await fRun(
+                `INSERT INTO fleet_travel_advances (
+                    reservation_id, trip_id, vehicle_id, plate, vehicle_name,
+                    driver_id, driver_username, driver_name, driver_pix_key,
+                    companions_json, occupants_count, dest_city, dest_uf, client_name,
+                    purpose_type, os_number, start_at, end_at,
+                    one_way_km, estimated_total_km, fuel_type_used, fuel_km_per_liter, fuel_price_per_liter,
+                    fuel_liters_est, need_fuel_cash, calc_fuel_brl,
+                    lunch_count, snack_count, dinner_count, calc_meals_brl,
+                    extra_requested_brl, extra_justification,
+                    calculated_ceiling_brl, total_requested_brl,
+                    status, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_FINANCE', ?, ?)`,
+                [
+                    r.lastID,
+                    null,
+                    veh.id,
+                    veh.plate,
+                    veh.name,
+                    targetDrv ? targetDrv.id : null,
+                    finalDriverUsername,
+                    finalDriverName,
+                    String(driver_pix_key || '').trim(),
+                    JSON.stringify(companionsArr),
+                    calculatedQuote.occupantsCount,
+                    resolvedRoute.cityLabel,
+                    resolvedRoute.uf,
+                    cleanDest || resolvedRoute.cityLabel,
+                    purpose_type || 'VISITA_COMERCIAL',
+                    osCheck.osNumber,
+                    startIso,
+                    endIso,
+                    resolvedRoute.oneWayKm,
+                    calculatedQuote.estimatedTotalKm,
+                    calculatedQuote.fuelTypeUsed,
+                    calculatedQuote.kmPerLiter,
+                    calculatedQuote.fuelPricePerLiter,
+                    calculatedQuote.fuelLitersEst,
+                    calculatedQuote.needFuelCash ? 1 : 0,
+                    calculatedQuote.calcFuelBrl,
+                    calculatedQuote.lunchCount,
+                    calculatedQuote.snackCount,
+                    calculatedQuote.dinnerCount,
+                    calculatedQuote.calcMealsBrl,
+                    calculatedQuote.extraRequestedBrl,
+                    extra_justification ? String(extra_justification).trim() : null,
+                    calculatedQuote.calculatedCeilingBrl,
+                    calculatedQuote.totalRequestedBrl,
+                    nowIso,
+                    nowIso
+                ]
+            );
+            await fRun('UPDATE fleet_reservations SET advance_id = ? WHERE id = ?', [advIns.lastID, r.lastID]);
+            createdAdvance = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [advIns.lastID]);
+        }
+
         const created = await fGet('SELECT * FROM fleet_reservations WHERE id = ?', [r.lastID]);
+        const advMsg = createdAdvance
+            ? ` 💰 Adiantamento de R$ ${Number(createdAdvance.total_requested_brl).toFixed(2).replace('.', ',')} enviado para aprovação do Financeiro!`
+            : '';
         res.json({
             success: true,
             reservation: created,
-            message: `✅ Reserva CONFIRMADA na hora! ${veh.name} (${veh.plate}) reservado para ${finalDriverName} (${formatIsoBr(startIso)} até ${formatIsoBr(endIso)}).`
+            advance: createdAdvance,
+            rodizio: rodizioCheck,
+            message: `✅ Reserva CONFIRMADA na hora! ${veh.name} (${veh.plate}) reservado para ${finalDriverName}.${advMsg}`
         });
     }));
 
@@ -3042,7 +3636,426 @@ module.exports = function registerFleetModule({
             `UPDATE fleet_reservations SET status = 'CANCELLED', updated_at = ? WHERE id = ?`,
             [nowIso, resRow.id]
         );
+        if (resRow.advance_id) {
+            await fRun(
+                `UPDATE fleet_travel_advances SET status = 'CANCELLED', updated_at = ?
+                 WHERE id = ? AND status = 'PENDING_FINANCE'`,
+                [nowIso, resRow.advance_id]
+            );
+        }
         res.json({ success: true, message: 'Reserva cancelada.' });
+    }));
+
+    // =========================================================================
+    // 10A-FIN. ORÇAMENTO AUTOMÁTICO DE VIAGEM, RODÍZIO SP, APROVAÇÃO FINANCEIRA
+    //          (FERNANDA CRISTINA) & PRESTAÇÃO DE CONTAS AUDITADA POR KM/GPS
+    // =========================================================================
+    router.get('/travel/cities', authenticateFleet, asyncSafe(async (req, res) => {
+        const settings = await getSettingsMap();
+        const cached = await fAll('SELECT city_label, one_way_km FROM fleet_city_routes_cache ORDER BY city_label ASC').catch(() => []);
+        const knownList = travelFinance.KNOWN_CITIES_FROM_BAURU.map(c => ({
+            label: `${c.city} - ${c.uf}`,
+            city: c.city,
+            uf: c.uf,
+            oneWayKm: c.oneWayKm,
+            zone: c.zone
+        }));
+        const knownSet = new Set(knownList.map(c => c.label.toLowerCase()));
+        cached.forEach(r => {
+            if (r.city_label && !knownSet.has(r.city_label.toLowerCase())) {
+                knownList.push({
+                    label: r.city_label,
+                    oneWayKm: r.one_way_km,
+                    zone: travelFinance.classifySpZone(r.city_label)
+                });
+            }
+        });
+        res.json({
+            success: true,
+            cities: knownList,
+            travelParameters: {
+                fuel_price_gasoline_brl: parseFloat(settings.fuel_price_gasoline_brl) || 6.35,
+                fuel_price_diesel_brl: parseFloat(settings.fuel_price_diesel_brl) || 7.18,
+                fuel_km_per_liter_flex: parseFloat(settings.fuel_km_per_liter_flex) || 12,
+                fuel_km_per_liter_diesel: parseFloat(settings.fuel_km_per_liter_diesel) || 9.5,
+                urban_margin_pct: parseFloat(settings.urban_margin_pct ?? 10),
+                meal_lunch_brl: parseFloat(settings.meal_lunch_brl ?? 50),
+                meal_snack_brl: parseFloat(settings.meal_snack_brl ?? 30),
+                meal_dinner_brl: parseFloat(settings.meal_dinner_brl ?? 50),
+                settlement_lock_hours: parseFloat(settings.settlement_lock_hours) || 48,
+                company_pix_key_return: settings.company_pix_key_return || ''
+            }
+        });
+    }));
+
+    router.post('/travel/quote', authenticateFleet, asyncSafe(async (req, res) => {
+        const {
+            vehicle_id, dest_city, start_at, end_at, companions,
+            need_fuel_cash, extra_requested_brl, driver_id
+        } = req.body || {};
+
+        const settings = await getSettingsMap();
+        const startIso = normalizeIsoTimestamp(start_at);
+        const endIso = normalizeIsoTimestamp(end_at);
+        const vehicles = await fAll('SELECT id, code, name, plate, fuel_type FROM fleet_vehicles WHERE active = 1 ORDER BY code ASC');
+
+        // Mapa de Rodízio SP para todos os 6 veículos nesta data/cidade
+        const rodizioByVehicle = {};
+        if (dest_city && startIso && endIso && endIso > startIso) {
+            for (const v of vehicles) {
+                rodizioByVehicle[v.id] = travelFinance.evaluateSpRodizio(v.plate, dest_city, startIso, endIso);
+            }
+        }
+
+        // Checar trava de 48h úteis para o condutor
+        let targetDrv = req.fleetDriver || null;
+        if (!targetDrv && driver_id) {
+            targetDrv = await fGet('SELECT * FROM fleet_drivers WHERE id = ?', [parseInt(driver_id)]);
+        }
+        const lockCheck = await getDriverPendingSettlementLock(
+            targetDrv ? targetDrv.id : null,
+            targetDrv ? (targetDrv.mrp_username || targetDrv.login_key) : req.user.username,
+            targetDrv ? targetDrv.full_name : getFriendlyUserName(req.user.username),
+            settings
+        );
+
+        if (!dest_city || !String(dest_city).trim()) {
+            return res.json({
+                success: true,
+                route: null,
+                quote: null,
+                rodizioByVehicle,
+                pendingSettlementLock: lockCheck
+            });
+        }
+
+        const route = await travelFinance.resolveCityDistanceFromBauru(dest_city, {
+            fGet,
+            fRun,
+            yardLat: settings.yard_lat,
+            yardLng: settings.yard_lng
+        });
+        if (!route.ok) {
+            return res.json({
+                success: false,
+                error: route.error,
+                rodizioByVehicle,
+                pendingSettlementLock: lockCheck
+            });
+        }
+
+        const chosenVeh = vehicles.find(v => v.id === parseInt(vehicle_id)) || vehicles[0] || { fuel_type: 'FLEX' };
+        const companionsArr = Array.isArray(companions)
+            ? companions.map(c => String(c || '').trim()).filter(Boolean).slice(0, 6)
+            : [];
+        const extraNum = Math.max(0, parseFloat(String(extra_requested_brl || '0').replace(',', '.')) || 0);
+
+        const quote = (startIso && endIso && endIso > startIso)
+            ? travelFinance.calculateTravelAdvanceQuote({
+                oneWayKm: route.oneWayKm,
+                isLocalBauru: route.isLocalBauru,
+                startIso,
+                endIso,
+                vehicleFuelType: chosenVeh.fuel_type,
+                occupantsCount: 1 + companionsArr.length,
+                needFuelCash: !(need_fuel_cash === false || need_fuel_cash === 0 || need_fuel_cash === '0' || need_fuel_cash === 'false'),
+                extraRequestedBrl: extraNum,
+                settings
+            })
+            : null;
+
+        res.json({
+            success: true,
+            route,
+            quote,
+            rodizioByVehicle,
+            pendingSettlementLock: lockCheck
+        });
+    }));
+
+    router.get('/travel/advances', authenticateFleet, asyncSafe(async (req, res) => {
+        const settings = await getSettingsMap();
+        const isMgr = isFleetManagerUser(req.user);
+        const drv = req.fleetDriver || null;
+        const uname = String(req.user.username || '').toLowerCase().trim();
+
+        let rows = [];
+        if (isMgr && req.query.mine !== '1') {
+            rows = await fAll(
+                `SELECT * FROM fleet_travel_advances
+                 ORDER BY
+                   CASE status
+                     WHEN 'PENDING_FINANCE' THEN 0
+                     WHEN 'SETTLEMENT_SUBMITTED' THEN 1
+                     WHEN 'DISBURSED' THEN 2
+                     ELSE 3
+                   END,
+                   created_at DESC
+                 LIMIT 200`
+            );
+        } else {
+            rows = await fAll(
+                `SELECT * FROM fleet_travel_advances
+                 WHERE (? IS NOT NULL AND driver_id = ?)
+                    OR LOWER(driver_username) = ?
+                    OR UPPER(driver_name) = ?
+                 ORDER BY created_at DESC
+                 LIMIT 60`,
+                [
+                    drv ? drv.id : null,
+                    drv ? drv.id : null,
+                    uname,
+                    drv ? drv.full_name.toUpperCase() : getFriendlyUserName(uname).toUpperCase()
+                ]
+            );
+        }
+
+        const enriched = await enrichAdvancesWithExpenses(rows, settings);
+        const lockCheck = await getDriverPendingSettlementLock(
+            drv ? drv.id : null,
+            drv ? (drv.mrp_username || drv.login_key) : uname,
+            drv ? drv.full_name : getFriendlyUserName(uname),
+            settings
+        );
+
+        res.json({
+            success: true,
+            advances: enriched,
+            pendingSettlementLock: lockCheck,
+            companyPixKeyReturn: settings.company_pix_key_return || ''
+        });
+    }));
+
+    router.put('/travel/advances/:id/finance-decision', authenticateFleet, requireFinanceApprover, asyncSafe(async (req, res) => {
+        const adv = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [req.params.id]);
+        if (!adv) return res.status(404).json({ error: 'Solicitação de adiantamento não encontrada.' });
+
+        const { action, approved_amount_brl, finance_notes, return_pix_confirmed } = req.body || {};
+        const nowIso = new Date().toISOString();
+        const cleanNotes = finance_notes !== undefined ? String(finance_notes || '').trim() : adv.finance_notes;
+
+        if (action === 'APPROVE_DISBURSE') {
+            const amt = approved_amount_brl !== undefined && approved_amount_brl !== ''
+                ? travelFinance.round2(parseFloat(String(approved_amount_brl).replace(',', '.')))
+                : adv.total_requested_brl;
+            if (isNaN(amt) || amt < 0) {
+                return res.status(400).json({ error: 'Informe um valor válido em R$ para liberação do PIX.' });
+            }
+            await fRun(
+                `UPDATE fleet_travel_advances SET
+                    status = 'DISBURSED',
+                    approved_amount_brl = ?,
+                    finance_approved_by = ?,
+                    finance_approved_at = ?,
+                    finance_notes = ?,
+                    updated_at = ?
+                 WHERE id = ?`,
+                [amt, getFriendlyUserName(req.user.username), nowIso, cleanNotes || null, nowIso, adv.id]
+            );
+            await recomputeTravelAdvanceAudit(adv.id);
+            const updated = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [adv.id]);
+            return res.json({
+                success: true,
+                advance: updated,
+                message: `💸 Adiantamento de R$ ${amt.toFixed(2).replace('.', ',')} aprovado e liberado para ${adv.driver_name}!`
+            });
+        }
+
+        if (action === 'REJECT') {
+            await fRun(
+                `UPDATE fleet_travel_advances SET
+                    status = 'REJECTED',
+                    approved_amount_brl = 0,
+                    finance_approved_by = ?,
+                    finance_approved_at = ?,
+                    finance_notes = ?,
+                    updated_at = ?
+                 WHERE id = ?`,
+                [getFriendlyUserName(req.user.username), nowIso, cleanNotes || 'Recusado pelo Financeiro', nowIso, adv.id]
+            );
+            const updated = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [adv.id]);
+            return res.json({ success: true, advance: updated, message: 'Solicitação de adiantamento recusada.' });
+        }
+
+        if (action === 'SETTLE') {
+            await recomputeTravelAdvanceAudit(adv.id);
+            await fRun(
+                `UPDATE fleet_travel_advances SET
+                    status = 'SETTLED',
+                    return_pix_confirmed = ?,
+                    finance_notes = ?,
+                    settled_by = ?,
+                    settled_at = ?,
+                    updated_at = ?
+                 WHERE id = ?`,
+                [
+                    return_pix_confirmed ? 1 : adv.return_pix_confirmed,
+                    cleanNotes || null,
+                    getFriendlyUserName(req.user.username),
+                    nowIso,
+                    nowIso,
+                    adv.id
+                ]
+            );
+            const updated = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [adv.id]);
+            return res.json({
+                success: true,
+                advance: updated,
+                message: `✅ Prestação de contas de ${adv.driver_name} (${adv.dest_city}) conferida e quitada!`
+            });
+        }
+
+        if (action === 'REQUEST_CORRECTION') {
+            await fRun(
+                `UPDATE fleet_travel_advances SET
+                    status = 'DISBURSED',
+                    finance_notes = ?,
+                    updated_at = ?
+                 WHERE id = ?`,
+                [cleanNotes || 'Favor complementar cupons fiscais ou comprovante do PIX de devolução.', nowIso, adv.id]
+            );
+            const updated = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [adv.id]);
+            return res.json({
+                success: true,
+                advance: updated,
+                message: 'Prestação devolvida ao colaborador para complementação de comprovantes.'
+            });
+        }
+
+        return res.status(400).json({ error: 'Ação financeira inválida.' });
+    }));
+
+    router.post('/travel/advances/:id/expenses', authenticateFleet, fleetUpload.single('receipt_photo'), asyncSafe(async (req, res) => {
+        const disk = checkDiskSafetyBreaker();
+        if (disk.breakerTripped) {
+            cleanupUploadedFiles(req.file ? [req.file] : []);
+            return res.status(507).json({ error: 'Disjuntor de disco ativo (< 200 MB livres).' });
+        }
+
+        const adv = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [req.params.id]);
+        if (!adv) {
+            cleanupUploadedFiles(req.file ? [req.file] : []);
+            return res.status(404).json({ error: 'Adiantamento não encontrado.' });
+        }
+        if (adv.status === 'SETTLED' || adv.status === 'CANCELLED' || adv.status === 'REJECTED') {
+            cleanupUploadedFiles(req.file ? [req.file] : []);
+            return res.status(400).json({ error: 'Esta prestação de contas já foi encerrada.' });
+        }
+
+        const isMgr = isFleetManagerUser(req.user);
+        const drv = req.fleetDriver || null;
+        const uname = String(req.user.username || '').toLowerCase().trim();
+        const isOwner = (drv && adv.driver_id === drv.id) || String(adv.driver_username || '').toLowerCase() === uname;
+        if (!isMgr && !isOwner) {
+            cleanupUploadedFiles(req.file ? [req.file] : []);
+            return res.status(403).json({ error: 'Somente o responsável pela viagem (ou o Financeiro) pode lançar cupons nesta viagem.' });
+        }
+
+        const { category, amount_brl, description } = req.body || {};
+        const amt = travelFinance.round2(parseFloat(String(amount_brl || '').replace(',', '.')));
+        if (isNaN(amt) || amt <= 0) {
+            cleanupUploadedFiles(req.file ? [req.file] : []);
+            return res.status(400).json({ error: 'Informe um valor válido em R$ do cupom fiscal.' });
+        }
+        if (!req.file) {
+            return res.status(400).json({ error: 'Tire a foto do cupom fiscal / comprovante para registrar a despesa.' });
+        }
+
+        const validCategories = ['COMBUSTIVEL', 'ALMOCO', 'CAFE_TARDE', 'JANTAR', 'ESTACIONAMENTO', 'HOTEL', 'OUTROS'];
+        const cleanCat = validCategories.includes(String(category || '').toUpperCase())
+            ? String(category).toUpperCase()
+            : 'OUTROS';
+        const nowIso = new Date().toISOString();
+        const photoUrl = `/uploads_frota/${req.file.filename}`;
+
+        await fRun(
+            `INSERT INTO fleet_travel_expenses (
+                advance_id, trip_id, category, amount_brl, description, receipt_photo_url, created_by, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                adv.id,
+                adv.trip_id || null,
+                cleanCat,
+                amt,
+                description ? String(description).trim() : null,
+                photoUrl,
+                req.user.username,
+                nowIso
+            ]
+        );
+
+        const updated = await recomputeTravelAdvanceAudit(adv.id);
+        res.json({
+            success: true,
+            advance: updated,
+            message: `🧾 Cupom de R$ ${amt.toFixed(2).replace('.', ',')} registrado com sucesso!`
+        });
+    }));
+
+    router.delete('/travel/expenses/:expenseId', authenticateFleet, asyncSafe(async (req, res) => {
+        const exp = await fGet('SELECT * FROM fleet_travel_expenses WHERE id = ?', [req.params.expenseId]);
+        if (!exp) return res.status(404).json({ error: 'Despesa não encontrada.' });
+        const adv = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [exp.advance_id]);
+        if (!adv || adv.status === 'SETTLED') {
+            return res.status(400).json({ error: 'Não é possível remover cupons de uma prestação já quitada.' });
+        }
+
+        const isMgr = isFleetManagerUser(req.user);
+        const drv = req.fleetDriver || null;
+        const uname = String(req.user.username || '').toLowerCase().trim();
+        const isOwner = (drv && adv.driver_id === drv.id) || String(adv.driver_username || '').toLowerCase() === uname;
+        if (!isMgr && !isOwner) {
+            return res.status(403).json({ error: 'Sem permissão para excluir este cupom.' });
+        }
+
+        if (exp.receipt_photo_url) safeDeletePhotoFile(exp.receipt_photo_url);
+        await fRun('DELETE FROM fleet_travel_expenses WHERE id = ?', [exp.id]);
+        const updated = await recomputeTravelAdvanceAudit(adv.id);
+        res.json({ success: true, advance: updated, message: 'Cupom removido.' });
+    }));
+
+    router.post('/travel/advances/:id/submit-settlement', authenticateFleet, fleetUpload.single('return_pix_photo'), asyncSafe(async (req, res) => {
+        const adv = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [req.params.id]);
+        if (!adv) {
+            cleanupUploadedFiles(req.file ? [req.file] : []);
+            return res.status(404).json({ error: 'Adiantamento não encontrado.' });
+        }
+        if (!['DISBURSED', 'SETTLEMENT_SUBMITTED'].includes(adv.status)) {
+            cleanupUploadedFiles(req.file ? [req.file] : []);
+            return res.status(400).json({ error: 'Este adiantamento ainda não foi desembolsado ou já está quitado.' });
+        }
+
+        const isMgr = isFleetManagerUser(req.user);
+        const drv = req.fleetDriver || null;
+        const uname = String(req.user.username || '').toLowerCase().trim();
+        const isOwner = (drv && adv.driver_id === drv.id) || String(adv.driver_username || '').toLowerCase() === uname;
+        if (!isMgr && !isOwner) {
+            cleanupUploadedFiles(req.file ? [req.file] : []);
+            return res.status(403).json({ error: 'Somente o responsável pela viagem pode enviar esta prestação de contas.' });
+        }
+
+        await recomputeTravelAdvanceAudit(adv.id);
+        const nowIso = new Date().toISOString();
+        const pixPhotoUrl = req.file ? `/uploads_frota/${req.file.filename}` : adv.return_pix_photo_url;
+        const notes = req.body && req.body.settlement_notes ? String(req.body.settlement_notes).trim() : adv.settlement_notes;
+
+        await fRun(
+            `UPDATE fleet_travel_advances SET
+                status = 'SETTLEMENT_SUBMITTED',
+                return_pix_photo_url = ?,
+                settlement_notes = ?,
+                settlement_submitted_at = ?,
+                updated_at = ?
+             WHERE id = ?`,
+            [pixPhotoUrl || null, notes || null, nowIso, nowIso, adv.id]
+        );
+
+        const updated = await fGet('SELECT * FROM fleet_travel_advances WHERE id = ?', [adv.id]);
+        res.json({
+            success: true,
+            advance: updated,
+            message: '✅ Prestação de contas enviada para conferência do Financeiro (Fernanda Cristina)!'
+        });
     }));
 
     // 10B. Gestão de Condutores Habilitados & CNH (Tecfag e Valem)
@@ -3322,22 +4335,39 @@ module.exports = function registerFleetModule({
         res.json({ success: true });
     }));
 
-    router.put('/settings', authenticateFleet, requireVehicleReservationManager, asyncSafe(async (req, res) => {
-        const allowedKeys = ['yard_name', 'yard_lat', 'yard_lng', 'yard_radius_meters', 'default_speed_limit_kmh', 'photo_retention_days'];
-        for (const k of allowedKeys) {
-            if (req.body[k] !== undefined) {
-                await fRun('INSERT OR REPLACE INTO fleet_settings (key, value) VALUES (?, ?)', [k, String(req.body[k]).trim()]);
+    router.put('/settings', authenticateFleet, requireSettingsEditor, asyncSafe(async (req, res) => {
+        const fleetKeys = ['yard_name', 'yard_lat', 'yard_lng', 'yard_radius_meters', 'default_speed_limit_kmh', 'photo_retention_days'];
+        const financeKeys = [
+            'fuel_price_gasoline_brl', 'fuel_price_diesel_brl',
+            'fuel_km_per_liter_flex', 'fuel_km_per_liter_diesel',
+            'urban_margin_pct', 'meal_lunch_brl', 'meal_snack_brl',
+            'meal_dinner_brl', 'meal_breakfast_brl',
+            'settlement_lock_hours', 'company_pix_key_return'
+        ];
+        if (canManageVehiclesAndReservations(req.user)) {
+            for (const k of fleetKeys) {
+                if (req.body[k] !== undefined) {
+                    await fRun('INSERT OR REPLACE INTO fleet_settings (key, value) VALUES (?, ?)', [k, String(req.body[k]).trim()]);
+                }
+            }
+            if (typeof req.body.flespi_token === 'string' && req.body.flespi_token.trim()) {
+                const cleanTok = req.body.flespi_token.trim().replace(/^FlespiToken\s+/i, '').trim();
+                await fRun("INSERT OR REPLACE INTO fleet_settings (key, value) VALUES ('flespi_token', ?)", [cleanTok]);
+            } else if (req.body.clear_flespi_token) {
+                await fRun("DELETE FROM fleet_settings WHERE key = 'flespi_token'");
+            }
+            if (req.body.regenerate_secret) {
+                const newSec = crypto.randomBytes(12).toString('hex');
+                await fRun("INSERT OR REPLACE INTO fleet_settings (key, value) VALUES ('webhook_secret', ?)", [newSec]);
             }
         }
-        if (typeof req.body.flespi_token === 'string' && req.body.flespi_token.trim()) {
-            const cleanTok = req.body.flespi_token.trim().replace(/^FlespiToken\s+/i, '').trim();
-            await fRun("INSERT OR REPLACE INTO fleet_settings (key, value) VALUES ('flespi_token', ?)", [cleanTok]);
-        } else if (req.body.clear_flespi_token) {
-            await fRun("DELETE FROM fleet_settings WHERE key = 'flespi_token'");
-        }
-        if (req.body.regenerate_secret) {
-            const newSec = crypto.randomBytes(12).toString('hex');
-            await fRun("INSERT OR REPLACE INTO fleet_settings (key, value) VALUES ('webhook_secret', ?)", [newSec]);
+        if (canApproveTravelFinance(req.user) || canManageVehiclesAndReservations(req.user)) {
+            for (const k of financeKeys) {
+                if (req.body[k] !== undefined) {
+                    const cleanVal = String(req.body[k]).trim().replace(',', k === 'company_pix_key_return' ? ',' : '.');
+                    await fRun('INSERT OR REPLACE INTO fleet_settings (key, value) VALUES (?, ?)', [k, cleanVal]);
+                }
+            }
         }
         const settings = await getSettingsMap();
         res.json({ success: true, settings: sanitizeSettingsForClient(settings) });

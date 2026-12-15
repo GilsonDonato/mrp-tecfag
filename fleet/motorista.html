@@ -421,13 +421,16 @@
             </div>
         </div>
 
-        <!-- NAVEGAÇÃO RÁPIDA: PÁTIO AGORA x RESERVAR CARRO -->
-        <div id="driver-top-nav" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
-            <button type="button" id="dnav-patio" onclick="switchDriverMainTab('PATIO')" style="background:rgba(14,165,233,0.18);border:1.5px solid #0ea5e9;color:#fff;padding:11px 10px;border-radius:11px;font-size:0.82rem;font-weight:800;cursor:pointer;">
-                🚗 Pátio Agora
+        <!-- NAVEGAÇÃO RÁPIDA: PÁTIO AGORA x RESERVAR CARRO x VIAGENS & CONTAS -->
+        <div id="driver-top-nav" style="display:none;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:14px;">
+            <button type="button" id="dnav-patio" onclick="switchDriverMainTab('PATIO')" style="background:rgba(14,165,233,0.18);border:1.5px solid #0ea5e9;color:#fff;padding:10px 6px;border-radius:11px;font-size:0.77rem;font-weight:800;cursor:pointer;">
+                🚗 Pátio
             </button>
-            <button type="button" id="dnav-res" onclick="switchDriverMainTab('RESERVAS')" style="background:#151c2c;border:1.5px solid var(--border);color:var(--muted);padding:11px 10px;border-radius:11px;font-size:0.82rem;font-weight:800;cursor:pointer;">
-                📅 Reservar Carro <span id="dnav-res-badge"></span>
+            <button type="button" id="dnav-res" onclick="switchDriverMainTab('RESERVAS')" style="background:#151c2c;border:1.5px solid var(--border);color:var(--muted);padding:10px 6px;border-radius:11px;font-size:0.77rem;font-weight:800;cursor:pointer;">
+                📅 Reservar <span id="dnav-res-badge"></span>
+            </button>
+            <button type="button" id="dnav-fin" onclick="switchDriverMainTab('CONTAS')" style="background:#151c2c;border:1.5px solid var(--border);color:var(--muted);padding:10px 6px;border-radius:11px;font-size:0.77rem;font-weight:800;cursor:pointer;">
+                💰 Contas <span id="dnav-fin-badge"></span>
             </button>
         </div>
 
@@ -473,17 +476,28 @@
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                     <div class="form-group">
                         <label>Saída Prevista *</label>
-                        <input type="datetime-local" id="res-start-at" class="input" style="padding:11px 10px;font-size:0.84rem;" onchange="refreshReservationVehicleAvailability()" required>
+                        <input type="datetime-local" id="res-start-at" class="input" style="padding:11px 10px;font-size:0.84rem;" onchange="onReservationRouteOrTimeChanged()" required>
                     </div>
                     <div class="form-group">
                         <label>Retorno Previsto *</label>
-                        <input type="datetime-local" id="res-end-at" class="input" style="padding:11px 10px;font-size:0.84rem;" onchange="refreshReservationVehicleAvailability()" required>
+                        <input type="datetime-local" id="res-end-at" class="input" style="padding:11px 10px;font-size:0.84rem;" onchange="onReservationRouteOrTimeChanged()" required>
+                    </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div class="form-group">
+                        <label>Cidade de Destino (UF) *</label>
+                        <input type="text" id="res-city" class="input" list="travel-cities-datalist" placeholder="Ex: São Paulo - SP" onchange="onReservationCityChanged()" oninput="scheduleTravelQuoteRefresh()" required>
+                    </div>
+                    <div class="form-group">
+                        <label id="res-dest-label">Cliente / Empresa *</label>
+                        <input type="text" id="res-destination" class="input" placeholder="Ex: Vibrants / Laticínios" required>
                     </div>
                 </div>
 
                 <div class="form-group">
                     <label style="display:flex;justify-content:space-between;align-items:center;">
-                        <span>Toque em um Veículo 🟢 Livre *</span>
+                        <span>Toque em um Veículo 🟢 Livre (c/ filtro Rodízio SP) *</span>
                         <span id="res-free-counter" style="color:#34d399;font-size:0.7rem;text-transform:none;"></span>
                     </label>
                     <input type="hidden" id="res-veh-id" required>
@@ -500,9 +514,57 @@
                     <input type="text" id="res-os" class="input" inputmode="numeric" maxlength="6" placeholder="Ex: 014820 (somente 6 números)" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)" style="font-weight:900;letter-spacing:2px;font-size:1.02rem;">
                 </div>
 
-                <div class="form-group">
-                    <label id="res-dest-label">Cliente / Cidade / Destino *</label>
-                    <input type="text" id="res-destination" class="input" placeholder="Ex: Visita Cliente Laticínios - Marília/SP" required>
+                <!-- MÓDULO INTEGRADO DE ADIANTAMENTO DE VIAGEM (COMBUSTÍVEL + ALIMENTAÇÃO) -->
+                <div style="background:rgba(16,185,129,0.07);border:1.5px solid rgba(16,185,129,0.38);border-radius:12px;padding:12px;margin-bottom:13px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                        <label style="margin:0;color:#6ee7b7;font-size:0.8rem;font-weight:900;">💰 Adiantamento de Viagem (Financeiro)</label>
+                        <span style="font-size:0.65rem;background:#0b0f19;color:#38bdf8;border:1px solid rgba(56,189,248,0.35);padding:2px 6px;border-radius:6px;font-weight:800;">🏷️ Sem Parar Ativo</span>
+                    </div>
+                    <select id="res-want-advance" class="input" onchange="onToggleWantAdvance()" style="margin-bottom:8px;font-weight:800;">
+                        <option value="0">⚪ Não preciso de adiantamento PIX nesta reserva</option>
+                        <option value="1">💰 Solicitar adiantamento (Cálculo automático KM + Refeições)</option>
+                    </select>
+
+                    <div id="res-advance-lock-warn" style="display:none;background:rgba(239,68,68,0.16);border:1px solid #ef4444;color:#fecaca;border-radius:9px;padding:9px 11px;font-size:0.75rem;line-height:1.45;margin-bottom:8px;"></div>
+
+                    <div id="res-advance-fields" style="display:none;">
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label style="color:#cbd5e1;">👥 Quem vai junto no mesmo carro? (Evita pedidos duplicados)</label>
+                            <div style="display:flex;gap:6px;">
+                                <select id="res-companion-select" class="input" style="flex:1;font-size:0.8rem;"></select>
+                                <button type="button" class="btn-sm" style="background:#0ea5e9;color:#082f49;font-weight:900;border:none;padding:0 12px;white-space:nowrap;" onclick="addCompanionToReservation()">+ Incluir</button>
+                            </div>
+                            <div id="res-companions-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;"></div>
+                        </div>
+
+                        <label style="display:flex;align-items:center;gap:8px;font-size:0.78rem;color:#e2e8f0;margin-bottom:10px;cursor:pointer;text-transform:none;">
+                            <input type="checkbox" id="res-need-fuel" checked onchange="scheduleTravelQuoteRefresh()" style="width:17px;height:17px;accent-color:#10b981;">
+                            <span>⛽ Incluir cálculo de <strong>Combustível</strong> (desmarque se o tanque já estiver cheio)</span>
+                        </label>
+
+                        <div id="res-quote-box" style="background:#0b0f19;border:1px solid var(--border);border-radius:10px;padding:11px 12px;margin-bottom:10px;font-size:0.77rem;line-height:1.5;">
+                            <span style="color:var(--muted);">Selecione a Cidade de Destino e os horários para calcular os quilômetros e refeições automaticamente.</span>
+                        </div>
+
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label style="color:#fde68a;">🔑 Sua Chave PIX p/ Receber do Financeiro *</label>
+                            <input type="text" id="res-pix-key" class="input" placeholder="CPF, Celular ou E-mail PIX do motorista">
+                        </div>
+
+                        <details style="background:#0b0f19;border:1px dashed #334155;border-radius:9px;padding:8px 10px;font-size:0.76rem;">
+                            <summary style="cursor:pointer;color:#93c5fd;font-weight:800;">➕ Precisa de Despesa Extra? (Hotel / Estacionamento)</summary>
+                            <div style="margin-top:8px;display:grid;grid-template-columns:0.42fr 0.58fr;gap:8px;">
+                                <div>
+                                    <label style="font-size:0.68rem;">Valor Extra (R$)</label>
+                                    <input type="number" step="0.01" min="0" id="res-extra-brl" class="input" placeholder="0,00" oninput="scheduleTravelQuoteRefresh()">
+                                </div>
+                                <div>
+                                    <label style="font-size:0.68rem;">Justificativa Obrigatória</label>
+                                    <input type="text" id="res-extra-just" class="input" placeholder="Ex: 1 diária Hotel / Estacionamento SP">
+                                </div>
+                            </div>
+                        </details>
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -534,9 +596,21 @@
             </div>
             <div id="fleet-reservations-list"></div>
         </div>
+
+        <!-- TELA 4: MEUS ADIANTAMENTOS DE VIAGEM & PRESTAÇÃO DE CONTAS (CUPONS FISCAIS) -->
+        <div id="view-travel-accounts" style="display:none;">
+            <div class="panel-box" style="border-left:4px solid #10b981;">
+                <h3 style="font-size:0.98rem;font-weight:900;color:#6ee7b7;margin-bottom:4px;">💰 Meus Adiantamentos & Prestação de Contas</h3>
+                <p style="font-size:0.75rem;color:var(--muted);line-height:1.45;margin:0;">
+                    Acompanhe a liberação do PIX pelo Financeiro (Fernanda Cristina) e anexe as <strong>fotos dos cupons fiscais</strong> (posto e alimentação). Prazo para prestar contas após encerrar a viagem: <strong>48h úteis</strong>.
+                </p>
+            </div>
+            <div id="my-advances-container"></div>
+        </div>
     </div>
 
     <datalist id="mrp-projects-datalist"></datalist>
+    <datalist id="travel-cities-datalist"></datalist>
     <div id="toast"></div>
 
     <script>
@@ -546,11 +620,43 @@
         let activeProjects = [];
         let publicDriversListCache = [];
         let selectedVehicle = null;
-        const _startInReservas = window.location.pathname.toLowerCase().includes('/reservar') ||
-            (new URLSearchParams(window.location.search).get('tab') || '').toLowerCase() === 'reservas';
-        let activeMainTab = _startInReservas ? 'RESERVAS' : 'PATIO'; // PATIO | RESERVAS
+        const _urlTabParam = (new URLSearchParams(window.location.search).get('tab') || '').toLowerCase();
+        const _startInReservas = window.location.pathname.toLowerCase().includes('/reservar') || _urlTabParam === 'reservas';
+        let activeMainTab = _urlTabParam === 'contas' ? 'CONTAS' : (_startInReservas ? 'RESERVAS' : 'PATIO'); // PATIO | RESERVAS | CONTAS
         let activeSubMode = 'CHECKIN'; // CHECKIN (devolução), OVERNIGHT (pernoite), FUEL (abastecimento)
         let compressedPhotos = {}; // slot -> Blob
+
+        // Estado do Módulo Integrado de Orçamento de Viagem, Rodízio SP & Prestação de Contas
+        let travelCitiesCache = [];
+        let travelParams = {};
+        let resCompanions = [];
+        let currentRodizioByVehicle = {};
+        let currentTravelQuote = null;
+        let currentResolvedRoute = null;
+        let myAdvancesList = [];
+        let myPendingLock = null;
+        let companyPixKeyReturn = '';
+        let _quoteTimer = null;
+        let pendingExpensePhotos = {}; // advanceId -> Blob
+        let pendingReturnPixPhotos = {}; // advanceId -> Blob
+
+        const EXPENSE_CATEGORY_LABELS = {
+            COMBUSTIVEL: '⛽ Combustível',
+            ALMOCO: '🍽️ Almoço',
+            CAFE_TARDE: '☕ Café da Tarde',
+            JANTAR: '🌙 Jantar',
+            ESTACIONAMENTO: '🅿️ Estacionamento',
+            HOTEL: '🏨 Hotel / Hospedagem',
+            OUTROS: '🧾 Outros'
+        };
+
+        function formatBrl(val) {
+            return (Number(val) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
 
         const PURPOSE_LABELS = {
             VISITA_COMERCIAL: '💼 Visita Comercial / Cliente',
@@ -579,8 +685,8 @@
             wrap.style.display = tech ? 'block' : 'none';
             inp.required = tech;
             if (!tech) inp.value = '';
-            if (destLbl) destLbl.textContent = tech ? 'Nome do Cliente + Cidade *' : 'Cliente / Cidade / Destino *';
-            if (destInp) destInp.placeholder = tech ? 'Ex: Frigorífico Silva - Assis/SP' : 'Ex: Visita Cliente Laticínios - Marília/SP';
+            if (destLbl) destLbl.textContent = tech ? 'Cliente do Atendimento *' : 'Cliente / Empresa *';
+            if (destInp) destInp.placeholder = tech ? 'Ex: Frigorífico Silva' : 'Ex: Vibrants / Laticínios';
         }
 
         function toggleCheckoutOsField() {
@@ -636,6 +742,7 @@
             document.getElementById('view-vehicles').style.display = 'none';
             document.getElementById('view-vehicle-detail').style.display = 'none';
             document.getElementById('view-reservations').style.display = 'none';
+            document.getElementById('view-travel-accounts').style.display = 'none';
             document.getElementById('btn-logout').style.display = 'none';
             document.getElementById('btn-goto-manager').style.display = 'none';
             document.getElementById('hdr-user-label').textContent = 'Toque no seu nome (1º acesso)';
@@ -810,15 +917,26 @@
 
         async function loadAppContext() {
             try {
-                const [meData, vehData, resData] = await Promise.all([
+                const [meData, vehData, resData, citiesData, advData, pubDrvData] = await Promise.all([
                     apiFetch('/api/fleet/me'),
                     apiFetch('/api/fleet/vehicles'),
-                    apiFetch('/api/fleet/reservations').catch(() => ({ reservations: [] }))
+                    apiFetch('/api/fleet/reservations').catch(() => ({ reservations: [] })),
+                    apiFetch('/api/fleet/travel/cities').catch(() => ({ cities: [], travelParameters: {} })),
+                    apiFetch('/api/fleet/travel/advances?mine=1').catch(() => ({ advances: [], pendingSettlementLock: null, companyPixKeyReturn: '' })),
+                    publicDriversListCache.length
+                        ? Promise.resolve({ drivers: publicDriversListCache })
+                        : fetch('/api/fleet/public-drivers').then(r => r.json()).catch(() => ({ drivers: [] }))
                 ]);
                 currentUser = meData.user;
                 activeProjects = meData.activeProjects || [];
                 vehiclesList = vehData.vehicles || [];
                 reservationsList = resData.reservations || [];
+                travelCitiesCache = citiesData.cities || [];
+                travelParams = citiesData.travelParameters || {};
+                myAdvancesList = advData.advances || [];
+                myPendingLock = advData.pendingSettlementLock || null;
+                companyPixKeyReturn = advData.companyPixKeyReturn || travelParams.company_pix_key_return || '';
+                publicDriversListCache = pubDrvData.drivers || [];
 
                 document.getElementById('view-login').style.display = 'none';
                 document.getElementById('driver-top-nav').style.display = 'grid';
@@ -836,9 +954,12 @@
                     `<option value="${p.code}">${p.client || ''} - ${p.project_name || p.sku || ''}</option>`
                 ).join('');
 
-                if (!currentUser.driverProfile && !publicDriversListCache.length) {
-                    const pd = await fetch('/api/fleet/public-drivers').then(r => r.json()).catch(() => ({ drivers: [] }));
-                    publicDriversListCache = pd.drivers || [];
+                // Popular datalist de Cidades de Destino com distância rodoviária desde Bauru
+                const cdl = document.getElementById('travel-cities-datalist');
+                if (cdl) {
+                    cdl.innerHTML = travelCitiesCache.map(c =>
+                        `<option value="${escapeHtml(c.label)}">${c.oneWayKm !== undefined ? `${c.oneWayKm} km de Bauru` : ''}${c.zone === 'SP_CAPITAL' ? ' • Rodízio SP' : ''}</option>`
+                    ).join('');
                 }
 
                 initReservationFormDefaults();
@@ -861,6 +982,9 @@
                 } else if (activeMainTab === 'RESERVAS') {
                     syncDriverNavStyles();
                     renderReservationsView();
+                } else if (activeMainTab === 'CONTAS') {
+                    syncDriverNavStyles();
+                    renderTravelAccountsView();
                 } else {
                     syncDriverNavStyles();
                     renderVehicleList();
@@ -874,6 +998,7 @@
             document.getElementById('view-vehicles').style.display = 'block';
             document.getElementById('view-vehicle-detail').style.display = 'none';
             document.getElementById('view-reservations').style.display = 'none';
+            document.getElementById('view-travel-accounts').style.display = 'none';
 
             const inYard = vehiclesList.filter(v => v.status === 'NO_PATIO').length;
             document.getElementById('yard-counter-label').textContent = `${inYard} de ${vehiclesList.length} disponíveis no pátio`;
@@ -943,6 +1068,7 @@
 
             document.getElementById('view-vehicles').style.display = 'none';
             document.getElementById('view-reservations').style.display = 'none';
+            document.getElementById('view-travel-accounts').style.display = 'none';
             document.getElementById('view-vehicle-detail').style.display = 'block';
             window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -1646,6 +1772,9 @@
                 showToast(res.message);
                 compressedPhotos = {};
                 selectedVehicle = null;
+                if (res.has_travel_advance) {
+                    activeMainTab = 'CONTAS';
+                }
                 await loadAppContext();
             } catch (err) {
                 showToast(err.message, true);
@@ -1685,27 +1814,22 @@
         }
 
         // ==========================================
-        // TELA 3: AGENDA & SOLICITAÇÃO DE RESERVA ANTECIPADA
+        // TELA 3: AGENDA, ORÇAMENTO AUTOMÁTICO, RODÍZIO SP & RESERVA ANTECIPADA
         // ==========================================
         function syncDriverNavStyles() {
-            const bPatio = document.getElementById('dnav-patio');
-            const bRes = document.getElementById('dnav-res');
-            if (!bPatio || !bRes) return;
-            if (activeMainTab === 'RESERVAS') {
-                bRes.style.background = 'rgba(14,165,233,0.18)';
-                bRes.style.borderColor = '#0ea5e9';
-                bRes.style.color = '#fff';
-                bPatio.style.background = '#151c2c';
-                bPatio.style.borderColor = 'var(--border)';
-                bPatio.style.color = 'var(--muted)';
-            } else {
-                bPatio.style.background = 'rgba(14,165,233,0.18)';
-                bPatio.style.borderColor = '#0ea5e9';
-                bPatio.style.color = '#fff';
-                bRes.style.background = '#151c2c';
-                bRes.style.borderColor = 'var(--border)';
-                bRes.style.color = 'var(--muted)';
-            }
+            const map = [
+                { id: 'dnav-patio', tab: 'PATIO', color: '#0ea5e9', bg: 'rgba(14,165,233,0.18)' },
+                { id: 'dnav-res', tab: 'RESERVAS', color: '#0ea5e9', bg: 'rgba(14,165,233,0.18)' },
+                { id: 'dnav-fin', tab: 'CONTAS', color: '#10b981', bg: 'rgba(16,185,129,0.18)' }
+            ];
+            map.forEach(item => {
+                const el = document.getElementById(item.id);
+                if (!el) return;
+                const active = activeMainTab === item.tab;
+                el.style.background = active ? item.bg : '#151c2c';
+                el.style.borderColor = active ? item.color : 'var(--border)';
+                el.style.color = active ? '#fff' : 'var(--muted)';
+            });
         }
 
         function switchDriverMainTab(tab) {
@@ -1714,6 +1838,8 @@
             syncDriverNavStyles();
             if (tab === 'RESERVAS') {
                 renderReservationsView();
+            } else if (tab === 'CONTAS') {
+                renderTravelAccountsView();
             } else {
                 backToVehicleList();
             }
@@ -1727,6 +1853,7 @@
             if (sel) sel.value = String(vehId);
             renderReservationsView();
             refreshReservationVehicleAvailability();
+            scheduleTravelQuoteRefresh(80);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
@@ -1735,10 +1862,120 @@
             return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
         }
 
+        // Avaliação instantânea no navegador do Rodízio Municipal de São Paulo (UTC-3 Brasília)
+        function evalClientSpRodizio(plate, cityInput, startIso, endIso) {
+            const rawCity = String(cityInput || '').trim();
+            if (!rawCity || !startIso || !endIso || endIso <= startIso) {
+                return { restricted: false, blocked: false, warning: false };
+            }
+            const cleanPlate = String(plate || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const m = cleanPlate.match(/(\d)$/);
+            if (!m) return { restricted: false, blocked: false, warning: false };
+            const lastDigit = m[1];
+            const rodMap = {
+                '1': { weekday: 1, weekdayName: 'Segunda-feira' },
+                '2': { weekday: 1, weekdayName: 'Segunda-feira' },
+                '3': { weekday: 2, weekdayName: 'Terça-feira' },
+                '4': { weekday: 2, weekdayName: 'Terça-feira' },
+                '5': { weekday: 3, weekdayName: 'Quarta-feira' },
+                '6': { weekday: 3, weekdayName: 'Quarta-feira' },
+                '7': { weekday: 4, weekdayName: 'Quinta-feira' },
+                '8': { weekday: 4, weekdayName: 'Quinta-feira' },
+                '9': { weekday: 5, weekdayName: 'Sexta-feira' },
+                '0': { weekday: 5, weekdayName: 'Sexta-feira' }
+            };
+            const rod = rodMap[lastDigit];
+            if (!rod) return { restricted: false, blocked: false, warning: false };
+
+            const normCity = rawCity.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const cachedEntry = travelCitiesCache.find(c =>
+                String(c.label || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === normCity ||
+                String(c.city || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === normCity.replace(/\s*[-/,]\s*[a-z]{2}\s*$/, '').trim()
+            );
+            let zone = cachedEntry ? cachedEntry.zone : 'OTHER';
+            if (zone === 'OTHER') {
+                const base = normCity.replace(/\s*[-/,]\s*[a-z]{2}\s*$/, '').trim();
+                if (base === 'sao paulo' || base === 'sp' || base === 'sp capital' || base === 'sao paulo capital') {
+                    zone = 'SP_CAPITAL';
+                } else if (/^(guarulhos|osasco|barueri|alphaville|santana de parnaiba|santo andre|sao bernardo|sao caetano|diadema|maua|cotia|taboao da serra|embu)/.test(base)) {
+                    zone = 'GRANDE_SP_MARGINAIS';
+                }
+            }
+            if (zone !== 'SP_CAPITAL' && zone !== 'GRANDE_SP_MARGINAIS') {
+                return { restricted: false, blocked: false, warning: false, zone };
+            }
+
+            const BRT_OFFSET = -3 * 3600 * 1000;
+            const toBrt = (iso) => {
+                const ms = new Date(iso).getTime();
+                const d = new Date(ms + BRT_OFFSET);
+                return {
+                    ms,
+                    year: d.getUTCFullYear(),
+                    month: d.getUTCMonth() + 1,
+                    day: d.getUTCDate(),
+                    hourDecimal: d.getUTCHours() + d.getUTCMinutes() / 60,
+                    ymd: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+                };
+            };
+            const pStart = toBrt(startIso);
+            const pEnd = toBrt(endIso);
+            const startMid = Date.UTC(pStart.year, pStart.month - 1, pStart.day);
+            const endMid = Date.UTC(pEnd.year, pEnd.month - 1, pEnd.day);
+            const days = Math.min(30, Math.round((endMid - startMid) / 86400000) + 1);
+
+            for (let i = 0; i < days; i++) {
+                const dUtc = new Date(startMid + i * 86400000);
+                if (dUtc.getUTCDay() !== rod.weekday) continue;
+                const ymd = `${dUtc.getUTCFullYear()}-${String(dUtc.getUTCMonth() + 1).padStart(2, '0')}-${String(dUtc.getUTCDate()).padStart(2, '0')}`;
+                const sHr = ymd === pStart.ymd ? pStart.hourDecimal : 0;
+                const eHr = ymd === pEnd.ymd ? pEnd.hourDecimal : 24;
+                if (eHr >= 6.5 && sHr <= 20.25) {
+                    const brDate = ymd.split('-').reverse().join('/');
+                    if (zone === 'SP_CAPITAL') {
+                        return {
+                            restricted: true,
+                            blocked: true,
+                            warning: false,
+                            zone,
+                            lastDigit,
+                            weekdayName: rod.weekdayName,
+                            dateBr: brDate,
+                            message: `🚫 RODÍZIO EM SP (${rod.weekdayName}, ${brDate}) • Placa final ${lastDigit} proibida das 07h–10h e 17h–20h`
+                        };
+                    }
+                    return {
+                        restricted: true,
+                        blocked: false,
+                        warning: true,
+                        zone,
+                        lastDigit,
+                        weekdayName: rod.weekdayName,
+                        dateBr: brDate,
+                        message: `⚠️ Atenção Rodízio SP (${rod.weekdayName}): Evite Marginais Tietê/Pinheiros das 07h–10h e 17h–20h (use Rodoanel)`
+                    };
+                }
+            }
+            return { restricted: false, blocked: false, warning: false, zone };
+        }
+
+        function onReservationCityChanged() {
+            currentRodizioByVehicle = {};
+            refreshReservationVehicleAvailability();
+            scheduleTravelQuoteRefresh(80);
+        }
+
+        function onReservationRouteOrTimeChanged() {
+            currentRodizioByVehicle = {};
+            refreshReservationVehicleAvailability();
+            scheduleTravelQuoteRefresh(120);
+        }
+
         function selectReservationVehicle(vehId) {
             const inp = document.getElementById('res-veh-id');
             if (inp) inp.value = String(vehId);
             refreshReservationVehicleAvailability();
+            scheduleTravelQuoteRefresh(80);
         }
 
         function refreshReservationVehicleAvailability() {
@@ -1749,6 +1986,7 @@
 
             const rawStart = document.getElementById('res-start-at')?.value || '';
             const rawEnd = document.getElementById('res-end-at')?.value || '';
+            const cityVal = document.getElementById('res-city')?.value || '';
             const startIso = rawStart ? new Date(rawStart).toISOString() : '';
             const endIso = rawEnd ? new Date(rawEnd).toISOString() : '';
             const validWindow = startIso && endIso && endIso > startIso;
@@ -1763,16 +2001,20 @@
                         !(r.end_at <= startIso || r.start_at >= endIso)
                     ) || null;
                 }
+                const rodizio = (currentRodizioByVehicle && currentRodizioByVehicle[v.id])
+                    ? currentRodizioByVehicle[v.id]
+                    : (validWindow && cityVal ? evalClientSpRodizio(v.plate, cityVal, startIso, endIso) : { blocked: false, warning: false });
+
                 const nextScheduled = reservationsList.find(r =>
                     r.vehicle_id === v.id &&
                     ['APPROVED', 'PENDING'].includes(r.status) &&
                     r.end_at >= nowIso &&
                     (!conflict || r.id !== conflict.id)
                 ) || null;
-                return { v, conflict, nextScheduled };
+                return { v, conflict, rodizio, nextScheduled };
             });
 
-            const freeList = availability.filter(x => !x.conflict);
+            const freeList = availability.filter(x => !x.conflict && !(x.rodizio && x.rodizio.blocked));
             if (counterEl) {
                 counterEl.textContent = validWindow
                     ? `${freeList.length} de ${vehiclesList.length} livres neste período`
@@ -1782,7 +2024,7 @@
 
             let curSelectedId = parseInt(hidInp.value) || 0;
             const curItem = availability.find(x => x.v.id === curSelectedId);
-            if (!curItem || curItem.conflict) {
+            if (!curItem || curItem.conflict || (curItem.rodizio && curItem.rodizio.blocked)) {
                 const preferredInYard = freeList.find(x => x.v.status === 'NO_PATIO');
                 curSelectedId = preferredInYard
                     ? preferredInYard.v.id
@@ -1790,35 +2032,52 @@
                 hidInp.value = curSelectedId ? String(curSelectedId) : '';
             }
 
-            cardsEl.innerHTML = availability.map(({ v, conflict, nextScheduled }) => {
+            cardsEl.innerHTML = availability.map(({ v, conflict, rodizio, nextScheduled }) => {
                 if (conflict) {
                     return `
                         <div onclick="showToast('Este veículo já está reservado para ${conflict.driver_name.replace(/'/g, '')} neste horário. Toque em um carro 🟢 Livre!', true)"
                              style="background:rgba(239,68,68,0.11);border:1.5px solid rgba(239,68,68,0.48);border-radius:11px;padding:10px 12px;opacity:0.92;cursor:not-allowed;display:flex;justify-content:space-between;align-items:center;gap:10px;">
                             <div style="min-width:0;">
                                 <div style="font-size:0.88rem;font-weight:900;color:#fecaca;">${v.name} <span style="font-size:0.74rem;color:#fca5a5;">(${v.plate})</span></div>
-                                <div style="font-size:0.73rem;font-weight:900;color:#f87171;margin-top:2px;">🔴 JÁ RESERVADO NESTE PERÍODO • 👤 ${conflict.driver_name}</div>
-                                <div style="font-size:0.7rem;color:#cbd5e1;margin-top:2px;">🕒 ${formatDateTimeShort(conflict.start_at)} até ${formatDateTimeShort(conflict.end_at)} • 📍 ${conflict.destination}</div>
+                                <div style="font-size:0.73rem;font-weight:900;color:#f87171;margin-top:2px;">🔴 JÁ RESERVADO NESTE PERÍODO • 👤 ${escapeHtml(conflict.driver_name)}</div>
+                                <div style="font-size:0.7rem;color:#cbd5e1;margin-top:2px;">🕒 ${formatDateTimeShort(conflict.start_at)} até ${formatDateTimeShort(conflict.end_at)} • 📍 ${escapeHtml(conflict.destination)}</div>
                             </div>
+                        </div>
+                    `;
+                }
+                if (rodizio && rodizio.blocked) {
+                    const msgSafe = String(rodizio.message || 'Veículo em rodízio municipal em São Paulo nesta data.').replace(/'/g, '');
+                    return `
+                        <div onclick="showToast('${msgSafe}', true)"
+                             style="background:rgba(239,68,68,0.14);border:1.5px dashed #ef4444;border-radius:11px;padding:10px 12px;opacity:0.92;cursor:not-allowed;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                            <div style="min-width:0;">
+                                <div style="font-size:0.88rem;font-weight:900;color:#fecaca;">${v.name}</div>
+                                <div style="font-size:0.73rem;font-weight:900;color:#fca5a5;margin-top:2px;">🚫 BLOQUEADO PELO RODÍZIO SP (${rodizio.weekdayName || 'Capital'}${rodizio.dateBr ? ', ' + rodizio.dateBr : ''})</div>
+                                <div style="font-size:0.7rem;color:#fecaca;margin-top:2px;">Placa final <strong>${rodizio.lastDigit || v.plate.slice(-1)}</strong> proibida das 07h–10h e 17h–20h em São Paulo.</div>
+                            </div>
+                            <code style="background:#450a0a;color:#fecaca;padding:4px 8px;border-radius:6px;font-weight:900;font-size:0.78rem;border:1px solid #ef4444;flex-shrink:0;">${v.plate}</code>
                         </div>
                     `;
                 }
                 const isSel = v.id === curSelectedId;
                 let extraNotesHtml = '';
+                if (rodizio && rodizio.warning) {
+                    extraNotesHtml += `<div style="font-size:0.7rem;color:#fcd34d;font-weight:800;margin-top:3px;">${escapeHtml(rodizio.message)}</div>`;
+                }
                 if (v.status === 'EM_USO' || v.status === 'PERNOITE_CASA') {
                     const sinceStr = v.active_checkout_at ? ` desde ${formatDateTimeShort(v.active_checkout_at)}` : '';
-                    extraNotesHtml += `<div style="font-size:0.7rem;color:#fbbf24;font-weight:800;margin-top:3px;">🟠 Agora em uso c/ ${v.current_driver_name || v.current_driver_username}${sinceStr} (ainda não devolvido ao pátio)</div>`;
+                    extraNotesHtml += `<div style="font-size:0.7rem;color:#fbbf24;font-weight:800;margin-top:3px;">🟠 Agora em uso c/ ${escapeHtml(v.current_driver_name || v.current_driver_username)}${sinceStr} (ainda não devolvido ao pátio)</div>`;
                 } else if (v.status === 'MANUTENCAO') {
                     extraNotesHtml += `<div style="font-size:0.7rem;color:#fbbf24;font-weight:800;margin-top:3px;">⚠️ Hoje em oficina / manutenção</div>`;
                 }
                 if (nextScheduled) {
-                    extraNotesHtml += `<div style="font-size:0.69rem;color:#93c5fd;font-weight:700;margin-top:2px;">📅 Outra reserva agendada: ${formatDateTimeShort(nextScheduled.start_at)} até ${formatDateTimeShort(nextScheduled.end_at)} (${nextScheduled.driver_name})</div>`;
+                    extraNotesHtml += `<div style="font-size:0.69rem;color:#93c5fd;font-weight:700;margin-top:2px;">📅 Outra reserva agendada: ${formatDateTimeShort(nextScheduled.start_at)} até ${formatDateTimeShort(nextScheduled.end_at)} (${escapeHtml(nextScheduled.driver_name)})</div>`;
                 }
                 return `
                     <div onclick="selectReservationVehicle(${v.id})"
                          style="background:${isSel ? 'rgba(16,185,129,0.16)' : '#0b0f19'};border:${isSel ? '2px solid #10b981' : '1.5px solid var(--border)'};border-radius:11px;padding:10px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;transition:0.15s;">
                         <div style="min-width:0;">
-                            <div style="font-size:0.9rem;font-weight:900;color:#fff;">${isSel ? '✅ ' : ''}${v.name}</div>
+                            <div style="font-size:0.9rem;font-weight:900;color:#fff;">${isSel ? '✅ ' : ''}${v.name} <span style="font-size:0.7rem;color:var(--muted);font-weight:700;">(${v.fuel_type === 'DIESEL' ? 'Diesel' : 'Flex'})</span></div>
                             <div style="font-size:0.72rem;font-weight:800;color:${isSel ? '#6ee7b7' : '#34d399'};margin-top:2px;">
                                 ${isSel ? '🟢 LIVRE NESTA DATA • SELECIONADO' : '🟢 LIVRE NESTA DATA • Toque p/ escolher'}
                             </div>
@@ -1830,6 +2089,229 @@
             }).join('');
         }
 
+        function populateCompanionSelect() {
+            const sel = document.getElementById('res-companion-select');
+            if (!sel) return;
+            const myDrvId = currentUser && currentUser.driverProfile ? currentUser.driverProfile.id : null;
+            const options = [`<option value="">Selecione colega que vai no mesmo carro...</option>`];
+            publicDriversListCache.forEach(d => {
+                if (myDrvId && d.id === myDrvId) return;
+                if (resCompanions.includes(d.full_name)) return;
+                options.push(`<option value="${escapeHtml(d.full_name)}">${escapeHtml(d.full_name)} (${escapeHtml(d.department || d.company || 'Tecfag')})</option>`);
+            });
+            options.push(`<option value="__OUTRO__">✍️ Outro colaborador Tecfag (digitar nome)...</option>`);
+            sel.innerHTML = options.join('');
+        }
+
+        function renderCompanionChips() {
+            const box = document.getElementById('res-companions-chips');
+            if (!box) return;
+            if (!resCompanions.length) {
+                box.innerHTML = `<span style="font-size:0.71rem;color:var(--muted);">Somente o motorista selecionado (1 ocupante).</span>`;
+                return;
+            }
+            box.innerHTML = resCompanions.map((name, idx) => `
+                <span style="background:rgba(14,165,233,0.16);border:1px solid rgba(14,165,233,0.45);color:#e0f2fe;padding:4px 9px;border-radius:99px;font-size:0.73rem;font-weight:800;display:inline-flex;align-items:center;gap:6px;">
+                    👤 ${escapeHtml(name)}
+                    <button type="button" onclick="removeCompanionFromReservation(${idx})" style="background:none;border:none;color:#fca5a5;font-weight:900;cursor:pointer;font-size:0.82rem;line-height:1;">✕</button>
+                </span>
+            `).join('');
+        }
+
+        function addCompanionToReservation() {
+            const sel = document.getElementById('res-companion-select');
+            if (!sel || !sel.value) {
+                showToast('Selecione o colega que vai junto no mesmo carro.', true);
+                return;
+            }
+            let chosenName = sel.value;
+            if (chosenName === '__OUTRO__') {
+                const typed = prompt('Digite o nome e sobrenome do colaborador Tecfag que vai junto no carro:');
+                if (!typed || typed.trim().length < 3) {
+                    sel.value = '';
+                    return;
+                }
+                chosenName = typed.trim();
+            }
+            if (resCompanions.length >= 6) {
+                showToast('Limite máximo de acompanhantes no veículo atingido.', true);
+                return;
+            }
+            if (!resCompanions.includes(chosenName)) {
+                resCompanions.push(chosenName);
+            }
+            populateCompanionSelect();
+            renderCompanionChips();
+            scheduleTravelQuoteRefresh(60);
+        }
+
+        function removeCompanionFromReservation(idx) {
+            resCompanions.splice(idx, 1);
+            populateCompanionSelect();
+            renderCompanionChips();
+            scheduleTravelQuoteRefresh(60);
+        }
+
+        function renderPendingLockBanner() {
+            const warnEl = document.getElementById('res-advance-lock-warn');
+            if (!warnEl) return;
+            if (myPendingLock && myPendingLock.locked && !(currentUser && currentUser.isManager)) {
+                warnEl.style.display = 'block';
+                warnEl.innerHTML = `
+                    <div style="font-weight:900;margin-bottom:4px;">${escapeHtml(myPendingLock.message)}</div>
+                    <button type="button" class="btn-sm" onclick="switchDriverMainTab('CONTAS')" style="margin-top:4px;background:#ef4444;color:#fff;border:none;font-weight:900;">
+                        🧾 Abrir Viagens & Contas p/ Regularizar Agora ➔
+                    </button>
+                `;
+            } else {
+                warnEl.style.display = 'none';
+                warnEl.innerHTML = '';
+            }
+        }
+
+        function onToggleWantAdvance() {
+            const want = document.getElementById('res-want-advance')?.value === '1';
+            const fields = document.getElementById('res-advance-fields');
+            const pixInp = document.getElementById('res-pix-key');
+            renderPendingLockBanner();
+            if (fields) fields.style.display = want ? 'block' : 'none';
+            if (pixInp) {
+                pixInp.required = want;
+                if (want && !pixInp.value && currentUser) {
+                    const savedPix = localStorage.getItem('tecfag_driver_pix_' + currentUser.username) || '';
+                    if (savedPix) pixInp.value = savedPix;
+                }
+            }
+            if (want) {
+                populateCompanionSelect();
+                renderCompanionChips();
+                scheduleTravelQuoteRefresh(60);
+            }
+        }
+
+        function scheduleTravelQuoteRefresh(delayMs = 260) {
+            clearTimeout(_quoteTimer);
+            _quoteTimer = setTimeout(() => { fetchLiveTravelQuote(); }, delayMs);
+        }
+
+        async function fetchLiveTravelQuote() {
+            const cityVal = (document.getElementById('res-city')?.value || '').trim();
+            const rawStart = document.getElementById('res-start-at')?.value || '';
+            const rawEnd = document.getElementById('res-end-at')?.value || '';
+            const vehId = parseInt(document.getElementById('res-veh-id')?.value) || undefined;
+            const needFuel = document.getElementById('res-need-fuel') ? document.getElementById('res-need-fuel').checked : true;
+            const extraBrl = parseFloat(document.getElementById('res-extra-brl')?.value || '0') || 0;
+            const wantAdvance = document.getElementById('res-want-advance')?.value === '1';
+            const quoteBox = document.getElementById('res-quote-box');
+
+            if (!cityVal && !wantAdvance) return;
+            if (wantAdvance && quoteBox && !cityVal) {
+                quoteBox.innerHTML = `<span style="color:var(--muted);">Digite ou escolha a <strong>Cidade de Destino</strong> acima (ex: <em>São Paulo - SP</em>) para calcular automaticamente a quilometragem e as refeições.</span>`;
+                return;
+            }
+
+            const startIso = rawStart ? new Date(rawStart).toISOString() : '';
+            const endIso = rawEnd ? new Date(rawEnd).toISOString() : '';
+            const fbDrvId = (!currentUser?.driverProfile && document.getElementById('res-driver-id-fallback')?.value)
+                ? parseInt(document.getElementById('res-driver-id-fallback').value)
+                : undefined;
+
+            try {
+                const data = await apiFetch('/api/fleet/travel/quote', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        vehicle_id: vehId,
+                        driver_id: fbDrvId,
+                        dest_city: cityVal,
+                        start_at: startIso,
+                        end_at: endIso,
+                        companions: resCompanions,
+                        need_fuel_cash: needFuel,
+                        extra_requested_brl: extraBrl
+                    })
+                });
+                if (data.rodizioByVehicle) {
+                    currentRodizioByVehicle = data.rodizioByVehicle;
+                    refreshReservationVehicleAvailability();
+                }
+                if (data.pendingSettlementLock) {
+                    myPendingLock = data.pendingSettlementLock;
+                    renderPendingLockBanner();
+                }
+                if (!data.success) {
+                    currentTravelQuote = null;
+                    currentResolvedRoute = null;
+                    if (quoteBox) {
+                        quoteBox.innerHTML = `<span style="color:#fca5a5;font-weight:700;">⚠️ ${escapeHtml(data.error || 'Não foi possível calcular a rota para esta cidade.')}</span>`;
+                    }
+                    return;
+                }
+                currentResolvedRoute = data.route;
+                currentTravelQuote = data.quote;
+                renderTravelQuoteBox(data.route, data.quote);
+            } catch (err) {
+                if (quoteBox) {
+                    quoteBox.innerHTML = `<span style="color:#fca5a5;">⚠️ ${escapeHtml(err.message)}</span>`;
+                }
+            }
+        }
+
+        function renderTravelQuoteBox(route, quote) {
+            const quoteBox = document.getElementById('res-quote-box');
+            if (!quoteBox) return;
+            if (!route || !quote) {
+                quoteBox.innerHTML = `<span style="color:var(--muted);">Preencha saída, retorno e cidade para visualizar o orçamento automático.</span>`;
+                return;
+            }
+
+            const mealParts = [];
+            if (quote.lunchCount > 0) mealParts.push(`${quote.lunchCount} Almoço(s) × ${quote.occupantsCount} pax (R$ ${formatBrl(quote.mealLunchUnitBrl)})`);
+            if (quote.snackCount > 0) mealParts.push(`${quote.snackCount} Café(s) tarde × ${quote.occupantsCount} pax (R$ ${formatBrl(quote.mealSnackUnitBrl)})`);
+            if (quote.dinnerCount > 0) mealParts.push(`${quote.dinnerCount} Jantar(es) × ${quote.occupantsCount} pax (R$ ${formatBrl(quote.mealDinnerUnitBrl)})`);
+            const mealsDesc = mealParts.length ? mealParts.join(' + ') : 'Sem janela de refeição no horário selecionado';
+
+            const fuelLabel = quote.fuelTypeUsed === 'DIESEL' ? 'Diesel S10' : 'Gasolina';
+            const fuelDesc = quote.needFuelCash
+                ? `${quote.fuelLitersEst.toFixed(1).replace('.', ',')} L (${quote.kmPerLiter} km/L × R$ ${quote.fuelPricePerLiter.toFixed(2).replace('.', ',')}/L)`
+                : 'Tanque já cheio (R$ 0)';
+
+            quoteBox.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:6px;margin-bottom:7px;">
+                    <strong style="color:#38bdf8;font-size:0.81rem;">🛣️ Bauru ↔ ${escapeHtml(route.cityLabel)}</strong>
+                    <span style="background:rgba(56,189,248,0.14);color:#7dd3fc;padding:2px 7px;border-radius:6px;font-weight:900;font-size:0.71rem;">
+                        ${route.isLocalBauru ? 'Rota Local Bauru' : `${route.oneWayKm} km ida • ${Math.round(quote.estimatedTotalKm)} km total (+${quote.urbanMarginPct}%)`}
+                    </span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:4px;color:#cbd5e1;">
+                    <div style="display:flex;justify-content:space-between;gap:8px;">
+                        <span>⛽ <strong>Combustível (1 carro • ${fuelLabel}):</strong><br><span style="font-size:0.7rem;color:var(--muted);">${fuelDesc}</span></span>
+                        <strong style="color:#fff;white-space:nowrap;">R$ ${formatBrl(quote.calcFuelBrl)}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px;">
+                        <span>🍽️ <strong>Alimentação (${quote.occupantsCount} ocupante${quote.occupantsCount > 1 ? 's' : ''}):</strong><br><span style="font-size:0.7rem;color:var(--muted);">${mealsDesc} • Café manhã incluso (R$ 0)</span></span>
+                        <strong style="color:#fff;white-space:nowrap;">R$ ${formatBrl(quote.calcMealsBrl)}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.72rem;color:#94a3b8;margin-top:2px;">
+                        <span>🏷️ Pedágios (Tag Sem Parar no veículo)</span>
+                        <span>R$ 0,00</span>
+                    </div>
+                    ${quote.extraRequestedBrl > 0 ? `
+                        <div style="display:flex;justify-content:space-between;gap:8px;color:#fcd34d;margin-top:2px;">
+                            <span>➕ Despesa Extra Sujeita à Análise</span>
+                            <strong>R$ ${formatBrl(quote.extraRequestedBrl)}</strong>
+                        </div>
+                    ` : ''}
+                </div>
+                <div style="margin-top:8px;padding-top:8px;border-top:1.5px solid rgba(16,185,129,0.35);display:flex;justify-content:space-between;align-items:center;">
+                    <div>
+                        <div style="font-size:0.72rem;color:#6ee7b7;font-weight:900;text-transform:uppercase;">Teto Calculado p/ Aprovação</div>
+                        <div style="font-size:0.67rem;color:var(--muted);">Auditado pelo KM e horário real na devolução</div>
+                    </div>
+                    <div style="font-size:1.12rem;font-weight:900;color:#34d399;">R$ ${formatBrl(quote.totalRequestedBrl)}</div>
+                </div>
+            `;
+        }
+
         function initReservationFormDefaults() {
             const selfPill = document.getElementById('res-driver-self-pill');
             const fbWrap = document.getElementById('res-driver-fallback-wrap');
@@ -1837,7 +2319,7 @@
             if (currentUser && currentUser.driverProfile) {
                 if (selfPill) {
                     selfPill.style.display = 'block';
-                    selfPill.innerHTML = `👤 Reservando em nome de: <strong style="color:#fff;">${currentUser.driverProfile.full_name}</strong>`;
+                    selfPill.innerHTML = `👤 Reservando em nome de: <strong style="color:#fff;">${escapeHtml(currentUser.driverProfile.full_name)}</strong>`;
                 }
                 if (fbWrap) fbWrap.style.display = 'none';
             } else if (fbWrap && fbSel) {
@@ -1845,7 +2327,7 @@
                 fbWrap.style.display = 'block';
                 const prevDrv = fbSel.value;
                 fbSel.innerHTML = publicDriversListCache.map(d =>
-                    `<option value="${d.id}">${d.full_name} (${d.department || 'Tecfag'})</option>`
+                    `<option value="${d.id}">${escapeHtml(d.full_name)} (${escapeHtml(d.department || 'Tecfag')})</option>`
                 ).join('');
                 if (prevDrv) fbSel.value = prevDrv;
             }
@@ -1870,19 +2352,36 @@
                 tmrEnd.setHours(18, 0, 0, 0);
                 endInp.value = toLocalDatetimeInputValue(tmrEnd);
             }
+            populateCompanionSelect();
+            renderCompanionChips();
+            renderPendingLockBanner();
             refreshReservationVehicleAvailability();
         }
 
         function updateDriverNavBadge() {
             const badgeEl = document.getElementById('dnav-res-badge');
-            if (!badgeEl) return;
-            const nowIso = new Date().toISOString();
-            const myActiveCount = reservationsList.filter(r =>
-                isMyReservation(r) && ['PENDING', 'APPROVED'].includes(r.status) && r.end_at >= nowIso
-            ).length;
-            badgeEl.innerHTML = myActiveCount > 0
-                ? `<span style="background:#10b981;color:#052e16;padding:1px 6px;border-radius:10px;font-size:0.7rem;font-weight:900;margin-left:3px;">${myActiveCount}</span>`
-                : '';
+            if (badgeEl) {
+                const nowIso = new Date().toISOString();
+                const myActiveCount = reservationsList.filter(r =>
+                    isMyReservation(r) && ['PENDING', 'APPROVED'].includes(r.status) && r.end_at >= nowIso
+                ).length;
+                badgeEl.innerHTML = myActiveCount > 0
+                    ? `<span style="background:#10b981;color:#052e16;padding:1px 6px;border-radius:10px;font-size:0.7rem;font-weight:900;margin-left:3px;">${myActiveCount}</span>`
+                    : '';
+            }
+
+            const finBadgeEl = document.getElementById('dnav-fin-badge');
+            if (finBadgeEl) {
+                const hasOverdue = myAdvancesList.some(a => a.is_overdue_48h);
+                const openFinCount = myAdvancesList.filter(a => ['PENDING_FINANCE', 'DISBURSED', 'SETTLEMENT_SUBMITTED'].includes(a.status)).length;
+                if (hasOverdue) {
+                    finBadgeEl.innerHTML = `<span style="background:#ef4444;color:#fff;padding:1px 6px;border-radius:10px;font-size:0.68rem;font-weight:900;margin-left:3px;">!</span>`;
+                } else if (openFinCount > 0) {
+                    finBadgeEl.innerHTML = `<span style="background:#f59e0b;color:#0f172a;padding:1px 6px;border-radius:10px;font-size:0.7rem;font-weight:900;margin-left:3px;">${openFinCount}</span>`;
+                } else {
+                    finBadgeEl.innerHTML = '';
+                }
+            }
         }
 
         function renderResStatusBadge(status) {
@@ -1893,9 +2392,33 @@
             return `<span style="background:#1e293b;color:#94a3b8;padding:2px 7px;border-radius:6px;font-size:0.68rem;font-weight:800;">🚫 CANCELADA</span>`;
         }
 
+        function renderAdvanceStatusPill(status, reqBrl, appBrl, isOverdue) {
+            if (!status) return '';
+            if (isOverdue) {
+                return `<span style="background:rgba(239,68,68,0.22);border:1px solid #ef4444;color:#fecaca;padding:2px 7px;border-radius:6px;font-size:0.68rem;font-weight:900;">🚨 PRESTAR CONTAS (>48H) • R$ ${formatBrl(appBrl || reqBrl)}</span>`;
+            }
+            if (status === 'PENDING_FINANCE') {
+                return `<span style="background:rgba(245,158,11,0.18);border:1px solid #f59e0b;color:#fde68a;padding:2px 7px;border-radius:6px;font-size:0.68rem;font-weight:900;">⏳ AGUARDANDO PIX FINANCEIRO • R$ ${formatBrl(reqBrl)}</span>`;
+            }
+            if (status === 'DISBURSED') {
+                return `<span style="background:rgba(16,185,129,0.18);border:1px solid #10b981;color:#6ee7b7;padding:2px 7px;border-radius:6px;font-size:0.68rem;font-weight:900;">💸 PIX LIBERADO: R$ ${formatBrl(appBrl || reqBrl)} (Anexar Cupons)</span>`;
+            }
+            if (status === 'SETTLEMENT_SUBMITTED') {
+                return `<span style="background:rgba(56,189,248,0.18);border:1px solid #38bdf8;color:#bae6fd;padding:2px 7px;border-radius:6px;font-size:0.68rem;font-weight:900;">🧾 CONTAS EM CONFERÊNCIA</span>`;
+            }
+            if (status === 'SETTLED') {
+                return `<span style="background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#a7f3d0;padding:2px 7px;border-radius:6px;font-size:0.68rem;font-weight:900;">✅ CONTAS QUITADAS</span>`;
+            }
+            if (status === 'REJECTED') {
+                return `<span style="background:rgba(239,68,68,0.16);border:1px solid #ef4444;color:#fca5a5;padding:2px 7px;border-radius:6px;font-size:0.68rem;font-weight:900;">❌ PIX RECUSADO</span>`;
+            }
+            return '';
+        }
+
         function renderReservationsView() {
             document.getElementById('view-vehicles').style.display = 'none';
             document.getElementById('view-vehicle-detail').style.display = 'none';
+            document.getElementById('view-travel-accounts').style.display = 'none';
             document.getElementById('view-reservations').style.display = 'block';
             refreshReservationVehicleAvailability();
 
@@ -1907,25 +2430,30 @@
             if (!mine.length) {
                 myBox.innerHTML = `<div class="panel-box" style="font-size:0.8rem;color:var(--muted);text-align:center;">Você ainda não possui reservas solicitadas.</div>`;
             } else {
-                myBox.innerHTML = mine.map(r => `
-                    <div class="panel-box" style="margin-bottom:10px;border-left:4px solid ${r.status === 'APPROVED' ? '#10b981' : (r.status === 'PENDING' ? '#f59e0b' : (r.status === 'REJECTED' ? '#ef4444' : '#475569'))};">
-                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
-                            <div style="font-size:0.92rem;font-weight:900;">🚗 ${r.vehicle_name} (${r.plate})</div>
-                            ${renderResStatusBadge(r.status)}
-                        </div>
-                        <div style="font-size:0.8rem;color:#e2e8f0;line-height:1.45;">
-                            <div>📅 <strong>Saída:</strong> ${formatDateTimeShort(r.start_at)} • <strong>Retorno:</strong> ${formatDateTimeShort(r.end_at)}</div>
-                            <div>${r.os_number ? `<span style="background:rgba(245,158,11,0.2);border:1px solid #f59e0b;color:#fde68a;padding:1px 6px;border-radius:5px;font-weight:900;margin-right:5px;">🧾 O.S. ${r.os_number}</span>` : ''}📍 <strong>Cliente/Destino:</strong> ${r.destination} ${r.project_code ? `<code>[${r.project_code}]</code>` : ''}</div>
-                            ${r.notes ? `<div style="color:var(--muted);">📝 Obs: ${r.notes}</div>` : ''}
-                            ${r.manager_notes ? `<div style="margin-top:4px;color:#38bdf8;font-weight:700;">💬 Retorno da Gestão: ${r.manager_notes}</div>` : ''}
-                        </div>
-                        ${['PENDING', 'APPROVED'].includes(r.status) ? `
-                            <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;">
-                                <button type="button" class="btn-sm" style="color:#fca5a5;border-color:rgba(239,68,68,0.4);" onclick="cancelDriverReservation(${r.id})">✕ Cancelar Reserva</button>
+                myBox.innerHTML = mine.map(r => {
+                    const advPill = renderAdvanceStatusPill(r.advance_status, r.advance_requested_brl, r.advance_approved_brl, false);
+                    return `
+                        <div class="panel-box" style="margin-bottom:10px;border-left:4px solid ${r.status === 'APPROVED' ? '#10b981' : (r.status === 'PENDING' ? '#f59e0b' : (r.status === 'REJECTED' ? '#ef4444' : '#475569'))};">
+                            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                                <div style="font-size:0.92rem;font-weight:900;">🚗 ${escapeHtml(r.vehicle_name)} (${escapeHtml(r.plate)})</div>
+                                ${renderResStatusBadge(r.status)}
                             </div>
-                        ` : ''}
-                    </div>
-                `).join('');
+                            <div style="font-size:0.8rem;color:#e2e8f0;line-height:1.45;">
+                                <div>📅 <strong>Saída:</strong> ${formatDateTimeShort(r.start_at)} • <strong>Retorno:</strong> ${formatDateTimeShort(r.end_at)}</div>
+                                <div>${r.os_number ? `<span style="background:rgba(245,158,11,0.2);border:1px solid #f59e0b;color:#fde68a;padding:1px 6px;border-radius:5px;font-weight:900;margin-right:5px;">🧾 O.S. ${escapeHtml(r.os_number)}</span>` : ''}📍 <strong>Cliente/Destino:</strong> ${escapeHtml(r.destination)} ${r.project_code ? `<code>[${escapeHtml(r.project_code)}]</code>` : ''}</div>
+                                ${advPill ? `<div style="margin-top:6px;">${advPill}</div>` : ''}
+                                ${r.notes ? `<div style="color:var(--muted);margin-top:3px;">📝 Obs: ${escapeHtml(r.notes)}</div>` : ''}
+                                ${r.manager_notes ? `<div style="margin-top:4px;color:#38bdf8;font-weight:700;">💬 Retorno da Gestão: ${escapeHtml(r.manager_notes)}</div>` : ''}
+                            </div>
+                            <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+                                ${r.advance_id ? `<button type="button" class="btn-sm" style="color:#6ee7b7;border-color:rgba(16,185,129,0.45);" onclick="switchDriverMainTab('CONTAS')">💰 Ver Adiantamento / Contas</button>` : ''}
+                                ${['PENDING', 'APPROVED'].includes(r.status) ? `
+                                    <button type="button" class="btn-sm" style="color:#fca5a5;border-color:rgba(239,68,68,0.4);" onclick="cancelDriverReservation(${r.id})">✕ Cancelar Reserva</button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
             }
 
             const upcomingFleet = reservationsList.filter(r =>
@@ -1937,12 +2465,12 @@
                 fleetBox.innerHTML = upcomingFleet.map(r => `
                     <div class="panel-box" style="margin-bottom:8px;padding:12px 14px;">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-                            <strong style="font-size:0.85rem;">${r.vehicle_name} (${r.plate})</strong>
+                            <strong style="font-size:0.85rem;">${escapeHtml(r.vehicle_name)} (${escapeHtml(r.plate)})</strong>
                             ${renderResStatusBadge(r.status)}
                         </div>
                         <div style="font-size:0.78rem;color:#cbd5e1;line-height:1.4;">
-                            👤 <strong>${r.driver_name}</strong> ${r.os_number ? `<span style="background:rgba(245,158,11,0.18);border:1px solid #f59e0b;color:#fde68a;padding:1px 6px;border-radius:5px;font-weight:900;font-size:0.7rem;margin-left:4px;">🧾 O.S. ${r.os_number}</span>` : ''}<br>
-                            📅 ${formatDateTimeShort(r.start_at)} até ${formatDateTimeShort(r.end_at)} • 📍 ${r.destination}
+                            👤 <strong>${escapeHtml(r.driver_name)}</strong> ${r.os_number ? `<span style="background:rgba(245,158,11,0.18);border:1px solid #f59e0b;color:#fde68a;padding:1px 6px;border-radius:5px;font-weight:900;font-size:0.7rem;margin-left:4px;">🧾 O.S. ${escapeHtml(r.os_number)}</span>` : ''}<br>
+                            📅 ${formatDateTimeShort(r.start_at)} até ${formatDateTimeShort(r.end_at)} • 📍 ${escapeHtml(r.destination)}
                         </div>
                     </div>
                 `).join('');
@@ -1953,7 +2481,13 @@
             e.preventDefault();
             const chosenVehId = parseInt(document.getElementById('res-veh-id').value);
             if (!chosenVehId) {
-                showToast('Nenhum veículo livre selecionado para este horário. Escolha um veículo 🟢 Livre ou altere o horário.', true);
+                showToast('Nenhum veículo livre selecionado para este horário (verifique conflitos ou rodízio em SP).', true);
+                return;
+            }
+            const cityVal = (document.getElementById('res-city')?.value || '').trim();
+            if (!cityVal) {
+                showToast('Informe a Cidade de Destino (ex: São Paulo - SP).', true);
+                document.getElementById('res-city')?.focus();
                 return;
             }
             const purpVal = document.getElementById('res-purpose').value;
@@ -1963,6 +2497,25 @@
                 showToast('Informe o Nº da O.S. com exatamente 6 dígitos numéricos (ex: 014820).', true);
                 if (osInp) osInp.focus();
                 return;
+            }
+
+            const wantAdvance = document.getElementById('res-want-advance')?.value === '1';
+            const pixKey = (document.getElementById('res-pix-key')?.value || '').trim();
+            const needFuel = document.getElementById('res-need-fuel') ? document.getElementById('res-need-fuel').checked : true;
+            const extraBrl = parseFloat(document.getElementById('res-extra-brl')?.value || '0') || 0;
+            const extraJust = (document.getElementById('res-extra-just')?.value || '').trim();
+
+            if (wantAdvance) {
+                if (pixKey.length < 4) {
+                    showToast('Informe sua Chave PIX (CPF, Celular ou E-mail) para o Financeiro liberar o adiantamento.', true);
+                    document.getElementById('res-pix-key')?.focus();
+                    return;
+                }
+                if (extraBrl > 0 && extraJust.length < 5) {
+                    showToast('Descreva a justificativa da Despesa Extra (ex: Hotel / Estacionamento).', true);
+                    document.getElementById('res-extra-just')?.focus();
+                    return;
+                }
             }
 
             const btn = document.getElementById('btn-submit-res');
@@ -1978,13 +2531,24 @@
                     ? parseInt(document.getElementById('res-driver-id-fallback').value)
                     : undefined;
 
+                if (wantAdvance && currentUser && pixKey) {
+                    localStorage.setItem('tecfag_driver_pix_' + currentUser.username, pixKey);
+                }
+
                 const res = await apiFetch('/api/fleet/reservations', {
                     method: 'POST',
                     body: JSON.stringify({
                         vehicle_id: chosenVehId,
                         driver_id: fbDrvId,
                         purpose_type: purpVal,
+                        dest_city: cityVal,
                         destination: document.getElementById('res-destination').value.trim(),
+                        companions: resCompanions,
+                        request_advance: wantAdvance,
+                        need_fuel_cash: needFuel,
+                        driver_pix_key: wantAdvance ? pixKey : null,
+                        extra_requested_brl: wantAdvance ? extraBrl : 0,
+                        extra_justification: wantAdvance ? extraJust : null,
                         os_number: isTechPurpose(purpVal) ? osVal : null,
                         project_code: document.getElementById('res-project').value.trim(),
                         notes: document.getElementById('res-notes').value.trim(),
@@ -1993,10 +2557,18 @@
                     })
                 });
                 showToast(res.message || 'Reserva confirmada com sucesso!');
+                document.getElementById('res-city').value = '';
                 document.getElementById('res-destination').value = '';
                 if (osInp) osInp.value = '';
                 document.getElementById('res-project').value = '';
                 document.getElementById('res-notes').value = '';
+                document.getElementById('res-want-advance').value = '0';
+                if (document.getElementById('res-extra-brl')) document.getElementById('res-extra-brl').value = '';
+                if (document.getElementById('res-extra-just')) document.getElementById('res-extra-just').value = '';
+                resCompanions = [];
+                currentRodizioByVehicle = {};
+                currentTravelQuote = null;
+                onToggleWantAdvance();
                 await loadAppContext();
             } catch (err) {
                 showToast(err.message, true);
@@ -2014,6 +2586,295 @@
                 await loadAppContext();
             } catch (err) {
                 showToast(err.message, true);
+            }
+        }
+
+        // ==========================================
+        // TELA 4: MEUS ADIANTAMENTOS DE VIAGEM & PRESTAÇÃO DE CONTAS (CUPONS FISCAIS)
+        // ==========================================
+        function copyPixKeyText(text) {
+            if (!text) return;
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('📋 Chave PIX copiada!');
+            }).catch(() => {
+                prompt('Copie a Chave PIX abaixo:', text);
+            });
+        }
+
+        function renderTravelAccountsView() {
+            document.getElementById('view-vehicles').style.display = 'none';
+            document.getElementById('view-vehicle-detail').style.display = 'none';
+            document.getElementById('view-reservations').style.display = 'none';
+            document.getElementById('view-travel-accounts').style.display = 'block';
+
+            const box = document.getElementById('my-advances-container');
+            if (!box) return;
+
+            let lockBanner = '';
+            if (myPendingLock && myPendingLock.locked) {
+                lockBanner = `
+                    <div class="alert-box" style="background:rgba(239,68,68,0.18);border:1.5px solid #ef4444;color:#fecaca;">
+                        🚨 <strong>Atenção — Prazo de 48h úteis vencido:</strong><br>
+                        ${escapeHtml(myPendingLock.message)}
+                    </div>
+                `;
+            }
+
+            if (!myAdvancesList.length) {
+                box.innerHTML = lockBanner + `
+                    <div class="panel-box" style="text-align:center;color:var(--muted);font-size:0.82rem;line-height:1.5;">
+                        Você ainda não possui solicitações de adiantamento de viagem.<br>
+                        Ao reservar um veículo na aba <strong>📅 Reservar</strong>, basta marcar <em>"💰 Solicitar adiantamento"</em> para o sistema calcular os quilômetros e refeições automaticamente.
+                    </div>
+                `;
+                return;
+            }
+
+            box.innerHTML = lockBanner + myAdvancesList.map(a => {
+                const statusPill = renderAdvanceStatusPill(a.status, a.total_requested_brl, a.approved_amount_brl, a.is_overdue_48h);
+                const companionsList = Array.isArray(a.companions) && a.companions.length
+                    ? ` + ${a.companions.map(escapeHtml).join(', ')}`
+                    : '';
+                const alerts = Array.isArray(a.audit_alerts) ? a.audit_alerts : [];
+                const expenses = Array.isArray(a.expenses) ? a.expenses : [];
+                const canEditReceipts = ['DISBURSED', 'SETTLEMENT_SUBMITTED'].includes(a.status);
+                const effectiveApproved = parseFloat(a.approved_amount_brl) || 0;
+                const balanceToReturn = parseFloat(a.balance_to_return_brl) || 0;
+
+                const alertsHtml = alerts.length ? `
+                    <div style="margin-top:10px;background:rgba(245,158,11,0.13);border:1px solid rgba(245,158,11,0.45);border-radius:9px;padding:9px 11px;font-size:0.74rem;color:#fde68a;line-height:1.45;">
+                        <strong>🔍 Auditoria Automática (KM Painel & Horário Real):</strong>
+                        <ul style="margin:4px 0 0 16px;">
+                            ${alerts.map(al => `<li>${escapeHtml(al)}</li>`).join('')}
+                        </ul>
+                    </div>
+                ` : '';
+
+                const finNotesHtml = a.finance_notes ? `
+                    <div style="margin-top:8px;background:rgba(14,165,233,0.13);border:1px solid rgba(14,165,233,0.4);border-radius:9px;padding:8px 10px;font-size:0.75rem;color:#bae6fd;">
+                        💬 <strong>Mensagem do Financeiro (${escapeHtml(a.finance_approved_by || 'Fernanda Cristina')}):</strong> ${escapeHtml(a.finance_notes)}
+                    </div>
+                ` : '';
+
+                const expensesListHtml = expenses.length ? `
+                    <div style="margin-top:10px;">
+                        <div style="font-size:0.72rem;font-weight:800;color:#cbd5e1;text-transform:uppercase;margin-bottom:6px;">🧾 Cupons Fiscais Anexados (${expenses.length})</div>
+                        <div style="display:flex;flex-direction:column;gap:6px;">
+                            ${expenses.map(ex => `
+                                <div style="background:#0b0f19;border:1px solid var(--border);border-radius:9px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.76rem;">
+                                    <div style="min-width:0;">
+                                        <strong>${EXPENSE_CATEGORY_LABELS[ex.category] || ex.category}</strong> • <span style="color:#34d399;font-weight:900;">R$ ${formatBrl(ex.amount_brl)}</span>
+                                        ${ex.description ? `<div style="font-size:0.7rem;color:var(--muted);">${escapeHtml(ex.description)}</div>` : ''}
+                                    </div>
+                                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                                        ${ex.receipt_photo_url ? `<a href="${ex.receipt_photo_url}" target="_blank" class="btn-sm" style="padding:4px 8px;font-size:0.7rem;color:#38bdf8;">📷 Ver</a>` : ''}
+                                        ${canEditReceipts ? `<button type="button" class="btn-sm" style="padding:4px 7px;color:#fca5a5;border-color:rgba(239,68,68,0.4);" onclick="deleteExpenseItem(${ex.id})">✕</button>` : ''}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                ` : (canEditReceipts ? `<div style="margin-top:10px;font-size:0.75rem;color:#fcd34d;">⚠️ Nenhum cupom fiscal anexado ainda. Tire foto dos comprovantes abaixo.</div>` : '');
+
+                const returnBalanceHtml = (canEditReceipts && balanceToReturn > 0.01) ? `
+                    <div style="margin-top:12px;background:rgba(245,158,11,0.12);border:1.5px solid #f59e0b;border-radius:11px;padding:11px 12px;font-size:0.77rem;line-height:1.45;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                            <strong style="color:#fde68a;">💵 Saldo não utilizado a devolver à Tecfag:</strong>
+                            <strong style="font-size:0.98rem;color:#fbbf24;">R$ ${formatBrl(balanceToReturn)}</strong>
+                        </div>
+                        ${companyPixKeyReturn ? `
+                            <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#0b0f19;padding:7px 9px;border-radius:8px;border:1px solid #334155;">
+                                <span style="font-size:0.73rem;color:#e2e8f0;">🔑 PIX Tecfag p/ devolução: <strong style="color:#38bdf8;">${escapeHtml(companyPixKeyReturn)}</strong></span>
+                                <button type="button" class="btn-sm" style="padding:4px 8px;font-size:0.69rem;" onclick="copyPixKeyText('${escapeHtml(companyPixKeyReturn).replace(/'/g, '')}')">📋 Copiar</button>
+                            </div>
+                        ` : `<div style="font-size:0.71rem;color:#cbd5e1;margin-top:4px;">Devolva o saldo via PIX para a conta da Tecfag informada pelo Financeiro e anexe o comprovante abaixo.</div>`}
+                        ${a.return_pix_photo_url ? `<div style="margin-top:6px;font-size:0.72rem;color:#6ee7b7;">✅ Comprovante de devolução já anexado (<a href="${a.return_pix_photo_url}" target="_blank" style="color:#38bdf8;">ver imagem</a>).</div>` : ''}
+                    </div>
+                ` : '';
+
+                const actionFormsHtml = canEditReceipts ? `
+                    <form onsubmit="submitExpenseReceipt(event, ${a.id})" style="margin-top:12px;background:#0b0f19;border:1px solid var(--border);border-radius:11px;padding:11px 12px;">
+                        <div style="font-size:0.76rem;font-weight:900;color:#38bdf8;margin-bottom:8px;">➕ Lançar Cupom Fiscal (Posto / Refeição)</div>
+                        <div style="display:grid;grid-template-columns:1.1fr 0.9fr;gap:8px;margin-bottom:8px;">
+                            <select id="exp-cat-${a.id}" class="input" style="padding:10px;font-size:0.8rem;" required>
+                                ${Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, lbl]) => `<option value="${k}">${lbl}</option>`).join('')}
+                            </select>
+                            <input type="number" step="0.01" min="0.01" id="exp-amt-${a.id}" class="input" style="padding:10px;font-size:0.85rem;" placeholder="Valor R$ *" required>
+                        </div>
+                        <input type="text" id="exp-desc-${a.id}" class="input" style="padding:9px 10px;font-size:0.79rem;margin-bottom:8px;" placeholder="Estabelecimento / Observação (opcional)">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                            <label class="btn-sm" style="cursor:pointer;border-color:rgba(56,189,248,0.5);color:#38bdf8;flex:1;justify-content:center;padding:9px;">
+                                <input type="file" accept="image/*" style="display:none;" onchange="handleExpenseReceiptCapture(${a.id}, this)">
+                                <span id="exp-photo-lbl-${a.id}">📷 Fotografar / Escolher Cupom *</span>
+                            </label>
+                            <button type="submit" id="btn-add-exp-${a.id}" class="btn-sm" style="background:#0ea5e9;color:#082f49;border:none;font-weight:900;padding:9px 14px;">
+                                💾 Anexar Cupom
+                            </button>
+                        </div>
+                    </form>
+
+                    <form onsubmit="submitAdvanceSettlement(event, ${a.id})" style="margin-top:10px;background:rgba(16,185,129,0.08);border:1.5px solid rgba(16,185,129,0.38);border-radius:11px;padding:11px 12px;">
+                        <div style="font-size:0.76rem;font-weight:900;color:#6ee7b7;margin-bottom:7px;">✅ Finalizar e Enviar Prestação p/ Financeiro</div>
+                        ${balanceToReturn > 0.01 ? `
+                            <label class="btn-sm" style="cursor:pointer;border-color:rgba(245,158,11,0.55);color:#fde68a;width:100%;justify-content:center;padding:8px;margin-bottom:8px;">
+                                <input type="file" accept="image/*" style="display:none;" onchange="handleReturnPixCapture(${a.id}, this)">
+                                <span id="ret-pix-lbl-${a.id}">📎 Anexar Comprovante do PIX de Devolução (R$ ${formatBrl(balanceToReturn)})</span>
+                            </label>
+                        ` : ''}
+                        <input type="text" id="settle-notes-${a.id}" class="input" value="${escapeHtml(a.settlement_notes || '')}" style="padding:9px 10px;font-size:0.78rem;margin-bottom:8px;" placeholder="Observação final p/ Financeiro (opcional)">
+                        <button type="submit" id="btn-settle-${a.id}" class="btn-primary green" style="padding:11px;font-size:0.85rem;">
+                            ${a.status === 'SETTLEMENT_SUBMITTED' ? '🔄 Atualizar Prestação Enviada ao Financeiro' : '📨 Enviar Prestação de Contas p/ Fernanda'}
+                        </button>
+                    </form>
+                ` : '';
+
+                return `
+                    <div class="panel-box" style="border-left:4px solid ${a.is_overdue_48h ? '#ef4444' : (a.status === 'SETTLED' ? '#10b981' : (a.status === 'DISBURSED' ? '#f59e0b' : '#0ea5e9'))};">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                            <div>
+                                <div style="font-size:0.95rem;font-weight:900;color:#fff;">📍 ${escapeHtml(a.dest_city)} ${a.client_name && a.client_name !== a.dest_city ? `• <span style="color:#93c5fd;">${escapeHtml(a.client_name)}</span>` : ''}</div>
+                                <div style="font-size:0.74rem;color:var(--muted);margin-top:2px;">
+                                    🚗 ${escapeHtml(a.vehicle_name)} (${escapeHtml(a.plate)}) • 📅 ${formatDateTimeShort(a.start_at)} até ${formatDateTimeShort(a.end_at)}
+                                </div>
+                                <div style="font-size:0.73rem;color:#cbd5e1;margin-top:2px;">
+                                    👥 <strong>${a.occupants_count} ocupante(s):</strong> ${escapeHtml(a.driver_name)}${companionsList}
+                                </div>
+                            </div>
+                            ${statusPill}
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#0b0f19;border:1px solid var(--border);border-radius:10px;padding:9px 11px;font-size:0.75rem;">
+                            <div>
+                                <span style="color:var(--muted);">Orçado (${Math.round(a.estimated_total_km || 0)} km):</span><br>
+                                <strong style="color:#e2e8f0;font-size:0.88rem;">R$ ${formatBrl(a.total_requested_brl)}</strong>
+                                <div style="font-size:0.67rem;color:var(--muted);">⛽ R$ ${formatBrl(a.calc_fuel_brl)} + 🍽️ R$ ${formatBrl(a.calc_meals_brl)}${a.extra_requested_brl > 0 ? ` + Extra R$ ${formatBrl(a.extra_requested_brl)}` : ''}</div>
+                            </div>
+                            <div>
+                                <span style="color:var(--muted);">PIX Liberado Financeiro:</span><br>
+                                <strong style="color:${effectiveApproved > 0 ? '#34d399' : '#fcd34d'};font-size:0.88rem;">
+                                    ${a.approved_amount_brl !== null && a.approved_amount_brl !== undefined ? `R$ ${formatBrl(a.approved_amount_brl)}` : 'Em análise'}
+                                </strong>
+                                <div style="font-size:0.67rem;color:var(--muted);">PIX: ${escapeHtml(a.driver_pix_key || '-')}</div>
+                            </div>
+                            <div>
+                                <span style="color:var(--muted);">Teto Auditado Pós-Viagem:</span><br>
+                                <strong style="color:#7dd3fc;">
+                                    ${a.audited_ceiling_brl !== null && a.audited_ceiling_brl !== undefined ? `R$ ${formatBrl(a.audited_ceiling_brl)}` : 'Aguardando devolução'}
+                                </strong>
+                                ${a.actual_trip_km !== null && a.actual_trip_km !== undefined ? `<div style="font-size:0.67rem;color:var(--muted);">Rodado real: ${a.actual_trip_km} km</div>` : ''}
+                            </div>
+                            <div>
+                                <span style="color:var(--muted);">Total em Cupons:</span><br>
+                                <strong style="color:#fff;">R$ ${formatBrl(a.receipts_total_brl || 0)}</strong>
+                                ${effectiveApproved > 0 ? `<div style="font-size:0.67rem;color:${balanceToReturn > 0.01 ? '#fbbf24' : '#6ee7b7'};">${balanceToReturn > 0.01 ? `Devolver: R$ ${formatBrl(balanceToReturn)}` : '100% comprovado'}</div>` : ''}
+                            </div>
+                        </div>
+
+                        ${alertsHtml}
+                        ${finNotesHtml}
+                        ${expensesListHtml}
+                        ${returnBalanceHtml}
+                        ${actionFormsHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function handleExpenseReceiptCapture(advId, inputEl) {
+            const file = inputEl.files && inputEl.files[0];
+            if (!file) return;
+            const lbl = document.getElementById(`exp-photo-lbl-${advId}`);
+            if (lbl) lbl.textContent = '⏳ Comprimindo cupom...';
+            try {
+                const adv = myAdvancesList.find(x => x.id === advId);
+                const blob = await compressAndWatermarkImage(file, adv ? adv.plate : 'CUPOM');
+                pendingExpensePhotos[advId] = blob;
+                const kb = Math.max(1, Math.round(blob.size / 1024));
+                if (lbl) lbl.textContent = `✅ Cupom pronto (${kb} KB)`;
+            } catch (err) {
+                showToast('Erro ao processar imagem do cupom: ' + err.message, true);
+                if (lbl) lbl.textContent = '📷 Tentar novamente *';
+            }
+        }
+
+        async function submitExpenseReceipt(e, advId) {
+            e.preventDefault();
+            const blob = pendingExpensePhotos[advId];
+            if (!blob) {
+                showToast('Fotografe ou selecione a imagem do cupom fiscal antes de anexar.', true);
+                return;
+            }
+            const btn = document.getElementById(`btn-add-exp-${advId}`);
+            if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+            try {
+                const fd = new FormData();
+                fd.append('category', document.getElementById(`exp-cat-${advId}`).value);
+                fd.append('amount_brl', document.getElementById(`exp-amt-${advId}`).value);
+                fd.append('description', document.getElementById(`exp-desc-${advId}`).value.trim());
+                fd.append('receipt_photo', blob, 'cupom_viagem.jpg');
+
+                const res = await apiFetch(`/api/fleet/travel/advances/${advId}/expenses`, { method: 'POST', body: fd });
+                delete pendingExpensePhotos[advId];
+                showToast(res.message || 'Cupom anexado!');
+                await loadAppContext();
+            } catch (err) {
+                showToast(err.message, true);
+                if (btn) { btn.disabled = false; btn.textContent = '💾 Anexar Cupom'; }
+            }
+        }
+
+        async function deleteExpenseItem(expId) {
+            if (!confirm('Remover este cupom fiscal?')) return;
+            try {
+                await apiFetch(`/api/fleet/travel/expenses/${expId}`, { method: 'DELETE' });
+                showToast('Cupom removido.');
+                await loadAppContext();
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function handleReturnPixCapture(advId, inputEl) {
+            const file = inputEl.files && inputEl.files[0];
+            if (!file) return;
+            const lbl = document.getElementById(`ret-pix-lbl-${advId}`);
+            if (lbl) lbl.textContent = '⏳ Comprimindo comprovante...';
+            try {
+                const adv = myAdvancesList.find(x => x.id === advId);
+                const blob = await compressAndWatermarkImage(file, adv ? adv.plate : 'PIX');
+                pendingReturnPixPhotos[advId] = blob;
+                const kb = Math.max(1, Math.round(blob.size / 1024));
+                if (lbl) lbl.textContent = `✅ Comprovante PIX pronto (${kb} KB)`;
+            } catch (err) {
+                showToast('Erro ao processar comprovante: ' + err.message, true);
+                if (lbl) lbl.textContent = '📎 Tentar novamente';
+            }
+        }
+
+        async function submitAdvanceSettlement(e, advId) {
+            e.preventDefault();
+            const adv = myAdvancesList.find(x => x.id === advId);
+            if (adv && (!adv.expenses || adv.expenses.length === 0) && !pendingReturnPixPhotos[advId] && !adv.return_pix_photo_url) {
+                if (!confirm('Você ainda não anexou nenhum cupom fiscal nem comprovante de devolução PIX. Deseja enviar mesmo assim?')) {
+                    return;
+                }
+            }
+            const btn = document.getElementById(`btn-settle-${advId}`);
+            if (btn) { btn.disabled = true; btn.textContent = '📨 Enviando ao Financeiro...'; }
+            try {
+                const fd = new FormData();
+                const notes = document.getElementById(`settle-notes-${advId}`)?.value || '';
+                fd.append('settlement_notes', notes.trim());
+                if (pendingReturnPixPhotos[advId]) {
+                    fd.append('return_pix_photo', pendingReturnPixPhotos[advId], 'pix_devolucao.jpg');
+                }
+                const res = await apiFetch(`/api/fleet/travel/advances/${advId}/submit-settlement`, { method: 'POST', body: fd });
+                delete pendingReturnPixPhotos[advId];
+                showToast(res.message || 'Prestação enviada para Fernanda Cristina!');
+                await loadAppContext();
+            } catch (err) {
+                showToast(err.message, true);
+                if (btn) { btn.disabled = false; btn.textContent = '📨 Enviar Prestação de Contas p/ Fernanda'; }
             }
         }
 
