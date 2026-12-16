@@ -38855,6 +38855,45 @@ function renderKanban() {
             }
         }
 
+        async function sendTestWeeklyEmailToMeNow(projectCode) {
+            const code = projectCode || window.activeWeeklyPreviewProjectCode;
+            if (!code) return;
+            const defaultEmail = 'gilson@tecfag.com.br';
+            const targetEmail = prompt('Informe o e-mail para receber o envio de TESTE isolado (sem enviar aos vendedores ou cópias):', defaultEmail);
+            if (!targetEmail || !targetEmail.trim()) return;
+
+            const btn = document.getElementById('btn-send-test-weekly-now');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '🧪 Enviando teste...';
+            }
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                const res = await fetch(`/api/weekly-updates/send-project/${encodeURIComponent(code)}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ test_to: targetEmail.trim() })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Falha no disparo de teste');
+                if (data.sent) {
+                    alert(`✅ E-mail de TESTE do projeto ${code} enviado exclusivamente para ${targetEmail.trim()}!`);
+                } else {
+                    alert(`⚠️ Aviso no envio de teste: ${data.reason || data.error || 'Verifique SMTP.'}`);
+                }
+            } catch (err) {
+                alert('Erro ao enviar teste: ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = '🧪 Enviar Teste p/ Mim';
+                }
+            }
+        }
+
         // --- PAINEL DE CONFIGURAÇÕES: VENDEDORES, VÍNCULOS & AGENDAMENTO SEMANAL ---
         function switchWeeklySettingsSubTab(subTab) {
             const tabs = ['sellers', 'projects', 'schedule'];
@@ -39291,8 +39330,11 @@ function renderKanban() {
 
             <div id="weekly-preview-html-container" style="flex: 1; overflow-y: auto; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: #f1f5f9;"></div>
 
-            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);">
+            <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);">
                 <button type="button" class="btn btn-secondary" onclick="closeWeeklyProjectEmailPreviewModal()" style="padding: 9px 16px; font-size: 0.8rem;">Fechar</button>
+                <button type="button" id="btn-send-test-weekly-now" class="btn btn-secondary" onclick="sendTestWeeklyEmailToMeNow()" style="padding: 9px 14px; font-size: 0.8rem; font-weight: 700; border-color: rgba(56, 189, 248, 0.45); color: #38bdf8;" title="Envia uma cópia de teste apenas para o seu e-mail, sem notificar os vendedores">
+                    🧪 Enviar Teste p/ Mim
+                </button>
                 <button type="button" id="btn-send-single-weekly-now" class="btn" onclick="sendSingleProjectWeeklyEmailNow()" style="padding: 9px 18px; font-size: 0.8rem; font-weight: 800; background: linear-gradient(135deg, #9333ea, #6d28d9); border: 1px solid rgba(216, 180, 254, 0.5); color: white;">
                     📨 Enviar E-mail Deste Projeto Agora
                 </button>

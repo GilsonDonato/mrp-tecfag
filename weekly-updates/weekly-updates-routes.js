@@ -320,7 +320,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
      * Carrega todos os projetos enriquecidos com suas ordens de importação, comentários recentes e vendedores resolvidos
      */
     async function loadEnrichedProjectsForWeeklyUpdates() {
-        const [projects, sellers, stockOrders, stockItems, recentComments] = await Promise.all([
+        const [projects, sellers, stockOrders, stockItems, recentComments, recentComms] = await Promise.all([
             dbAll('SELECT * FROM projects ORDER BY rowid DESC'),
             dbAll('SELECT * FROM commercial_sellers ORDER BY active DESC, name ASC'),
             dbAll('SELECT * FROM stock_orders').catch(() => []),
@@ -328,7 +328,15 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             dbAll(`
                 SELECT projectCode, user, message, dateAdded
                 FROM comments
-                WHERE user != 'Sistema Tecfag (IA)' OR message NOT LIKE '%ALERTA DE CUSTOMIZAÇÃO%'
+                WHERE TRIM(COALESCE(message, '')) != ''
+                  AND (user != 'Sistema Tecfag (IA)' OR message NOT LIKE '%ALERTA DE CUSTOMIZAÇÃO%')
+                ORDER BY id DESC
+            `).catch(() => []),
+            dbAll(`
+                SELECT project_code, type, sender, recipient, subject, message, created_at
+                FROM project_communications
+                WHERE type IN ('email_sent', 'email_received')
+                  AND TRIM(COALESCE(message, '')) != ''
                 ORDER BY id DESC
             `).catch(() => [])
         ]);
@@ -354,18 +362,48 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             });
         });
 
-        const commentsByProject = {};
+        const timelineByProject = {};
+        const pushTimelineEntry = (pCode, entry) => {
+            if (!pCode) return;
+            if (!timelineByProject[pCode]) timelineByProject[pCode] = [];
+            timelineByProject[pCode].push(entry);
+        };
+
+        recentComms.forEach(cm => {
+            const dtRaw = cm.created_at ? (String(cm.created_at).includes('T') ? cm.created_at : `${String(cm.created_at).replace(' ', 'T')}Z`) : null;
+            const ts = dtRaw ? new Date(dtRaw).getTime() : 0;
+            pushTimelineEntry(cm.project_code, {
+                kind: cm.type === 'email_received' ? 'EMAIL_RECEIVED' : 'EMAIL_SENT',
+                user: cm.sender || 'Equipe Tecfag',
+                subject: cm.subject || null,
+                message: cm.message || '',
+                dateStr: cm.created_at,
+                ts: isNaN(ts) ? 0 : ts
+            });
+        });
+
         recentComments.forEach(c => {
-            if (!commentsByProject[c.projectCode]) commentsByProject[c.projectCode] = [];
-            if (commentsByProject[c.projectCode].length < 4) {
-                commentsByProject[c.projectCode].push(c);
-            }
+            const ts = c.dateAdded ? new Date(c.dateAdded).getTime() : 0;
+            pushTimelineEntry(c.projectCode, {
+                kind: 'COMMENT',
+                user: c.user || 'Sistema',
+                subject: null,
+                message: c.message || '',
+                dateStr: c.dateAdded,
+                ts: isNaN(ts) ? 0 : ts
+            });
+        });
+
+        Object.keys(timelineByProject).forEach(code => {
+            timelineByProject[code].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+            timelineByProject[code] = timelineByProject[code].slice(0, 3);
         });
 
         const enriched = projects.map(p => {
             const chk = safeJson(p.checklist, {});
             const machines = safeJson(p.machines, []);
             const setupSpecs = safeJson(p.setup_specs, {});
+            const localImportItems = safeJson(p.import_items, []);
             const shortCode = p.code ? p.code.replace(/^PRJTEC0+/, 'PRJ') : '';
             const linkedOrders = []
                 .concat(ordersByProject[p.code] || [])
@@ -379,6 +417,16 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                 return true;
             });
             const primaryOrder = uniqueOrders[0] || null;
+
+            // Resolver itens de máquinas da ordem internacional (ex.: KR120R2700-2 - Automatic Robot Loading Machine)
+            let resolvedImportItems = [];
+            if (primaryOrder && Array.isArray(primaryOrder.items) && primaryOrder.items.length > 0) {
+                const specific = primaryOrder.items.filter(it => it.project_code === p.code || (shortCode && it.project_code === shortCode));
+                resolvedImportItems = specific.length > 0 ? specific : (primaryOrder.project_code === p.code ? primaryOrder.items : []);
+            }
+            if (resolvedImportItems.length === 0 && Array.isArray(localImportItems) && localImportItems.length > 0) {
+                resolvedImportItems = localImportItems;
+            }
 
             // Determinar fase efetiva consistente com o MRP
             let effectiveFase = parseInt(p.fase, 10) || 1;
@@ -417,13 +465,14 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                 fase: effectiveFase,
                 checklist_parsed: chk,
                 machines_parsed: Array.isArray(machines) && machines.length > 0 ? machines : [{ sku: p.sku || '-', serial: p.serial || '-' }],
+                import_items_resolved: resolvedImportItems,
                 setup_specs_parsed: setupSpecs,
                 linked_orders: uniqueOrders,
                 primary_order: primaryOrder,
                 effective_import_stage: importStage,
                 board_location: boardLocation,
                 resolved_sellers: resolvedSellers,
-                recent_comments: commentsByProject[p.code] || [],
+                recent_comments: timelineByProject[p.code] || [],
                 active_pendencies: pendencies
             };
         });
@@ -434,7 +483,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
     /**
      * Gera Assunto e HTML executivo de 1 Projeto Individual
      */
-    function buildProjectWeeklyEmailPayload(project, settings) {
+    function buildProjectWeeklyEmailPayload(project, settings, { testRecipientEmail = null } = {}) {
         const brNow = getBrazilNowParts();
         const fase = project.fase || 1;
         const primaryOrder = project.primary_order;
@@ -444,7 +493,39 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             ? `Importação: ${IMPORT_STAGE_LABELS[project.effective_import_stage]}`
             : (PHASE_SHORT_LABELS[fase] || `Fase ${fase}`);
 
-        const subject = `📊 [Atualização Semanal] Projeto ${project.code} — ${project.client} (${shortStage})`;
+        const baseSubject = `📊 [Atualização Semanal] Projeto ${project.code} — ${project.client} (${shortStage})`;
+        const subject = testRecipientEmail ? `🧪 [TESTE] ${baseSubject}` : baseSubject;
+
+        // Calcular destinatários reais de produção antes de eventual override de teste
+        const fixedCcList = String((settings && settings.fixed_cc_emails) || DEFAULT_FIXED_CC)
+            .split(/[,;\s]+/)
+            .map(e => e.trim().toLowerCase())
+            .filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+
+        const sellerEmails = Array.from(new Set(
+            (project.resolved_sellers || [])
+                .map(s => (s.email || '').trim().toLowerCase())
+                .filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+        ));
+
+        let realToList = [...sellerEmails];
+        let realCcList = [...fixedCcList];
+        if (realToList.length === 0 && realCcList.length > 0) {
+            realToList = [...realCcList];
+            realCcList = [];
+        } else {
+            const toSet = new Set(realToList);
+            realCcList = Array.from(new Set(realCcList.filter(e => !toSet.has(e))));
+        }
+
+        const testModeBannerHtml = testRecipientEmail
+            ? `<div style="background-color: #eff6ff; border: 1px solid #93c5fd; border-left: 4px solid #2563eb; color: #1e3a8a; padding: 11px 14px; border-radius: 6px; font-size: 12.5px; margin-bottom: 16px; line-height: 1.5;">
+                <strong>🧪 E-MAIL DE TESTE (Enviado exclusivamente para ${escapeHtml(testRecipientEmail)}):</strong><br>
+                No disparo automático oficial de <strong>Segunda-feira às 07:30</strong>, este e-mail será entregue para:<br>
+                • <strong>Para (Vendedor):</strong> <code>${escapeHtml(realToList.join(', ') || '-')}</code><br>
+                • <strong>Cópia Fixa (CC):</strong> <code>${escapeHtml(realCcList.join(', ') || '(Já incluído em Para)')}</code>
+            </div>`
+            : '';
 
         const phaseColors = {
             1: '#0284c7',
@@ -480,10 +561,24 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             </td>`;
         }).join('');
 
-        // Lista de máquinas do projeto
+        // Lista de máquinas do projeto (ERP + Itens detalhados da Proforma/Ordem se houver)
         const machinesListStr = (project.machines_parsed || [])
             .map(m => `${escapeHtml(m.sku || project.sku || '-')}${m.serial && m.serial !== '-' ? ` (Série: ${escapeHtml(m.serial)})` : ''}`)
             .join(', ');
+
+        const importItemsListHtml = (Array.isArray(project.import_items_resolved) && project.import_items_resolved.length > 0)
+            ? `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12.5px; color: #1e293b;">
+                <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #64748b; margin-bottom: 4px;">🔩 Equipamentos Detalhados na Ordem / Proforma:</div>
+                <ul style="margin: 0 0 0 18px; padding: 0; line-height: 1.45;">
+                    ${project.import_items_resolved.map(it => {
+                        const qty = parseFloat(it.qty_ordered) || 1;
+                        const skuLbl = it.sku ? `<strong>${escapeHtml(it.sku)}</strong>` : '';
+                        const descLbl = it.description ? `${skuLbl ? ' — ' : ''}${escapeHtml(it.description)}` : '';
+                        return `<li><strong>${qty} un.</strong> × ${skuLbl}${descLbl}</li>`;
+                    }).join('')}
+                </ul>
+            </div>`
+            : '';
 
         // Vendedores vinculados
         const sellersStr = project.resolved_sellers && project.resolved_sellers.length > 0
@@ -549,6 +644,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                             <td style="padding: 4px 0;">Porto: <strong>${escapeHtml(etaPort)}</strong> &nbsp;|&nbsp; <span style="background-color: #ede9fe; color: #5b21b6; padding: 2px 7px; border-radius: 4px; font-weight: bold;">ETA Doca Tecfag: ${escapeHtml(etaWarehouse)}</span></td>
                         </tr>
                     </table>
+                    ${importItemsListHtml}
                     ${extraOrdersHtml}
                 </div>
             `;
@@ -594,27 +690,29 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             `;
         }
 
-        // Bloco de Últimas Interações / Diário de Bordo
+        // Bloco de Últimas Interações / Comunicações Oficiais & Diário de Bordo
         let recentLogsHtml = '';
         if (project.recent_comments && project.recent_comments.length > 0) {
             const rows = project.recent_comments.slice(0, 3).map(c => {
-                const cleanMsg = String(c.message || '')
-                    .replace(/<[^>]+>/g, ' ')
-                    .replace(/\s+/g, ' ')
-                    .trim()
-                    .slice(0, 220);
-                const dt = formatBrDate(c.dateAdded);
-                return `<li style="margin-bottom: 6px; color: #334155;">
-                    <span style="color: #64748b; font-size: 11.5px;">[${escapeHtml(dt)} — ${escapeHtml(c.user || 'Sistema')}]</span>
-                    <span> ${escapeHtml(cleanMsg)}${String(c.message || '').length > 220 ? '...' : ''}</span>
+                const rawText = String(c.message || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                const cleanMsg = rawText.slice(0, 460);
+                const dt = formatBrDate(c.dateStr || c.dateAdded);
+                const kindTag = c.kind === 'EMAIL_SENT'
+                    ? '📧 E-mail Oficial'
+                    : (c.kind === 'EMAIL_RECEIVED' ? '📥 Resposta Recebida' : '💬 Diário de Bordo');
+                const subjPart = c.subject ? `<div style="font-weight: bold; color: #0f172a; margin-top: 2px;">${escapeHtml(c.subject)}</div>` : '';
+                return `<li style="margin-bottom: 10px; color: #334155;">
+                    <span style="color: #64748b; font-size: 11.5px; font-weight: 600;">[${escapeHtml(dt)} • ${kindTag} — ${escapeHtml(c.user || 'Sistema')}]</span>
+                    ${subjPart}
+                    <div style="margin-top: 2px;">${escapeHtml(cleanMsg)}${rawText.length > 460 ? '...' : ''}</div>
                 </li>`;
             }).join('');
             recentLogsHtml = `
                 <div style="background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin-top: 16px;">
                     <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: #475569; margin-bottom: 8px;">
-                        💬 Últimos Registros no Diário de Bordo do Projeto
+                        💬 Últimas Atualizações & Comunicações do Projeto
                     </div>
-                    <ul style="margin: 0 0 0 16px; padding: 0; font-size: 12.5px; line-height: 1.45;">
+                    <ul style="margin: 0 0 0 16px; padding: 0; font-size: 12.5px; line-height: 1.48;">
                         ${rows}
                     </ul>
                 </div>
@@ -654,6 +752,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                     </div>
 
                     <div style="padding: 22px 24px;">
+                        ${testModeBannerHtml}
                         ${noSellerAlertHtml}
 
                         <!-- Barra de Progresso Fases 1 a 8 -->
@@ -692,6 +791,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                                     <td style="padding: 4px 0;">${escapeHtml(formatBrDate(project.lastUpdate))}</td>
                                 </tr>
                             </table>
+                            ${!hasImport ? importItemsListHtml : ''}
                         </div>
 
                         ${logisticsBlockHtml}
@@ -714,30 +814,8 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             </div>
         `;
 
-        // Montar destinatários (To = vendedores do card; CC = cópia fixa obrigatória)
-        const fixedCcList = String((settings && settings.fixed_cc_emails) || DEFAULT_FIXED_CC)
-            .split(/[,;\s]+/)
-            .map(e => e.trim().toLowerCase())
-            .filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
-
-        // Garantir que também vendedores marcados como is_fixed_cc (ex.: Gerente Comercial) estejam em CC caso o campo esteja padrão
-        const sellerEmails = Array.from(new Set(
-            (project.resolved_sellers || [])
-                .map(s => (s.email || '').trim().toLowerCase())
-                .filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
-        ));
-
-        let toList = [...sellerEmails];
-        let ccList = [...fixedCcList];
-
-        // Se o card ainda não tiver vendedor vinculado, envia direto para a lista de gestão (CC fixo vira To) para nenhum projeto ficar sem acompanhamento
-        if (toList.length === 0 && ccList.length > 0) {
-            toList = [...ccList];
-            ccList = [];
-        } else {
-            const toSet = new Set(toList);
-            ccList = Array.from(new Set(ccList.filter(e => !toSet.has(e))));
-        }
+        const toList = testRecipientEmail ? [testRecipientEmail.trim().toLowerCase()] : realToList;
+        const ccList = testRecipientEmail ? [] : realCcList;
 
         return {
             subject,
@@ -746,7 +824,9 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             toList,
             ccList,
             toStr: toList.join(', '),
-            ccStr: ccList.join(', ')
+            ccStr: ccList.join(', '),
+            realToStr: realToList.join(', '),
+            realCcStr: realCcList.join(', ')
         };
     }
 
@@ -783,8 +863,8 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
     /**
      * Envia o e-mail de atualização de um único projeto e grava no histórico
      */
-    async function dispatchSingleProjectWeeklyEmail(project, settings, { batchId, triggerType = 'MANUAL_SINGLE', transporter = null } = {}) {
-        const payload = buildProjectWeeklyEmailPayload(project, settings);
+    async function dispatchSingleProjectWeeklyEmail(project, settings, { batchId, triggerType = 'MANUAL_SINGLE', transporter = null, testRecipientEmail = null } = {}) {
+        const payload = buildProjectWeeklyEmailPayload(project, settings, { testRecipientEmail });
         const nowIso = new Date().toISOString();
         const bId = batchId || `SINGLE-${Date.now()}`;
 
@@ -1301,7 +1381,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
         }
     });
 
-    // 9. Disparar manualmente o e-mail de atualização de UM único projeto agora
+    // 9. Disparar manualmente o e-mail de atualização de UM único projeto agora (com suporte a test_to isolado)
     app.post('/api/weekly-updates/send-project/:code', authenticateToken, requireManagePermission, async (req, res) => {
         try {
             const settings = await getWeeklySettings();
@@ -1309,8 +1389,14 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             const target = projects.find(p => p.code === req.params.code);
             if (!target) return res.status(404).json({ error: 'Projeto não encontrado.' });
 
+            const rawTestTo = (req.body && req.body.test_to) ? String(req.body.test_to).trim().toLowerCase() : null;
+            if (rawTestTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawTestTo)) {
+                return res.status(400).json({ error: 'E-mail de teste inválido.' });
+            }
+
             const result = await dispatchSingleProjectWeeklyEmail(target, settings, {
-                triggerType: 'MANUAL_SINGLE'
+                triggerType: rawTestTo ? 'TEST_EMAIL' : 'MANUAL_SINGLE',
+                testRecipientEmail: rawTestTo || null
             });
             res.json(result);
         } catch (err) {
