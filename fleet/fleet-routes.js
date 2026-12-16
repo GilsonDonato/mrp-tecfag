@@ -2571,6 +2571,60 @@ module.exports = function registerFleetModule({
         });
     }));
 
+    // 3D. Diagnóstico ao Vivo da Antena Flespi (Channels, Logs TCP, Devices e Auto-Reativação de Stream)
+    router.get('/flespi/status', authenticateFleet, requireFleetManager, asyncSafe(async (req, res) => {
+        const settings = await getSettingsMap();
+        const flespiToken = resolveFlespiToken(settings);
+        if (!flespiToken) {
+            return res.status(400).json({ error: 'Token Flespi não configurado.' });
+        }
+        const headers = {
+            Authorization: `FlespiToken ${flespiToken}`,
+            'Content-Type': 'application/json'
+        };
+
+        const [chResp, devResp, strResp, chLogResp] = await Promise.all([
+            fetch('https://flespi.io/gw/channels/all?fields=id,name,protocol_name,uri,blocked,connections_count', { headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
+            fetch('https://flespi.io/gw/devices/all?fields=id,name,configuration,connected,blocked,telemetry', { headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
+            fetch('https://flespi.io/gw/streams/all?fields=id,name,enabled,blocked,configuration,queue_size', { headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
+            fetch('https://flespi.io/gw/channels/all/logs?count=25', { headers, signal: AbortSignal.timeout(6000) }).catch(() => null)
+        ]);
+
+        const channels = chResp && chResp.ok ? ((await chResp.json().catch(() => ({}))).result || []) : [];
+        const devices = devResp && devResp.ok ? ((await devResp.json().catch(() => ({}))).result || []) : [];
+        const streams = strResp && strResp.ok ? ((await strResp.json().catch(() => ({}))).result || []) : [];
+        const recentChannelLogs = chLogResp && chLogResp.ok ? ((await chLogResp.json().catch(() => ({}))).result || []) : [];
+
+        // Se algum Stream apontado p/ nosso webhook estiver desabilitado, reabilitar automaticamente se heal=1
+        const healedStreams = [];
+        if (req.query.heal === '1') {
+            for (const s of streams) {
+                const uri = s.configuration && s.configuration.uri ? String(s.configuration.uri) : '';
+                if (uri.includes('/api/fleet/webhook/telemetry/') && s.enabled === false) {
+                    const hResp = await fetch(`https://flespi.io/gw/streams/${s.id}`, {
+                        method: 'PUT',
+                        headers,
+                        body: JSON.stringify({ enabled: true }),
+                        signal: AbortSignal.timeout(5000)
+                    }).catch(() => null);
+                    if (hResp && hResp.ok) {
+                        s.enabled = true;
+                        healedStreams.push(s.id);
+                    }
+                }
+            }
+        }
+
+        res.json({
+            success: true,
+            channels,
+            devices,
+            streams,
+            healedStreams,
+            recentChannelLogs
+        });
+    }));
+
     // 4. CHECK-IN DE RETIRADA DO VEÍCULO (Motorista saindo com o carro)
     const checkoutFields = fleetUpload.fields([
         { name: 'photo_panel', maxCount: 1 },
