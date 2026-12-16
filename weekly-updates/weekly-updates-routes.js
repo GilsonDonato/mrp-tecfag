@@ -1,4 +1,8 @@
 const nodemailer = require('nodemailer');
+const fs = require('fs');
+const path = require('path');
+
+const HEADER_LOGO_PATH = path.join(__dirname, '..', 'media', 'tecfag_logo_white.png');
 
 /**
  * Módulo de Atualização Semanal Automática de Projetos & Cadastro Dinâmico de Vendedores
@@ -613,8 +617,15 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
      * Gera Assunto e HTML executivo de 1 Projeto Individual (100% blindado para encaminhamento direto ao cliente final:
      * zero menção a fornecedor, número de invoice/PO, código OEM/equipamento do fornecedor, navio/container ou notas internas)
      */
-    function buildProjectWeeklyEmailPayload(project, settings, { testRecipientEmail = null } = {}) {
+    function buildProjectWeeklyEmailPayload(project, settings, { testRecipientEmail = null, forBrowserPreview = false } = {}) {
         const brNow = getBrazilNowParts();
+        const hasHeaderLogo = fs.existsSync(HEADER_LOGO_PATH);
+        const logoSrc = forBrowserPreview ? '/media/tecfag_logo_white.png' : 'cid:tecfag_header_logo';
+        const headerLogoHtml = hasHeaderLogo
+            ? `<div style="margin-bottom: 12px;">
+                <img src="${logoSrc}" alt="Tecfag" width="142" height="34" style="width: 142px; height: 34px; display: block; border: 0; outline: none; text-decoration: none;" />
+            </div>`
+            : '';
         const fase = project.fase || 1;
         const primaryOrder = project.primary_order;
         const hasLogisticsOrder = (fase >= 3 && fase <= 5) || !!primaryOrder;
@@ -790,12 +801,13 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
         const html = `
             <div style="font-family: 'Segoe UI', Arial, Helvetica, sans-serif; background-color: #f1f5f9; padding: 24px 12px; color: #1e293b;">
                 <div style="max-width: 660px; margin: 0 auto; background-color: #ffffff; border-radius: 10px; border: 1px solid #cbd5e1; overflow: hidden; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);">
-                    <div style="background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); padding: 20px 24px; color: #ffffff; border-bottom: 4px solid ${accentColor};">
+                    <div style="background-color: #0f172a; background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%); padding: 20px 24px; color: #ffffff; border-bottom: 4px solid ${accentColor};">
                         <table width="100%" cellpadding="0" cellspacing="0">
                             <tr>
-                                <td>
+                                <td valign="top" style="padding-right: 12px;">
+                                    ${headerLogoHtml}
                                     <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #c4b5fd; font-weight: bold;">
-                                        Grupo Tecfag • Informativo de Acompanhamento de Projeto
+                                        Informativo de Acompanhamento de Projeto
                                     </div>
                                     <div style="font-size: 19px; font-weight: 800; margin-top: 4px; color: #ffffff;">
                                         ${escapeHtml(project.client)}
@@ -936,12 +948,18 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
         }
 
         try {
+            const hasLogoFile = fs.existsSync(HEADER_LOGO_PATH);
             await activeTransporter.sendMail({
-                from: process.env.EMAIL_FROM || `"Tecfag MRP II" <${process.env.SMTP_USER}>`,
+                from: process.env.EMAIL_FROM || `"Grupo Tecfag • Projetos" <${process.env.SMTP_USER}>`,
                 to: payload.toStr,
                 cc: payload.ccStr || undefined,
                 subject: payload.subject,
-                html: payload.html
+                html: payload.html,
+                attachments: hasLogoFile ? [{
+                    filename: 'logo_tecfag.png',
+                    path: HEADER_LOGO_PATH,
+                    cid: 'tecfag_header_logo'
+                }] : undefined
             });
 
             await dbRun(`
@@ -1418,11 +1436,12 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             const target = projects.find(p => p.code === req.params.code);
             if (!target) return res.status(404).json({ error: 'Projeto não encontrado.' });
 
-            const payload = buildProjectWeeklyEmailPayload(target, settings);
+            const payload = buildProjectWeeklyEmailPayload(target, settings, { forBrowserPreview: true });
             res.json({
                 code: target.code,
                 client: target.client,
                 fase: target.fase,
+                hasHeaderLogo: fs.existsSync(HEADER_LOGO_PATH),
                 eligible: isProjectEligibleForWeeklyUpdate(target, settings.include_phases_up_to || 8),
                 ...payload
             });
