@@ -435,6 +435,9 @@
             </button>
         </div>
 
+        <!-- ALERTA EDUCATIVO GLOBAL: DEVOLUÇÃO ESQUECIDA NO PÁTIO -->
+        <div id="forgotten-return-banner" style="display:none;background:rgba(239,68,68,0.18);border:2px solid #ef4444;border-radius:12px;padding:12px 13px;margin-bottom:14px;color:#fee2e2;font-size:0.79rem;line-height:1.45;box-shadow:0 0 20px rgba(239,68,68,0.22);"></div>
+
         <!-- TELA 1: SELEÇÃO RÁPIDA DOS 6 VEÍCULOS -->
         <div id="view-vehicles" style="display:none;">
             <div class="alert-box alert-blue" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
@@ -681,6 +684,8 @@
         let currentResolvedRoute = null;
         let myAdvancesList = [];
         let myPendingLock = null;
+        let myForgottenReturnLock = null;
+        let takeoverVehicleId = null;
         let companyPixKeyReturn = '';
         let _quoteTimer = null;
         let pendingExpensePhotos = {}; // advanceId -> Blob
@@ -1005,6 +1010,7 @@
                 travelParams = citiesData.travelParameters || {};
                 myAdvancesList = advData.advances || [];
                 myPendingLock = advData.pendingSettlementLock || null;
+                myForgottenReturnLock = meData.forgottenReturnLock || null;
                 companyPixKeyReturn = advData.companyPixKeyReturn || travelParams.company_pix_key_return || '';
                 publicDriversListCache = pubDrvData.drivers || [];
 
@@ -1012,6 +1018,7 @@
                 document.getElementById('driver-top-nav').style.display = 'grid';
                 document.getElementById('btn-logout').style.display = 'inline-flex';
                 document.getElementById('btn-goto-manager').style.display = currentUser.isManager ? 'inline-flex' : 'none';
+                renderForgottenReturnBanner();
 
                 const savedRealName = localStorage.getItem('tecfag_fleet_driver_name_' + currentUser.username) || '';
                 document.getElementById('hdr-user-label').textContent = savedRealName
@@ -1062,6 +1069,50 @@
             } catch (err) {
                 console.warn(err);
             }
+        }
+
+        function renderForgottenReturnBanner() {
+            const box = document.getElementById('forgotten-return-banner');
+            if (!box) return;
+            if (!myForgottenReturnLock) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+                return;
+            }
+            box.style.display = 'block';
+            box.innerHTML = `
+                <div style="font-weight:900;color:#fca5a5;margin-bottom:4px;">
+                    🚨 DEVOLUÇÃO ESQUECIDA NO PÁTIO (${escapeHtml(myForgottenReturnLock.plate)})
+                </div>
+                <div>
+                    O rastreador detectou que você estacionou <strong>${escapeHtml(myForgottenReturnLock.vehicle_name)}</strong> na sede às <strong>${escapeHtml(myForgottenReturnLock.arrived_br || '')}</strong> e esqueceu de finalizar o QR Code com as 3 fotos. Novas reservas ficam bloqueadas até regularizar!
+                </div>
+                <button type="button" onclick="jumpToForgottenReturnCheckin(${myForgottenReturnLock.vehicle_id})" style="margin-top:8px;width:100%;background:#ef4444;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-weight:900;font-size:0.8rem;cursor:pointer;">
+                    📸 Concluir Devolução de ${escapeHtml(myForgottenReturnLock.plate)} Agora ➔
+                </button>
+            `;
+        }
+
+        function jumpToForgottenReturnCheckin(vehId) {
+            activeMainTab = 'PATIO';
+            activeSubMode = 'CHECKIN';
+            takeoverVehicleId = null;
+            syncDriverNavStyles();
+            openVehicleDetail(vehId);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function startTakeoverInYard(vehId) {
+            takeoverVehicleId = vehId;
+            compressedPhotos = {};
+            openVehicleDetail(vehId);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelTakeoverInYard(vehId) {
+            takeoverVehicleId = null;
+            compressedPhotos = {};
+            openVehicleDetail(vehId);
         }
 
         function renderVehicleList() {
@@ -1187,16 +1238,19 @@
             }
 
             if (v.status === 'NO_PATIO') {
-                renderCheckoutForm(v, body);
+                takeoverVehicleId = null;
+                renderCheckoutForm(v, body, false);
+            } else if (takeoverVehicleId === v.id && v.can_takeover_in_yard) {
+                renderCheckoutForm(v, body, true);
             } else {
                 renderActiveTripActions(v, body);
             }
         }
 
         // ==========================================
-        // FORMULÁRIO 1: RETIRADA DO PÁTIO (COMO PEGOU)
+        // FORMULÁRIO 1: RETIRADA DO PÁTIO (COMO PEGOU) + PASSAGEM DE BASTÃO SEGURA
         // ==========================================
-        function renderCheckoutForm(v, container) {
+        function renderCheckoutForm(v, container, isTakeover = false) {
             const dp = currentUser.driverProfile || null;
             if (dp && dp.cnh_status === 'EXPIRED') {
                 const expBr = dp.cnh_expiry_date.split('-').reverse().join('/');
@@ -1276,9 +1330,21 @@
                 }
             }
 
+            const takeoverBannerHtml = isTakeover ? `
+                <div style="background:rgba(245,158,11,0.16);border:1.5px solid #f59e0b;border-radius:12px;padding:12px;margin-bottom:13px;color:#fef3c7;font-size:0.78rem;line-height:1.45;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+                        <strong style="color:#fde68a;">🤝 Passagem de Bastão no Pátio</strong>
+                        <button type="button" class="btn-sm" onclick="cancelTakeoverInYard(${v.id})" style="padding:3px 8px;font-size:0.7rem;">Voltar</button>
+                    </div>
+                    O motorista anterior (<strong>${escapeHtml(v.current_driver_name || v.current_driver_username)}</strong>) esqueceu de encerrar no QR Code. Ao registrar o <strong>KM atual do painel + 3 fotos ao vivo</strong> abaixo, o sistema encerrará a viagem dele automaticamente (anotando o esquecimento) e liberará a partida para você!
+                </div>
+            ` : '';
+
             container.innerHTML = `
                 <form class="panel-box" onsubmit="submitCheckout(event)">
-                    <h3 style="font-size:1rem;font-weight:900;color:#34d399;margin-bottom:12px;">🔑 Retirar Veículo (Como estou pegando)</h3>
+                    <input type="hidden" id="co-takeover-flag" value="${isTakeover ? '1' : '0'}">
+                    <h3 style="font-size:1rem;font-weight:900;color:#34d399;margin-bottom:12px;">${isTakeover ? '🤝 Assumir Veículo no Pátio (Passagem de Bastão)' : '🔑 Retirar Veículo (Como estou pegando)'}</h3>
+                    ${takeoverBannerHtml}
                     ${reservationBannerHtml}
                     ${cnhBadgeHtml}
                     ${knownNotesBanner}
@@ -1394,12 +1460,30 @@
             `;
 
             if (!isMine) {
+                const handoverHtml = v.can_takeover_in_yard ? `
+                    <div style="margin-top:12px;background:rgba(16,185,129,0.1);border:1.5px solid rgba(16,185,129,0.42);border-radius:11px;padding:12px;font-size:0.79rem;line-height:1.45;color:#d1fae5;">
+                        <div style="font-weight:900;color:#6ee7b7;margin-bottom:4px;">
+                            🤝 O carro já está estacionado aqui no pátio da Tecfag?
+                        </div>
+                        <div style="color:#cbd5e1;font-size:0.75rem;margin-bottom:9px;">
+                            ${v.active_forgotten_checkin_at
+                                ? `O GPS já confirmou que <strong>${escapeHtml(v.current_driver_name)}</strong> estacionou na sede e esqueceu de ler o QR Code.`
+                                : `Se <strong>${escapeHtml(v.current_driver_name)}</strong> já deixou o carro no pátio e esqueceu de dar baixa no QR Code, você não precisa ficar esperando:`}
+                            Toque abaixo para bater suas <strong>3 fotos de retirada + KM atual</strong> — o sistema encerra a viagem anterior automaticamente e destrava a partida para você!
+                        </div>
+                        <button type="button" class="btn-primary green" onclick="startTakeoverInYard(${v.id})" style="padding:11px 14px;font-size:0.84rem;">
+                            🤝 Sim, está no pátio — Assumir Veículo Agora
+                        </button>
+                    </div>
+                ` : `
+                    <p style="font-size:0.81rem;color:var(--muted);line-height:1.5;margin-top:8px;">
+                        ⚠️ Este veículo está atualmente em uso com <strong>${escapeHtml(v.current_driver_name)}</strong>${v.takeover_block_reason ? ` (${escapeHtml(v.takeover_block_reason)})` : ''}.
+                    </p>
+                `;
                 container.innerHTML = `
                     <div class="panel-box">
                         ${statusBanner}
-                        <p style="font-size:0.82rem;color:var(--muted);line-height:1.5;">
-                            ⚠️ Este veículo está atualmente sob responsabilidade de <strong>${v.current_driver_name}</strong>. Para você retirá-lo, peça para ${v.current_driver_name} concluir a devolução no celular dele (ou solicite baixa à gestão).
-                        </p>
+                        ${handoverHtml}
                     </div>
                 `;
                 return;
@@ -1784,6 +1868,9 @@
                 }));
                 fd.append('start_damage_reported', document.getElementById('co-has-damage').value);
                 fd.append('start_damage_notes', document.getElementById('co-damage-notes').value);
+                if (document.getElementById('co-takeover-flag')?.value === '1') {
+                    fd.append('takeover_forgotten', '1');
+                }
                 if (gps.lat !== null) { fd.append('lat', gps.lat); fd.append('lng', gps.lng); }
 
                 ['photo_panel', 'photo_front', 'photo_rear', 'photo_interior'].forEach(slot => {
@@ -1792,6 +1879,7 @@
 
                 const res = await apiFetch('/api/fleet/trips/checkout', { method: 'POST', body: fd });
                 showToast(res.message || 'Retirada registrada!');
+                takeoverVehicleId = null;
                 compressedPhotos = {};
                 await loadAppContext();
             } catch (err) {

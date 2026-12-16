@@ -635,6 +635,10 @@ module.exports = function registerFleetModule({
             fleetDb.run("ALTER TABLE fleet_reservations ADD COLUMN itinerary_json TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN dest_city TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN advance_id INTEGER", () => {});
+            fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN left_yard_at TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN yard_parked_since_at TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN gps_yard_arrival_at TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN forgotten_checkin_at TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN tank_liters REAL DEFAULT 44", () => {});
             fleetDb.run("ALTER TABLE fleet_fuel_logs ADD COLUMN payment_method TEXT DEFAULT 'POSTO_CONVENIADO_NOTINHA'", () => {});
 
@@ -736,6 +740,7 @@ module.exports = function registerFleetModule({
                 seedFleetDefaults();
                 runFleetMaintenance();
                 setInterval(runFleetMaintenance, 24 * 60 * 60 * 1000);
+                setInterval(() => { checkForgottenYardReturns().catch(() => {}); }, 2 * 60 * 1000);
             });
         });
 
@@ -1297,6 +1302,7 @@ module.exports = function registerFleetModule({
                 meal_dinner_brl: '50',
                 meal_breakfast_brl: '0',
                 settlement_lock_hours: '48',
+                forgotten_return_minutes: '20',
                 company_pix_key_return: '',
                 webhook_secret: crypto.randomBytes(12).toString('hex')
             };
@@ -1613,6 +1619,7 @@ module.exports = function registerFleetModule({
         let actualKm = adv.actual_trip_km;
         let actualOut = adv.actual_checkout_at;
         let actualIn = adv.actual_checkin_at;
+        let gpsArrivalFreezeNote = null;
 
         if (adv.trip_id) {
             const trip = await fGet('SELECT * FROM fleet_trips WHERE id = ?', [adv.trip_id]);
@@ -1620,7 +1627,21 @@ module.exports = function registerFleetModule({
                 actualOut = trip.checkout_at || actualOut;
                 if (trip.status === 'CLOSED') {
                     actualKm = trip.distance_km !== null && trip.distance_km !== undefined ? Number(trip.distance_km) : actualKm;
-                    actualIn = trip.checkin_at || actualIn;
+                    // Se o GPS 4G registrou o carro estacionando de chave desligada no pátio antes da baixa manual tardia,
+                    // usa o horário REAL do GPS no pátio para auditar refeições (evitando jantar indevido por esquecimento de QR Code!)
+                    if (trip.gps_yard_arrival_at && trip.checkin_at) {
+                        const diffMin = Math.round((new Date(trip.checkin_at).getTime() - new Date(trip.gps_yard_arrival_at).getTime()) / 60000);
+                        if (diffMin >= 20) {
+                            actualIn = trip.gps_yard_arrival_at;
+                            gpsArrivalFreezeNote = `📍 Horário real de chegada ao pátio congelado pelo GPS 4G (${formatIsoBr(trip.gps_yard_arrival_at)}); baixa no QR Code feita ${diffMin} min depois (${formatIsoBr(trip.checkin_at)}).`;
+                        } else {
+                            actualIn = trip.checkin_at || actualIn;
+                        }
+                    } else {
+                        actualIn = trip.gps_yard_arrival_at || trip.checkin_at || actualIn;
+                    }
+                } else if (trip.gps_yard_arrival_at && trip.forgotten_checkin_at) {
+                    actualIn = trip.gps_yard_arrival_at;
                 }
             }
         }
@@ -1629,6 +1650,7 @@ module.exports = function registerFleetModule({
         let auditedMeals = adv.audited_allowed_meals_brl;
         let auditedCeiling = adv.audited_ceiling_brl;
         const alerts = [];
+        if (gpsArrivalFreezeNote) alerts.push(gpsArrivalFreezeNote);
 
         if (actualOut && actualIn) {
             const veh = await fGet('SELECT * FROM fleet_vehicles WHERE id = ?', [adv.vehicle_id]);
@@ -1757,6 +1779,168 @@ module.exports = function registerFleetModule({
                 is_overdue_48h: isOverdue48h
             });
         });
+    }
+
+    // =========================================================================
+    // PROTEÇÃO EM 3 CAMADAS CONTRA ESQUECIMENTO DE QR CODE NA DEVOLUÇÃO NO PÁTIO:
+    // 1) 20 min estacionado na sede c/ ignição desligada -> Trava partida + Congela hora GPS + Alerta Gestão
+    // 2) Aviso educativo + bloqueio de nova reserva para o motorista esquecido até regularizar
+    // 3) Passagem de Bastão segura p/ próximo colega assumir no pátio c/ 3 fotos + KM atual sem ficar travado
+    // =========================================================================
+    async function checkForgottenYardReturns() {
+        try {
+            const settings = await getSettingsMap();
+            const tolMin = Math.max(5, parseFloat(settings.forgotten_return_minutes) || 20);
+            const cutoffMs = Date.now() - tolMin * 60 * 1000;
+
+            const candidates = await fAll(
+                `SELECT t.*, v.name AS veh_name, v.plate AS veh_plate, v.immobilizer_enabled,
+                        v.immobilizer_locked, v.tracker_imei, v.flespi_device_id, v.last_ignition, v.last_speed_kmh
+                 FROM fleet_trips t
+                 JOIN fleet_vehicles v ON t.vehicle_id = v.id
+                 WHERE t.status IN ('OPEN', 'OVERNIGHT_HOME')
+                   AND t.left_yard_at IS NOT NULL
+                   AND t.yard_parked_since_at IS NOT NULL
+                   AND t.forgotten_checkin_at IS NULL`
+            );
+
+            for (const row of candidates) {
+                if (Number(row.last_ignition) === 1 || Number(row.last_speed_kmh) > 2) continue;
+                const parkedMs = new Date(row.yard_parked_since_at).getTime();
+                if (isNaN(parkedMs) || parkedMs > cutoffMs) continue;
+
+                const nowIso = new Date().toISOString();
+                await fRun(
+                    `UPDATE fleet_trips SET
+                        forgotten_checkin_at = ?,
+                        gps_yard_arrival_at = COALESCE(gps_yard_arrival_at, ?)
+                     WHERE id = ?`,
+                    [nowIso, row.yard_parked_since_at, row.id]
+                );
+
+                // Camada 1A: Trava preventiva do Relé de Partida no pátio para o carro não dormir destravado
+                let lockSuffix = '';
+                if (Number(row.immobilizer_enabled) === 1) {
+                    const vehObj = await fGet('SELECT * FROM fleet_vehicles WHERE id = ?', [row.vehicle_id]);
+                    if (vehObj) {
+                        await sendVehicleImmobilizerCommand(vehObj, true, 'AUTO_TRAVA_ESQUECIMENTO_PATIO');
+                        lockSuffix = ' Partida bloqueada preventivamente no pátio.';
+                    }
+                }
+
+                // Camada 1B: Congelar o horário real no adiantamento financeiro (se houver)
+                const linkedAdv = await fGet('SELECT id FROM fleet_travel_advances WHERE trip_id = ? LIMIT 1', [row.id]);
+                if (linkedAdv) {
+                    await fRun(
+                        `UPDATE fleet_travel_advances SET actual_checkin_at = COALESCE(actual_checkin_at, ?), updated_at = ? WHERE id = ?`,
+                        [row.yard_parked_since_at, nowIso, linkedAdv.id]
+                    );
+                    await recomputeTravelAdvanceAudit(linkedAdv.id).catch(() => {});
+                }
+
+                // Camada 1C: Alerta visível para Patrícia e Diretoria
+                const existingAlert = await fGet(
+                    `SELECT id FROM fleet_alerts WHERE trip_id = ? AND alert_type = 'FORGOTTEN_YARD_CHECKIN' AND resolved = 0 LIMIT 1`,
+                    [row.id]
+                );
+                if (!existingAlert) {
+                    await fRun(
+                        `INSERT INTO fleet_alerts (vehicle_id, trip_id, plate, alert_type, severity, title, description, driver_name, created_at)
+                         VALUES (?, ?, ?, 'FORGOTTEN_YARD_CHECKIN', 'WARNING', ?, ?, ?, ?)`,
+                        [
+                            row.vehicle_id,
+                            row.id,
+                            row.veh_plate,
+                            `⚠️ Devolução Esquecida no Pátio (${row.veh_plate}) — ${row.driver_name}`,
+                            `${row.driver_name} estacionou ${row.veh_name} (${row.veh_plate}) na sede às ${formatIsoBr(row.yard_parked_since_at)} e desligou a chave há mais de ${Math.round(tolMin)} min sem ler o QR Code de devolução. Horário real congelado pelo GPS.${lockSuffix}`,
+                            row.driver_name,
+                            nowIso
+                        ]
+                    );
+                }
+            }
+        } catch (err) {
+            console.error('[FROTA FORGOTTEN RETURN SWEEP WARN]:', err.message);
+        }
+    }
+
+    async function getDriverForgottenReturnLock(driverUsername, driverName) {
+        const uname = String(driverUsername || '').toLowerCase().trim();
+        const dname = String(driverName || '').toUpperCase().trim();
+        const row = await fGet(
+            `SELECT t.id AS trip_id, t.vehicle_id, t.plate, t.vehicle_name, t.checkout_at,
+                    t.yard_parked_since_at, t.gps_yard_arrival_at, t.forgotten_checkin_at
+             FROM fleet_trips t
+             JOIN fleet_vehicles v ON v.current_trip_id = t.id
+             WHERE t.status IN ('OPEN', 'OVERNIGHT_HOME')
+               AND t.forgotten_checkin_at IS NOT NULL
+               AND (LOWER(t.driver_username) = ? OR (? != '' AND UPPER(t.driver_name) = ?))
+             ORDER BY t.id DESC LIMIT 1`,
+            [uname, dname, dname]
+        );
+        if (!row) return null;
+        const arrivedStr = formatIsoBr(row.gps_yard_arrival_at || row.yard_parked_since_at || row.forgotten_checkin_at);
+        return Object.assign({}, row, {
+            arrived_br: arrivedStr,
+            message: `🚨 Devolução Esquecida no Pátio: Você estacionou ${row.vehicle_name} (${row.plate}) na sede às ${arrivedStr} e esqueceu de finalizar o QR Code com as 3 fotos. Conclua a devolução agora na aba "🚗 Pátio" antes de fazer uma nova reserva!`
+        });
+    }
+
+    function evaluateVehicleTakeoverEligibility(veh, settings, callerLat = null, callerLng = null) {
+        if (!veh || !veh.current_trip_id) {
+            return { eligible: false, reason: 'not_in_use' };
+        }
+        const yardLat = parseFloat(settings && settings.yard_lat);
+        const yardLng = parseFloat(settings && settings.yard_lng);
+        const radius = parseFloat(settings && settings.yard_radius_meters) || 220;
+
+        // Se o rastreador 4G mandou telemetria recente (< 45 min), verificar se o carro está na rua ou no pátio
+        const hasRecent4G = veh.last_telemetry_at && (Date.now() - new Date(veh.last_telemetry_at).getTime() < 45 * 60 * 1000);
+        if (hasRecent4G && !isNaN(yardLat) && !isNaN(yardLng) && veh.last_lat && veh.last_lng) {
+            const distVeh = haversineMeters(yardLat, yardLng, parseFloat(veh.last_lat), parseFloat(veh.last_lng));
+            if (Number(veh.last_ignition) === 1 && Number(veh.last_speed_kmh) > 4) {
+                return {
+                    eligible: false,
+                    confirmedOnRoad: true,
+                    reason: 'O rastreador 4G indica que este veículo está em movimento com ignição ligada agora.'
+                };
+            }
+            if (distVeh !== null && distVeh > radius + 160) {
+                return {
+                    eligible: false,
+                    confirmedOnRoad: true,
+                    reason: `O GPS 4G indica que este veículo está fora do pátio da Tecfag (${(distVeh / 1000).toFixed(1)} km de distância).`
+                };
+            }
+            return { eligible: true, confirmedBy4GInYard: true };
+        }
+
+        // Se já foi marcado como esquecido no pátio pelo GPS, é 100% elegível para passagem de bastão
+        if (veh.active_forgotten_checkin_at || veh.active_yard_parked_since_at) {
+            return { eligible: true, confirmedBy4GInYard: true };
+        }
+
+        // Caso o rastreador 4G esteja em sleep ou offline: exigir que a viagem anterior tenha > 25 min
+        // e, se o celular do novo motorista informou GPS, que o celular esteja no pátio da Tecfag!
+        const checkoutAgeMin = veh.active_checkout_at
+            ? (Date.now() - new Date(veh.active_checkout_at).getTime()) / 60000
+            : 999;
+        if (checkoutAgeMin < 25) {
+            return {
+                eligible: false,
+                reason: 'Este veículo acabou de ser retirado há poucos minutos.'
+            };
+        }
+        if (callerLat !== null && callerLng !== null && !isNaN(yardLat) && !isNaN(yardLng)) {
+            const distCaller = haversineMeters(yardLat, yardLng, callerLat, callerLng);
+            if (distCaller !== null && distCaller > radius + 380) {
+                return {
+                    eligible: false,
+                    reason: 'Para assumir um veículo esquecido sem baixa, você precisa estar presencialmente no pátio da Tecfag ao lado do veículo.'
+                };
+            }
+        }
+        return { eligible: true, confirmedBy4GInYard: false };
     }
 
     async function runFleetMaintenance() {
@@ -2062,13 +2246,18 @@ module.exports = function registerFleetModule({
         );
         const disk = checkDiskSafetyBreaker();
         const cnhEval = drv ? computeCnhStatus(drv.cnh_expiry_date) : null;
+        const friendlyName = drv ? drv.full_name : getFriendlyUserName(req.user.username);
+        const forgottenReturnLock = await getDriverForgottenReturnLock(
+            drv ? (drv.mrp_username || drv.login_key) : req.user.username,
+            friendlyName
+        );
 
         res.json({
             success: true,
             user: {
                 username: req.user.username,
                 role: req.user.role,
-                friendlyName: drv ? drv.full_name : getFriendlyUserName(req.user.username),
+                friendlyName,
                 requiresDriverRealName: isGeneric,
                 isManager: isFleetManagerUser(req.user),
                 driverProfile: drv ? {
@@ -2084,6 +2273,7 @@ module.exports = function registerFleetModule({
                     department: drv.department
                 } : null
             },
+            forgottenReturnLock,
             activeProjects,
             diskStatus: {
                 breakerTripped: disk.breakerTripped,
@@ -2169,6 +2359,8 @@ module.exports = function registerFleetModule({
 
     // 2. Listar os 6 veículos com detalhes da viagem ativa + reservas próximas (para celular /motorista e painel /frota)
     router.get('/vehicles', authenticateFleet, asyncSafe(async (req, res) => {
+        await checkForgottenYardReturns();
+        const settings = await getSettingsMap();
         const vehicles = await fAll(
             `SELECT v.*,
                     t.checkout_at AS active_checkout_at,
@@ -2179,12 +2371,22 @@ module.exports = function registerFleetModule({
                     t.start_km AS active_start_km,
                     t.overnight_at AS active_overnight_at,
                     t.overnight_km AS active_overnight_km,
-                    t.overnight_notes AS active_overnight_notes
+                    t.overnight_notes AS active_overnight_notes,
+                    t.left_yard_at AS active_left_yard_at,
+                    t.yard_parked_since_at AS active_yard_parked_since_at,
+                    t.gps_yard_arrival_at AS active_gps_yard_arrival_at,
+                    t.forgotten_checkin_at AS active_forgotten_checkin_at
              FROM fleet_vehicles v
              LEFT JOIN fleet_trips t ON v.current_trip_id = t.id
              WHERE v.active = 1
              ORDER BY v.code ASC`
         );
+        vehicles.forEach(v => {
+            const tk = evaluateVehicleTakeoverEligibility(v, settings);
+            v.can_takeover_in_yard = Boolean(tk.eligible);
+            v.takeover_confirmed_by_4g = Boolean(tk.confirmedBy4GInYard);
+            v.takeover_block_reason = tk.eligible ? null : (tk.reason || null);
+        });
         await attachReservationsToVehicles(vehicles);
         res.json({ success: true, vehicles });
     }));
@@ -2389,10 +2591,24 @@ module.exports = function registerFleetModule({
         const {
             vehicle_id, driver_real_name, purpose_type, destination, os_number, project_code,
             start_km, start_fuel_level, start_cleanliness, start_checklist_json,
-            start_damage_reported, start_damage_notes, lat, lng
+            start_damage_reported, start_damage_notes, lat, lng, takeover_forgotten
         } = req.body;
 
-        const veh = await fGet('SELECT * FROM fleet_vehicles WHERE id = ? AND active = 1', [vehicle_id]);
+        const parsedLat = lat && !isNaN(parseFloat(lat)) ? parseFloat(lat) : null;
+        const parsedLng = lng && !isNaN(parseFloat(lng)) ? parseFloat(lng) : null;
+        const wantsTakeover = takeover_forgotten === '1' || takeover_forgotten === 1 || takeover_forgotten === true || takeover_forgotten === 'true';
+
+        const veh = await fGet(
+            `SELECT v.*,
+                    t.checkout_at AS active_checkout_at,
+                    t.yard_parked_since_at AS active_yard_parked_since_at,
+                    t.gps_yard_arrival_at AS active_gps_yard_arrival_at,
+                    t.forgotten_checkin_at AS active_forgotten_checkin_at
+             FROM fleet_vehicles v
+             LEFT JOIN fleet_trips t ON v.current_trip_id = t.id
+             WHERE v.id = ? AND v.active = 1`,
+            [vehicle_id]
+        );
         if (!veh) {
             cleanupUploadedFiles(req.files);
             return res.status(404).json({ error: 'Veículo não encontrado.' });
@@ -2401,11 +2617,26 @@ module.exports = function registerFleetModule({
             cleanupUploadedFiles(req.files);
             return res.status(400).json({ error: `Este veículo (${veh.plate}) está bloqueado em Manutenção.` });
         }
+
+        let prevForgottenTrip = null;
         if (veh.current_trip_id || veh.status === 'EM_USO' || veh.status === 'PERNOITE_CASA') {
-            cleanupUploadedFiles(req.files);
-            return res.status(409).json({
-                error: `Este veículo já consta em posse de ${veh.current_driver_name || veh.current_driver_username}. É necessário encerrar a viagem anterior primeiro.`
-            });
+            if (!wantsTakeover) {
+                cleanupUploadedFiles(req.files);
+                return res.status(409).json({
+                    error: `Este veículo já consta em posse de ${veh.current_driver_name || veh.current_driver_username}. Se o veículo já estiver estacionado no pátio da Tecfag, use a opção "Passagem de Bastão (Assumir no Pátio)".`
+                });
+            }
+            const settingsForTakeover = await getSettingsMap();
+            const tkEval = evaluateVehicleTakeoverEligibility(veh, settingsForTakeover, parsedLat, parsedLng);
+            if (!tkEval.eligible) {
+                cleanupUploadedFiles(req.files);
+                return res.status(409).json({
+                    error: tkEval.reason || `Não foi possível assumir o veículo automaticamente: ${veh.current_driver_name || 'o condutor anterior'} ainda consta em viagem ativa.`
+                });
+            }
+            if (veh.current_trip_id) {
+                prevForgottenTrip = await fGet('SELECT * FROM fleet_trips WHERE id = ? AND status != ?', [veh.current_trip_id, 'CLOSED']);
+            }
         }
 
         const kmNum = parseInt(start_km);
@@ -2495,9 +2726,71 @@ module.exports = function registerFleetModule({
         }
 
         const hasDamage = (start_damage_reported === '1' || start_damage_reported === 'true' || start_damage_reported === true) ? 1 : 0;
-        const parsedLat = lat && !isNaN(parseFloat(lat)) ? parseFloat(lat) : null;
-        const parsedLng = lng && !isNaN(parseFloat(lng)) ? parseFloat(lng) : null;
         const fuelLvl = start_fuel_level !== undefined ? parseInt(start_fuel_level) : veh.current_fuel_level;
+
+        // Camada 3: Se for Passagem de Bastão no pátio, encerrar automaticamente a viagem esquecida do motorista anterior
+        // usando o KM atual do painel + fotos tiradas pelo novo colega + horário real do GPS no pátio!
+        let handoverSuffix = '';
+        if (prevForgottenTrip) {
+            const prevEndKm = Math.max(kmNum, prevForgottenTrip.start_km || 0);
+            const prevDistKm = Math.max(0, prevEndKm - (prevForgottenTrip.start_km || 0));
+            const prevEffectiveCheckin = prevForgottenTrip.gps_yard_arrival_at || prevForgottenTrip.yard_parked_since_at || now;
+            const handoverTag = `[⚠️ DEVOLUÇÃO SEM QR CODE (ESQUECIMENTO): Encerrada automaticamente na Passagem de Bastão ao próximo condutor (${finalDriverName}) no pátio c/ KM ${prevEndKm.toLocaleString('pt-BR')}]`;
+            const mergedPrevNotes = prevForgottenTrip.manager_notes ? `${prevForgottenTrip.manager_notes} | ${handoverTag}` : handoverTag;
+
+            await fRun(
+                `UPDATE fleet_trips SET
+                    status = 'CLOSED',
+                    checkin_at = ?,
+                    end_km = ?,
+                    distance_km = ?,
+                    end_fuel_level = ?,
+                    end_photos_json = COALESCE(end_photos_json, ?),
+                    end_lat = COALESCE(end_lat, ?),
+                    end_lng = COALESCE(end_lng, ?),
+                    manager_notes = ?,
+                    closed_by_manager = ?
+                 WHERE id = ?`,
+                [
+                    prevEffectiveCheckin,
+                    prevEndKm,
+                    prevDistKm,
+                    isNaN(fuelLvl) ? 100 : fuelLvl,
+                    JSON.stringify(photos),
+                    parsedLat,
+                    parsedLng,
+                    mergedPrevNotes,
+                    `PASSAGEM_BASTAO:${finalDriverName}`,
+                    prevForgottenTrip.id
+                ]
+            );
+
+            await fRun(
+                `UPDATE fleet_alerts SET resolved = 1, resolved_by = ?, resolved_at = ?
+                 WHERE trip_id = ? AND alert_type = 'FORGOTTEN_YARD_CHECKIN' AND resolved = 0`,
+                [`PASSAGEM_BASTAO:${finalDriverName}`, now, prevForgottenTrip.id]
+            );
+
+            await fRun(
+                `INSERT INTO fleet_alerts (vehicle_id, trip_id, plate, alert_type, severity, title, description, driver_name, created_at)
+                 VALUES (?, ?, ?, 'FORGOTTEN_CHECKIN_HANDOVER', 'WARNING', ?, ?, ?, ?)`,
+                [
+                    veh.id,
+                    prevForgottenTrip.id,
+                    veh.plate,
+                    `⚠️ Esquecimento de QR Code na Entrega (${veh.plate}) — ${prevForgottenTrip.driver_name}`,
+                    `${prevForgottenTrip.driver_name} deixou ${veh.name} (${veh.plate}) no pátio sem fazer o Check-in no QR Code. A viagem dele foi encerrada automaticamente na retirada seguinte por ${finalDriverName} (KM painel: ${prevEndKm.toLocaleString('pt-BR')} km, ${prevDistKm.toLocaleString('pt-BR')} km rodados).`,
+                    prevForgottenTrip.driver_name,
+                    now
+                ]
+            );
+
+            const prevAdv = await fGet('SELECT id FROM fleet_travel_advances WHERE trip_id = ? LIMIT 1', [prevForgottenTrip.id]);
+            if (prevAdv) {
+                await recomputeTravelAdvanceAudit(prevAdv.id).catch(() => {});
+            }
+            handoverSuffix = ` (Viagem anterior de ${prevForgottenTrip.driver_name} encerrada por Passagem de Bastão).`;
+        }
 
         const insertRes = await fRun(
             `INSERT INTO fleet_trips (
@@ -2627,7 +2920,8 @@ module.exports = function registerFleetModule({
             success: true,
             trip_id: tripId,
             immobilizer: immobInfo,
-            message: `Boa viagem! ${veh.name} (${veh.plate}) vinculado a ${finalDriverName}.${immobSuffix}`
+            handover_closed_previous: Boolean(prevForgottenTrip),
+            message: `Boa viagem! ${veh.name} (${veh.plate}) vinculado a ${finalDriverName}.${immobSuffix}${handoverSuffix}`
         });
     }));
 
@@ -2902,6 +3196,12 @@ module.exports = function registerFleetModule({
             await recomputeTravelAdvanceAudit(linkedAdv.id);
         }
 
+        await fRun(
+            `UPDATE fleet_alerts SET resolved = 1, resolved_by = ?, resolved_at = ?
+             WHERE trip_id = ? AND alert_type = 'FORGOTTEN_YARD_CHECKIN' AND resolved = 0`,
+            [req.user.username, now, trip.id]
+        );
+
         let immobCheckin = null;
         let immobCheckinSuffix = '';
         if (vehAfter && Number(vehAfter.immobilizer_enabled) === 1) {
@@ -2960,6 +3260,12 @@ module.exports = function registerFleetModule({
         if (linkedForceAdv) {
             await recomputeTravelAdvanceAudit(linkedForceAdv.id);
         }
+
+        await fRun(
+            `UPDATE fleet_alerts SET resolved = 1, resolved_by = ?, resolved_at = ?
+             WHERE trip_id = ? AND alert_type = 'FORGOTTEN_YARD_CHECKIN' AND resolved = 0`,
+            [req.user.username, now, trip.id]
+        );
 
         let immobForce = null;
         if (veh && Number(veh.immobilizer_enabled) === 1) {
@@ -3177,6 +3483,7 @@ module.exports = function registerFleetModule({
 
     // 10. Dashboard consolidado para /frota (Gestor)
     router.get('/dashboard', authenticateFleet, requireFleetManager, asyncSafe(async (req, res) => {
+        await checkForgottenYardReturns();
         const vehicles = await fAll(
             `SELECT v.*,
                     t.checkout_at AS active_checkout_at,
@@ -3188,7 +3495,10 @@ module.exports = function registerFleetModule({
                     t.start_photos_json AS active_start_photos_json,
                     t.overnight_at AS active_overnight_at,
                     t.overnight_km AS active_overnight_km,
-                    t.overnight_photo_url AS active_overnight_photo_url
+                    t.overnight_photo_url AS active_overnight_photo_url,
+                    t.yard_parked_since_at AS active_yard_parked_since_at,
+                    t.gps_yard_arrival_at AS active_gps_yard_arrival_at,
+                    t.forgotten_checkin_at AS active_forgotten_checkin_at
              FROM fleet_vehicles v
              LEFT JOIN fleet_trips t ON v.current_trip_id = t.id
              WHERE v.active = 1
@@ -3453,6 +3763,19 @@ module.exports = function registerFleetModule({
         const finalDriverUsername = targetDrv
             ? (targetDrv.mrp_username || targetDrv.login_key)
             : req.user.username;
+
+        // Camada 2: Bloqueio educativo de nova reserva caso o motorista tenha deixado carro no pátio esquecendo de dar baixa no QR Code
+        if (!isResMgr) {
+            await checkForgottenYardReturns();
+            const forgottenLock = await getDriverForgottenReturnLock(finalDriverUsername, finalDriverName);
+            if (forgottenLock) {
+                return res.status(403).json({
+                    error: forgottenLock.message,
+                    forgotten_return_locked: true,
+                    forgotten_trip: forgottenLock
+                });
+            }
+        }
 
         const companionsArr = Array.isArray(companions)
             ? companions.map(c => String(c || '').trim()).filter(Boolean).slice(0, 6)
@@ -4780,6 +5103,49 @@ module.exports = function registerFleetModule({
                             recordedAt
                         ]
                     );
+                }
+            }
+        }
+
+        // Proteção contra Esquecimento de QR Code na Entrega (Viagem Ativa retornando ao Pátio Tecfag):
+        if (veh.current_trip_id && settings.yard_lat && settings.yard_lng) {
+            const distYardActive = haversineMeters(parseFloat(settings.yard_lat), parseFloat(settings.yard_lng), lat, lng);
+            const radiusActive = parseFloat(settings.yard_radius_meters) || 220;
+            if (distYardActive !== null) {
+                const activeTrip = await fGet(
+                    'SELECT id, left_yard_at, yard_parked_since_at, gps_yard_arrival_at, forgotten_checkin_at FROM fleet_trips WHERE id = ?',
+                    [veh.current_trip_id]
+                );
+                if (activeTrip) {
+                    if (distYardActive > radiusActive + 70) {
+                        // Carro saiu efetivamente da sede -> marca left_yard_at e limpa timer de estacionado no pátio
+                        if (!activeTrip.left_yard_at || activeTrip.yard_parked_since_at) {
+                            await fRun(
+                                `UPDATE fleet_trips SET
+                                    left_yard_at = COALESCE(left_yard_at, ?),
+                                    yard_parked_since_at = NULL
+                                 WHERE id = ?`,
+                                [recordedAt, activeTrip.id]
+                            );
+                        }
+                    } else if (activeTrip.left_yard_at && distYardActive <= radiusActive + 30) {
+                        // Carro JÁ tinha saído em viagem e está de volta dentro do pátio da sede!
+                        if (ignition === 0 && speedKmh < 2) {
+                            if (!activeTrip.yard_parked_since_at) {
+                                await fRun(
+                                    `UPDATE fleet_trips SET
+                                        yard_parked_since_at = ?,
+                                        gps_yard_arrival_at = COALESCE(gps_yard_arrival_at, ?)
+                                     WHERE id = ?`,
+                                    [recordedAt, recordedAt, activeTrip.id]
+                                );
+                            }
+                            await checkForgottenYardReturns();
+                        } else if (ignition === 1 && !activeTrip.forgotten_checkin_at && activeTrip.yard_parked_since_at) {
+                            // Só encostou rápido no pátio e ligou a chave de novo antes dos 20 min -> reinicia contagem
+                            await fRun('UPDATE fleet_trips SET yard_parked_since_at = NULL WHERE id = ?', [activeTrip.id]);
+                        }
+                    }
                 }
             }
         }

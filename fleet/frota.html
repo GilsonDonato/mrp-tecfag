@@ -1655,8 +1655,13 @@
                     badgeHtml = `<span class="badge b-green">🟢 Estacionado no Pátio</span>`;
                     possessionHtml = `<div style="font-size:0.8rem;color:var(--muted);">Disponível para retirada via QR Code no pátio.</div>`;
                 } else if (v.status === 'EM_USO') {
-                    badgeHtml = `<span class="badge b-blue">🔵 Em Uso • há ${elapsedSince(v.active_checkout_at)}</span>`;
+                    badgeHtml = v.active_forgotten_checkin_at
+                        ? `<span class="badge b-red">⚠️ No Pátio s/ QR Code (Esqueceu Baixa)</span>`
+                        : `<span class="badge b-blue">🔵 Em Uso • há ${elapsedSince(v.active_checkout_at)}</span>`;
                     const purpTitle = PURPOSE_NAMES[v.active_purpose_type] || v.active_purpose_type || '';
+                    const forgottenNotice = v.active_forgotten_checkin_at
+                        ? `<div style="margin-top:5px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);border-radius:7px;padding:5px 8px;font-size:0.73rem;color:#fecaca;font-weight:800;">⚠️ Estacionou na sede às ${fmtDt(v.active_gps_yard_arrival_at || v.active_yard_parked_since_at)} s/ finalizar QR Code${v.immobilizer_enabled ? ' (Partida travada)' : ''}.</div>`
+                        : '';
                     possessionHtml = `
                         <div style="background:rgba(14,165,233,0.09);border:1px solid rgba(14,165,233,0.32);border-radius:10px;padding:10px 12px;font-size:0.8rem;line-height:1.5;">
                             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -1669,6 +1674,7 @@
                             </div>
                             <div>🏢 <strong>Cliente / Destino:</strong> <span style="color:#f8fafc;font-weight:800;">${v.active_destination || '-'}</span> ${v.active_project_code ? `<code style="color:#c4b5fd;">[${v.active_project_code}]</code>` : ''}</div>
                             <div>🕒 <strong>Saída:</strong> ${fmtDt(v.active_checkout_at)} (${(v.active_start_km || 0).toLocaleString('pt-BR')} km)</div>
+                            ${forgottenNotice}
                         </div>
                     `;
                 } else if (v.status === 'PERNOITE_CASA') {
