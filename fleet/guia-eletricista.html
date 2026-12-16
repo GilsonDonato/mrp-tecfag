@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guia de Instalação Elétrica (A4) — Rastreador Teltonika FMC920 + Relé 7Tronic | Grupo Tecfag</title>
+    <link rel="icon" type="image/png" href="/media/tecfag_emblem.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, sans-serif; }
+        body {
+            background: #e2e8f0;
+            color: #0f172a;
+            padding: 18px 12px 36px;
+            line-height: 1.38;
+        }
+        .toolbar-no-print {
+            max-width: 860px;
+            margin: 0 auto 12px;
+            background: #0f172a;
+            color: #f8fafc;
+            padding: 11px 16px;
+            border-radius: 11px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+        }
+        .btn-bar {
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: #f8fafc;
+            padding: 7px 13px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-print {
+            background: #10b981;
+            border-color: #10b981;
+            color: #052e16;
+        }
+        .sheet {
+            max-width: 860px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+            overflow: hidden;
+        }
+        .sheet-header {
+            background: #0f172a;
+            color: #ffffff;
+            padding: 14px 22px;
+            border-bottom: 4px solid #dc2626;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+        }
+        .sheet-header h1 {
+            font-size: 1.05rem;
+            font-weight: 900;
+            letter-spacing: -0.2px;
+        }
+        .sheet-header p {
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            margin-top: 2px;
+        }
+        .meta-pill {
+            background: #1e293b;
+            border: 1px solid #334155;
+            padding: 6px 11px;
+            border-radius: 8px;
+            text-align: right;
+            font-size: 0.71rem;
+            color: #e2e8f0;
+            white-space: nowrap;
+        }
+        .sheet-body {
+            padding: 14px 22px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+        .danger-alert {
+            background: #fef2f2;
+            border: 1.5px solid #dc2626;
+            border-left: 6px solid #dc2626;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 0.77rem;
+            color: #7f1d1d;
+        }
+        .danger-alert strong { color: #991b1b; }
+
+        .two-cols {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 11px;
+        }
+        .box {
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 9px 11px;
+            background: #f8fafc;
+        }
+        .box h2 {
+            font-size: 0.8rem;
+            font-weight: 900;
+            color: #0f172a;
+            text-transform: uppercase;
+            border-bottom: 1.5px solid #cbd5e1;
+            padding-bottom: 4px;
+            margin-bottom: 7px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .wire-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 0.74rem;
+        }
+        .wire-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 7px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 5px 7px;
+        }
+        .dot {
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            margin-top: 2px;
+            border: 1px solid #475569;
+        }
+        .tag-lbl {
+            background: #0f172a;
+            color: #f8fafc;
+            font-weight: 900;
+            font-size: 0.67rem;
+            padding: 1px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .diagram-box {
+            border: 1.5px solid #94a3b8;
+            border-radius: 8px;
+            padding: 8px 12px;
+            background: #ffffff;
+        }
+        .diagram-title {
+            font-size: 0.75rem;
+            font-weight: 900;
+            color: #0f172a;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.73rem;
+        }
+        th, td {
+            border: 1px solid #94a3b8;
+            padding: 5px 7px;
+            text-align: left;
+        }
+        th {
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 0.69rem;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+        tr:nth-child(even) td { background: #f8fafc; }
+        .plate-badge {
+            font-family: monospace;
+            font-size: 0.82rem;
+            font-weight: 900;
+            background: #e2e8f0;
+            padding: 1px 6px;
+            border-radius: 4px;
+            border: 1px solid #64748b;
+        }
+        .imei-code {
+            font-family: monospace;
+            font-size: 0.8rem;
+            font-weight: 900;
+            color: #0f172a;
+            letter-spacing: 0.3px;
+        }
+        .chk-sq {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 1.5px solid #0f172a;
+            border-radius: 2px;
+            vertical-align: middle;
+            margin-right: 4px;
+        }
+
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 11px;
+        }
+        .mini-steps {
+            font-size: 0.73rem;
+            padding-left: 16px;
+            color: #1e293b;
+        }
+        .mini-steps li { margin-bottom: 3px; }
+
+        @page {
+            size: A4 portrait;
+            margin: 8mm;
+        }
+        @media print {
+            body { background: #fff; padding: 0; }
+            .toolbar-no-print { display: none !important; }
+            .sheet { box-shadow: none; border: none; max-width: 100%; border-radius: 0; }
+            .sheet-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            th, .tag-lbl, .danger-alert, .dot, .plate-badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+        @media (max-width: 680px) {
+            .two-cols, .bottom-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar-no-print">
+        <div style="font-size:0.84rem;font-weight:800;">
+            ⚡ Folha A4 Oficial para o Eletricista Automotivo — Frota Grupo Tecfag (6 Veículos)
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="/frota" class="btn-bar">← Painel de Frota</a>
+            <button type="button" class="btn-bar btn-print" onclick="window.print()">🖨️ Imprimir Folha A4 / Salvar PDF</button>
+        </div>
+    </div>
+
+    <div class="sheet">
+        <div class="sheet-header">
+            <div>
+                <h1>GUIA DE INSTALAÇÃO ELÉTRICA — RASTREADOR 4G &amp; BLOQUEIO DE PARTIDA</h1>
+                <p>Equipamentos: <strong>Teltonika FMC920 4G</strong> + <strong>Kit Relé 7Tronic 12V 5 Pinos 40A</strong> (c/ Diodo &amp; Fusível 25A)</p>
+            </div>
+            <div class="meta-pill">
+                <strong>GRUPO TECFAG</strong><br>
+                Frota Bauru/SP • 6 Veículos
+            </div>
+        </div>
+
+        <div class="sheet-body">
+            <div class="danger-alert">
+                <strong>⚠️ REGRA DE SEGURANÇA OBRIGATÓRIA (CORTE SOMENTE NO MOTOR DE PARTIDA / LINHA 50):</strong><br>
+                Interromper <strong>EXCLUSIVAMENTE o fio de acionamento do automático do Motor de Partida (Linha 50 — pós-comutador da chave)</strong> usando os cabos <strong>COM</strong> e <strong>NF (Normalmente Fechado)</strong> do relé. <strong>PROIBIDO cortar bomba de combustível, bobina ou ignição geral</strong> (o veículo jamais deve apagar em movimento).
+            </div>
+
+            <div class="two-cols">
+                <!-- COLUNA 1: CHICOTE TELTONIKA FMC920 -->
+                <div class="box">
+                    <h2><span>1. Chicote Rastreador Teltonika FMC920</span> <span style="font-size:0.68rem;color:#475569;">5 Fios</span></h2>
+                    <ul class="wire-list">
+                        <li>
+                            <span class="dot" style="background:#dc2626;border-color:#991b1b;"></span>
+                            <div><strong>VERMELHO (VCC +):</strong> Ligar no <strong>+12V Permanente</strong> (direto bateria, mantendo o porta-fusível 3A do chicote).</div>
+                        </li>
+                        <li>
+                            <span class="dot" style="background:#0f172a;"></span>
+                            <div><strong>PRETO (GND −):</strong> Ligar em <strong>Terra / Negativo firme</strong> na lataria/chassi metálico.</div>
+                        </li>
+                        <li>
+                            <span class="dot" style="background:#facc15;border-color:#a16207;"></span>
+                            <div><strong>AMARELO (DIN 1 — Ignição):</strong> Ligar no <strong>Pós-Chave (Linha 15)</strong> (+12V apenas com painel ligado).</div>
+                        </li>
+                        <li>
+                            <span class="dot" style="background:#ffffff;border:1.5px solid #0f172a;"></span>
+                            <div><strong>BRANCO (DOUT 1 — Bloqueio):</strong> Ligar no cabo <strong>Negativo (−)</strong> do Relé 7Tronic <em>(manda pulso terra p/ bloquear)</em>.</div>
+                        </li>
+                        <li>
+                            <span class="dot" style="background:#94a3b8;"></span>
+                            <div><strong>CINZA (AIN 1):</strong> <em>Não utilizar</em> — isolar a ponta com fita isolante.</div>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- COLUNA 2: CHICOTE RELÉ 7TRONIC 5 PINOS -->
+                <div class="box">
+                    <h2><span>2. Kit Relé 7Tronic 12V 40A (7T-RL12/24V)</span> <span style="font-size:0.68rem;color:#475569;">Etiquetas</span></h2>
+                    <ul class="wire-list">
+                        <li>
+                            <span class="tag-lbl">Positivo (+)</span>
+                            <div>Ligar no <strong>Pós-Chave (Linha 15)</strong> — <em>NÃO ligar no 12V direto! No pós-chave o relé consome <strong>0 mA</strong> com o carro parado!</em></div>
+                        </li>
+                        <li>
+                            <span class="tag-lbl">Negativo (−)</span>
+                            <div>Ligar direto no <strong>Fio BRANCO (DOUT 1)</strong> do rastreador Teltonika FMC920.</div>
+                        </li>
+                        <li>
+                            <span class="tag-lbl">Comum (COM)</span>
+                            <div><em>(Cabo c/ Fusível 25A)</em> Ligar na <strong>Ponta 1 do fio cortado da Partida (lado Comutador da Chave)</strong>.</div>
+                        </li>
+                        <li>
+                            <span class="tag-lbl">Norm. Fechado (NF)</span>
+                            <div>Ligar na <strong>Ponta 2 do fio cortado da Partida (lado Motor de Arranque / Linha 50)</strong>.</div>
+                        </li>
+                        <li>
+                            <span class="tag-lbl" style="background:#64748b;">Norm. Aberto (NA)</span>
+                            <div><em>Não utilizar</em> — dobrar e isolar bem a ponta com fita isolante.</div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- ESQUEMA VISUAL RÁPIDO -->
+            <div class="diagram-box">
+                <div class="diagram-title">
+                    <span>3. Esquema Resumido de Ligação do Bloqueio de Partida (Consumo Zero Estacionado)</span>
+                    <span style="font-size:0.68rem;color:#15803d;font-weight:800;">✔ Modo Fail-Safe (NF 30 ↔ 87a)</span>
+                </div>
+                <svg viewBox="0 0 800 112" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Caixa Chave Ignição -->
+                    <rect x="8" y="10" width="175" height="92" rx="7" fill="#f8fafc" stroke="#334155" stroke-width="1.6"/>
+                    <text x="95" y="29" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">COMUTADOR DE IGNIÇÃO</text>
+                    <text x="20" y="53" font-size="10.5" font-weight="700" fill="#b45309">● Pós-Chave (Linha 15)</text>
+                    <text x="20" y="83" font-size="10.5" font-weight="800" fill="#b91c1c">✂ Fio Partida (Linha 50)</text>
+
+                    <!-- Caixa Relé 7Tronic -->
+                    <rect x="290" y="8" width="225" height="96" rx="7" fill="#0f172a" stroke="#0f172a" stroke-width="1.6"/>
+                    <text x="402" y="26" text-anchor="middle" font-size="11.5" font-weight="900" fill="#38bdf8">RELÉ 7TRONIC 12V 40A (5 PINOS)</text>
+                    <text x="304" y="48" font-size="10.5" font-weight="700" fill="#fde047">[+] Bobina Positivo (Pino 86)</text>
+                    <text x="304" y="66" font-size="10.5" font-weight="700" fill="#ffffff">[−] Bobina Negativo (Pino 85)</text>
+                    <text x="304" y="88" font-size="10.5" font-weight="800" fill="#4ade80">[COM 25A] ──(NF 87a)──▶ [NF]</text>
+
+                    <!-- Caixa Teltonika / Motor de Partida -->
+                    <rect x="605" y="8" width="187" height="44" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+                    <text x="698" y="25" text-anchor="middle" font-size="10.8" font-weight="900" fill="#1e3a8a">TELTONIKA FMC920</text>
+                    <text x="698" y="41" text-anchor="middle" font-size="9.8" font-weight="700" fill="#1e293b">Fio BRANCO (DOUT 1) + AMARELO</text>
+
+                    <rect x="605" y="62" width="187" height="42" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+                    <text x="698" y="81" text-anchor="middle" font-size="11" font-weight="900" fill="#991b1b">MOTOR DE PARTIDA</text>
+                    <text x="698" y="95" text-anchor="middle" font-size="9.5" font-weight="700" fill="#7f1d1d">(Automático do Arranque)</text>
+
+                    <!-- Linhas de Conexão -->
+                    <!-- Pós-chave -> Bobina (+) e Fio Amarelo -->
+                    <line x1="183" y1="49" x2="290" y2="45" stroke="#eab308" stroke-width="2.4"/>
+                    <path d="M 235 47 L 235 4 L 585 4 L 585 24 L 605 24" fill="none" stroke="#eab308" stroke-width="2" stroke-dasharray="4,2"/>
+                    <!-- Fio Branco DOUT1 -> Bobina (-) -->
+                    <path d="M 605 38 L 545 38 L 545 63 L 515 63" fill="none" stroke="#334155" stroke-width="2.3"/>
+                    <!-- Linha 50 Chave -> COM -->
+                    <line x1="183" y1="81" x2="290" y2="85" stroke="#dc2626" stroke-width="2.8"/>
+                    <!-- NF -> Motor de Partida -->
+                    <line x1="515" y1="85" x2="605" y2="83" stroke="#16a34a" stroke-width="2.8"/>
+                </svg>
+            </div>
+
+            <!-- TABELA OFICIAL PLACA x IMEI (NÃO MISTURAR!) -->
+            <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:6px;">
+                    <strong style="font-size:0.8rem;text-transform:uppercase;color:#0f172a;">4. Mapa Obrigatório Veículo × Placa × IMEI (⚠️ Não Inverter as Caixinhas entre os Carros!)</strong>
+                    <span style="font-size:0.7rem;color:#b91c1c;font-weight:800;">Conferir o IMEI impresso na etiqueta do aparelho antes de fechar o painel!</span>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:9%;">Frota</th>
+                            <th style="width:22%;">Veículo</th>
+                            <th style="width:12%;">Placa</th>
+                            <th style="width:21%;">IMEI do Teltonika FMC920</th>
+                            <th style="width:20%;">Linha M2M Claro</th>
+                            <th style="width:16%;">Check de Bancada</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>VEIC-01</strong></td>
+                            <td>Renault Kwid</td>
+                            <td><span class="plate-badge">UPC3J60</span></td>
+                            <td><span class="imei-code">868018074176275</span></td>
+                            <td>(14) 99137-5128</td>
+                            <td><span class="chk-sq"></span>GPS &nbsp;<span class="chk-sq"></span>Relé</td>
+                        </tr>
+                        <tr>
+                            <td><strong>VEIC-02</strong></td>
+                            <td>Renault Kwid</td>
+                            <td><span class="plate-badge">UPT3A27</span></td>
+                            <td><span class="imei-code">868018074175913</span></td>
+                            <td>(14) 99137-2038</td>
+                            <td><span class="chk-sq"></span>GPS &nbsp;<span class="chk-sq"></span>Relé</td>
+                        </tr>
+                        <tr>
+                            <td><strong>VEIC-03</strong></td>
+                            <td>VW Saveiro</td>
+                            <td><span class="plate-badge">TKQ9C96</span></td>
+                            <td><span class="imei-code">868018074174098</span></td>
+                            <td>(14) 99140-1830</td>
+                            <td><span class="chk-sq"></span>GPS &nbsp;<span class="chk-sq"></span>Relé</td>
+                        </tr>
+                        <tr>
+                            <td><strong>VEIC-04</strong></td>
+                            <td>Peugeot 406</td>
+                            <td><span class="plate-badge">AWN9J36</span></td>
+                            <td><span class="imei-code">868018076370611</span></td>
+                            <td>(14) 99136-1606</td>
+                            <td><span class="chk-sq"></span>GPS &nbsp;<span class="chk-sq"></span>Relé</td>
+                        </tr>
+                        <tr>
+                            <td><strong>VEIC-05</strong></td>
+                            <td>Fiat Ducato Van <em>(Diesel)</em></td>
+                            <td><span class="plate-badge">QPW3F45</span></td>
+                            <td><span class="imei-code">868018074176564</span></td>
+                            <td>(14) 99138-2055</td>
+                            <td><span class="chk-sq"></span>GPS &nbsp;<span class="chk-sq"></span>Relé</td>
+                        </tr>
+                        <tr>
+                            <td><strong>VEIC-06</strong></td>
+                            <td>Chevrolet Montana</td>
+                            <td><span class="plate-badge">STC0C51</span></td>
+                            <td><span class="imei-code">868018074174494</span></td>
+                            <td>(14) 99137-7076</td>
+                            <td><span class="chk-sq"></span>GPS &nbsp;<span class="chk-sq"></span>Relé</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- POSICIONAMENTO & TESTE FINAL -->
+            <div class="bottom-grid">
+                <div class="box">
+                    <h2><span>5. Posição da Antena &amp; Acabamento</span></h2>
+                    <ol class="mini-steps">
+                        <li>Alojar o módulo oculto sob o painel com o <strong>lado do logotipo Teltonika virado para cima</strong> (apontando para o para-brisa/céu).</li>
+                        <li><strong>Não deixar chapa de aço/metal colada por cima</strong> do rastreador (plástico não bloqueia o sinal GPS/4G).</li>
+                        <li>Prender firme com <strong>cinta plástica (enforca-gato)</strong> sem folga para não gerar falso alerta de vibração/reboque.</li>
+                        <li>Soldar ou crimpar bem as emendas da Linha 50 com fita isolante de alta fusão / antichama.</li>
+                    </ol>
+                </div>
+
+                <div class="box">
+                    <h2><span>6. Teste de 30s antes de fechar o painel</span></h2>
+                    <ol class="mini-steps">
+                        <li><strong>Ignição:</strong> Ligar meia-chave e confirmar no painel <code>/frota</code> (aba Mapa 4G) se o carro ficou <em>Online / Ignição Ligada</em>.</li>
+                        <li><strong>Teste Bloqueado:</strong> No <code>/frota</code>, ativar o bloqueio do carro e clicar em <strong>🔒 Travar Partida</strong>. Girar a chave: o painel acende, o relé estala e <strong>o arranque NÃO gira</strong>.</li>
+                        <li><strong>Teste Liberado:</strong> Clicar em <strong>🔓 Liberar Partida</strong> (ou ler o QR Code). Girar a chave: <strong>partida normal imediata!</strong></li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

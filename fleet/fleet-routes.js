@@ -1875,6 +1875,11 @@ module.exports = function registerFleetModule({
         res.sendFile(path.join(__dirname, 'manual-frota.html'));
     });
 
+    app.get(['/guia-eletricista', '/frota/guia-eletricista'], (req, res) => {
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.sendFile(path.join(__dirname, 'guia-eletricista.html'));
+    });
+
     app.get('/fleet-manifest.json', (req, res) => {
         res.json({
             name: 'Tecfag Frota & Reservas',
