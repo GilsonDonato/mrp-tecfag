@@ -275,36 +275,165 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
     }
 
     const PHASE_LABELS = {
-        1: 'Fase 1: Viabilidade Técnica (Engenharia)',
-        2: 'Fase 2: Pedido Fechado (Comercial & Contrato)',
-        3: 'Fase 3: Proforma, Câmbio & PO Internacional',
-        4: 'Fase 4: Fabricação Internacional & Embarque',
-        5: 'Fase 5: Trânsito Marítimo / Desembaraço / EADI',
-        6: 'Fase 6: Oficina, Setup & Testes (FAT/SAT)',
-        7: 'Fase 7: Faturamento & Entrega ao Cliente',
-        8: 'Fase 8: Entregue & Concluído (Pós-Venda)'
+        1: 'Etapa 1: Engenharia de Aplicação & Escopo Técnico',
+        2: 'Etapa 2: Formalização do Pedido & Alinhamento Técnico',
+        3: 'Etapa 3: Planejamento & Programação Fabril',
+        4: 'Etapa 4: Fabricação & Montagem Industrial',
+        5: 'Etapa 5: Logística Internacional & Nacionalização',
+        6: 'Etapa 6: Centro Técnico Tecfag (Inspeção, Setup & Testes)',
+        7: 'Etapa 7: Faturamento & Programação de Expedição',
+        8: 'Etapa 8: Equipamento Entregue & Pós-Venda Tecfag'
     };
 
     const PHASE_SHORT_LABELS = {
-        1: '1. Viabilidade Técnica',
-        2: '2. Pedido Fechado',
-        3: '3. Proforma & Câmbio',
-        4: '4. Em Fabricação / Embarque',
-        5: '5. Em Trânsito / Porto / EADI',
-        6: '6. Oficina & SAT',
-        7: '7. Faturamento & Entrega',
-        8: '8. Concluído & Entregue'
+        1: '1. Engenharia & Escopo',
+        2: '2. Pedido Confirmado',
+        3: '3. Programação Fabril',
+        4: '4. Em Fabricação',
+        5: '5. Em Trânsito & Nacionalização',
+        6: '6. Centro Técnico & Testes',
+        7: '7. Faturamento & Expedição',
+        8: '8. Projeto Entregue'
     };
 
-    const IMPORT_STAGE_LABELS = {
-        'PO_EMITIDA': '1. Proforma / PO Emitida',
-        'EM_FABRICACAO': '2. Em Fabricação no Exterior',
-        'PACKING_LIST_EMBARQUE': '3. Packing List & Pronto p/ Embarque',
-        'NO_NAVIO': '4. No Navio (Em Trânsito)',
-        'NO_PORTO_DESEMBARACO': '5. No Porto / Desembaraço Aduaneiro',
-        'ENTREPOSTADO_EADI': '6. No Porto Seco (EADI Bauru)',
-        'DOCA_GALPAO': '7. Recebido na Doca Tecfag'
+    const CLIENT_SAFE_STAGE_LABELS = {
+        'PO_EMITIDA': 'Programação Fabril Confirmada',
+        'EM_FABRICACAO': 'Em Fabricação & Montagem Industrial',
+        'PACKING_LIST_EMBARQUE': 'Inspeção Final concluída • Preparação de Embarque',
+        'NO_NAVIO': 'Em Trânsito Logístico',
+        'NO_PORTO_DESEMBARACO': 'Em Processo de Desembaraço & Liberação Aduaneira',
+        'ENTREPOSTADO_EADI': 'Em Nacionalização & Programação para o Centro Técnico',
+        'DOCA_GALPAO': 'Recebido no Centro Técnico Tecfag'
     };
+    const IMPORT_STAGE_LABELS = CLIENT_SAFE_STAGE_LABELS;
+
+    const CLIENT_SAFE_STAGE_NARRATIVES = {
+        1: 'O projeto encontra-se em análise pela Engenharia de Aplicação da Tecfag para dimensionamento técnico e validação completa dos parâmetros operacionais.',
+        2: 'O pedido encontra-se em etapa de alinhamento documental e confirmação dos requisitos técnicos da instalação do cliente para liberação da programação fabril.',
+        'PO_EMITIDA': 'O projeto já está registrado e confirmado na programação industrial para início do ciclo de manufatura dos equipamentos.',
+        'EM_FABRICACAO': 'Os equipamentos encontram-se em etapa de fabricação industrial, montagem eletromecânica e preparação para os testes operacionais de fábrica (FAT).',
+        'PACKING_LIST_EMBARQUE': 'A fabricação dos equipamentos foi concluída, encontrando-se atualmente em etapa de embalagem industrial e preparação logística para embarque.',
+        'NO_NAVIO': 'Os equipamentos já foram embarcados e seguem em trânsito logístico dentro do fluxo programado rumo à unidade da Tecfag.',
+        'NO_PORTO_DESEMBARACO': 'A carga já chegou ao Brasil e encontra-se em processo regular de desembaraço e liberação para transferência ao Centro Técnico da Tecfag.',
+        'ENTREPOSTADO_EADI': 'Os equipamentos já estão em território nacional, cumprindo etapa final de nacionalização para ingresso no Centro Técnico da Tecfag.',
+        'DOCA_GALPAO': 'Os equipamentos já foram recebidos na unidade da Tecfag e seguem para inspeção física, adequação elétrica e testes operacionais.',
+        6: 'Os equipamentos encontram-se no Centro Técnico da Tecfag passando por inspeção de qualidade, adequação de setup e testes operacionais (FAT/SAT).',
+        7: 'Os equipamentos já foram aprovados tecnicamente e encontram-se em etapa final de faturamento e programação de expedição/entrega ao cliente.',
+        8: 'Equipamentos expedidos e entregues ao cliente, com suporte ativo da equipe de Engenharia e Pós-Venda do Grupo Tecfag.'
+    };
+
+    const SEGMENT_FRIENDLY_PORTUGUESE = {
+        'MISTURADORES': 'Sistema Industrial de Mistura e Processamento',
+        'ENCAPSULADORAS': 'Equipamento Industrial de Encapsulamento',
+        'GOMAS': 'Linha Industrial para Fabricação de Gomas',
+        'DOSAGEM_SEMIAUTOMATICA': 'Sistema de Dosagem Industrial',
+        'DOSAGEM_EMPACOTAMENTO': 'Sistema Automático de Dosagem e Empacotamento',
+        'ENVASE': 'Linha Automática de Envase Industrial',
+        'FECHAMENTO_TAMPAGEM': 'Sistema Automático de Fechamento e Tampagem',
+        'VACUO_TERMOFORMADORAS': 'Sistema Industrial de Selagem a Vácuo / Termoformagem',
+        'ROTULADORAS': 'Sistema Automático de Rotulagem Industrial',
+        'TERMOENCOLHIVEL': 'Sistema Industrial de Embalagem Termoencolhível',
+        'FINAL_LINHA': 'Sistema Automatizado de Final de Linha & Paletização',
+        'PROJETOS_ESPECIAIS': 'Projeto Especial de Automação Industrial Tecfag',
+        'SELADORAS_CONTINUAS': 'Sistema Industrial de Selagem Contínua'
+    };
+
+    /**
+     * Remove qualquer menção a fabricantes externos, invoices, POs ou códigos OEM estrangeiros
+     * mantendo apenas descrições comerciais em português e códigos ERP internos Tecfag (PA...)
+     */
+    function sanitizeClientFacingText(raw) {
+        if (!raw) return '';
+        let s = String(raw);
+
+        // Remove nomes de fabricantes/cidades/termos de exportação conhecidos
+        s = s.replace(/\b(brother|hualian|shengwei|wenzhou|urban|ningbo|july|vgopack|foshan|guangdong|zhejiang|ruian|shanghai|qingdao|jiangsu|headly|royal|yuyao|china[-\s]*base|machinery|group\s*co\.?|co\.?,?\s*ltd\.?|foreign\s*trade)\b/gi, '');
+
+        // Remove prefixos típicos de Invoice / PO / códigos OEM de fornecedores (mantendo códigos ERP Tecfag PA... e marcas próprias Tecfag)
+        s = s.replace(/\b(PO-[A-Z0-9-]+|PI-[A-Z0-9-]+|BIT\d+[A-Z0-9-]*|HL\d+[A-Z0-9-]*|BRTC\d+[A-Z0-9-]*|U02B[A-Z0-9-]*|DXDZ[A-Z0-9-]*|HZGY[A-Z0-9-]*|HZGG[A-Z0-9-]*|DZB-[A-Z0-9-]*|AFPP\d+[A-Z0-9-]*|SW\d{3,}[A-Z0-9-]*|KR\s*\d+\s*R\d+[A-Z0-9-]*|HPR-\d+[A-Z0-9/-]*|BRF-\d+[A-Z0-9-]*|ACP\d+[A-Z0-9-]*|ATB\d+[A-Z0-9-]*|DPP\d+[A-Z0-9-]*|ZPT-\d+[A-Z0-9-]*|VH-\d+[A-Z0-9-]*)\b/gi, '');
+
+        // Limpa separadores órfãos e múltiplos espaços
+        s = s.replace(/\(\s*\)/g, '')
+            .replace(/^\s*[-–—/+•|,:]+\s*/g, '')
+            .replace(/\s*[-–—/+•|,:]+\s*$/g, '')
+            .replace(/(\s*[-–—/+•|]\s*){2,}/g, ' — ')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+
+        return s;
+    }
+
+    /**
+     * Constrói a descrição do Escopo / Equipamento 100% segura para o cliente final:
+     * - Nunca usa itens da Proforma/Invoice do fornecedor (import_items)
+     * - Prioriza título comercial em português (project_name higienizado / proposta comercial Tecfag / segmento técnico)
+     * - Exibe apenas códigos internos oficiais do ERP Tecfag (iniciados por PA...) quando existirem
+     */
+    function buildClientSafeEquipmentScope(project) {
+        const rawSkuStr = [
+            project.sku || '',
+            ...(Array.isArray(project.machines_parsed) ? project.machines_parsed.map(m => m.sku || '') : [])
+        ].join(' ');
+
+        // Extrair apenas códigos oficiais do ERP brasileiro da Tecfag (ex: PAMQCCAU019, PAMQFPAU055, PAPCPDPD268, PAACSLAU146)
+        const tecfagErpCodes = Array.from(new Set(
+            (rawSkuStr.match(/\bPA[A-Z]{2,6}\d{3,6}\b/gi) || []).map(c => c.toUpperCase())
+        ));
+
+        // 1. Tentar project_name higienizado (se tiver texto descritivo real em português)
+        let cleanTitle = sanitizeClientFacingText(project.project_name || '');
+        const hasDescriptiveWords = cleanTitle.length >= 6 && /[a-záàâãéêíóôõúç]{4,}/i.test(cleanTitle) && !/^nr\s*12$/i.test(cleanTitle);
+
+        // 2. Se project_name ficou vazio ou curto demais (ex: era só um código OEM), tentar descrição da Proposta Comercial Tecfag
+        if (!hasDescriptiveWords && project.commercial_proposal_data) {
+            const prop = safeJson(project.commercial_proposal_data, null);
+            if (prop && Array.isArray(prop.items) && prop.items.length > 0) {
+                const propDescs = prop.items
+                    .map(it => sanitizeClientFacingText((it.description || '').split('(referência')[0]))
+                    .filter(d => d && d.length >= 5);
+                if (propDescs.length > 0) {
+                    cleanTitle = propDescs.slice(0, 3).join(' + ');
+                }
+            }
+        }
+
+        // 3. Tentar extrair descrição comercial limpa em português do campo SKU (caso seja marca própria Tecfag como EXACTA, FUSION, GENIUS, etc., sem códigos OEM)
+        if (!cleanTitle || cleanTitle.length < 6) {
+            const rawPrimarySku = String(project.sku || '').trim();
+            if (rawPrimarySku && !rawPrimarySku.toUpperCase().includes('A DEFINIR PELA ENGENHARIA')) {
+                // Remover códigos PA... temporariamente para ver se sobra descrição comercial em português
+                const withoutErp = sanitizeClientFacingText(rawPrimarySku.replace(/\bCOD\s*:?\s*/gi, '').replace(/\bPA[A-Z0-9]+\b/gi, ''));
+                if (withoutErp.length >= 10 && /[a-záàâãéêíóôõúç]{4,}/i.test(withoutErp)) {
+                    cleanTitle = withoutErp;
+                }
+            }
+        }
+
+        // 4. Fallback pelo Diagnóstico Estruturado / Segmento de Engenharia em Português
+        if (!cleanTitle || cleanTitle.length < 6) {
+            const diag = safeJson(project.diagnostico, null);
+            if (diag && typeof diag === 'object') {
+                const params = diag.parameters || {};
+                const equipParamKey = Object.keys(params).find(k => /equipamento|tipo de/i.test(k));
+                const equipParamVal = equipParamKey ? sanitizeClientFacingText(String(params[equipParamKey] || '').split('(')[0]) : '';
+                if (equipParamVal && equipParamVal.length >= 6 && !/selecione/i.test(equipParamVal)) {
+                    cleanTitle = equipParamVal;
+                } else if (diag.segment && SEGMENT_FRIENDLY_PORTUGUESE[diag.segment]) {
+                    cleanTitle = SEGMENT_FRIENDLY_PORTUGUESE[diag.segment];
+                }
+            }
+        }
+
+        if (!cleanTitle || cleanTitle.length < 4) {
+            cleanTitle = 'Equipamento / Linha de Automação Industrial Tecfag';
+        }
+
+        const erpSuffix = tecfagErpCodes.length > 0
+            ? ` (Cód. Tecfag: ${tecfagErpCodes.slice(0, 4).join(' / ')}${tecfagErpCodes.length > 4 ? '...' : ''})`
+            : '';
+
+        return `${cleanTitle}${erpSuffix}`;
+    }
 
     function formatBrDate(dateStr) {
         if (!dateStr) return 'A definir';
@@ -481,19 +610,20 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
     }
 
     /**
-     * Gera Assunto e HTML executivo de 1 Projeto Individual
+     * Gera Assunto e HTML executivo de 1 Projeto Individual (100% blindado para encaminhamento direto ao cliente final:
+     * zero menção a fornecedor, número de invoice/PO, código OEM/equipamento do fornecedor, navio/container ou notas internas)
      */
     function buildProjectWeeklyEmailPayload(project, settings, { testRecipientEmail = null } = {}) {
         const brNow = getBrazilNowParts();
         const fase = project.fase || 1;
         const primaryOrder = project.primary_order;
-        const hasImport = (fase >= 3 && fase <= 5) || !!primaryOrder;
+        const hasLogisticsOrder = (fase >= 3 && fase <= 5) || !!primaryOrder;
 
-        const shortStage = (fase >= 3 && fase <= 5 && project.effective_import_stage && IMPORT_STAGE_LABELS[project.effective_import_stage])
-            ? `Importação: ${IMPORT_STAGE_LABELS[project.effective_import_stage]}`
-            : (PHASE_SHORT_LABELS[fase] || `Fase ${fase}`);
+        const shortStage = (fase >= 3 && fase <= 5 && project.effective_import_stage && CLIENT_SAFE_STAGE_LABELS[project.effective_import_stage])
+            ? CLIENT_SAFE_STAGE_LABELS[project.effective_import_stage]
+            : (PHASE_SHORT_LABELS[fase] || `Etapa ${fase}`);
 
-        const baseSubject = `📊 [Atualização Semanal] Projeto ${project.code} — ${project.client} (${shortStage})`;
+        const baseSubject = `📊 Informativo de Andamento — Projeto ${project.code} | ${project.client} (${shortStage})`;
         const subject = testRecipientEmail ? `🧪 [TESTE] ${baseSubject}` : baseSubject;
 
         // Calcular destinatários reais de produção antes de eventual override de teste
@@ -519,11 +649,11 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
         }
 
         const testModeBannerHtml = testRecipientEmail
-            ? `<div style="background-color: #eff6ff; border: 1px solid #93c5fd; border-left: 4px solid #2563eb; color: #1e3a8a; padding: 11px 14px; border-radius: 6px; font-size: 12.5px; margin-bottom: 16px; line-height: 1.5;">
-                <strong>🧪 E-MAIL DE TESTE (Enviado exclusivamente para ${escapeHtml(testRecipientEmail)}):</strong><br>
-                No disparo automático oficial de <strong>Segunda-feira às 07:30</strong>, este e-mail será entregue para:<br>
-                • <strong>Para (Vendedor):</strong> <code>${escapeHtml(realToList.join(', ') || '-')}</code><br>
-                • <strong>Cópia Fixa (CC):</strong> <code>${escapeHtml(realCcList.join(', ') || '(Já incluído em Para)')}</code>
+            ? `<div style="background-color: #eff6ff; border: 1px dashed #60a5fa; border-left: 4px solid #2563eb; color: #1e3a8a; padding: 10px 14px; border-radius: 6px; font-size: 12px; margin-bottom: 16px; line-height: 1.45;">
+                <strong>🧪 AVISO EXCLUSIVO DESTE TESTE (não aparece no disparo real de segunda-feira):</strong><br>
+                Enviado apenas para <code>${escapeHtml(testRecipientEmail)}</code>. No envio oficial de Segunda-feira às 07:30, irá para:<br>
+                • <strong>Para:</strong> <code>${escapeHtml(realToList.join(', ') || '-')}</code> &nbsp;|&nbsp;
+                <strong>CC:</strong> <code>${escapeHtml(realCcList.join(', ') || '-')}</code>
             </div>`
             : '';
 
@@ -539,16 +669,16 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
         };
         const accentColor = phaseColors[fase] || '#4f46e5';
 
-        // Barra visual de progresso das 8 fases
+        // Barra visual de progresso das 8 etapas (nomenclatura 100% comercial, sem jargões de importação/aduana)
         const stepperCells = [
-            { n: 1, label: 'Viabil.' },
+            { n: 1, label: 'Engenharia' },
             { n: 2, label: 'Pedido' },
-            { n: 3, label: 'Proforma' },
-            { n: 4, label: 'Fabric.' },
-            { n: 5, label: 'Trânsito' },
-            { n: 6, label: 'Oficina' },
-            { n: 7, label: 'Entrega' },
-            { n: 8, label: 'Concluído' }
+            { n: 3, label: 'Program.' },
+            { n: 4, label: 'Fabricação' },
+            { n: 5, label: 'Logística' },
+            { n: 6, label: 'Centro Téc.' },
+            { n: 7, label: 'Expedição' },
+            { n: 8, label: 'Entregue' }
         ].map(step => {
             const isDone = step.n < fase || (fase === 8 && step.n === 8);
             const isCurrent = step.n === fase && fase !== 8;
@@ -561,165 +691,101 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             </td>`;
         }).join('');
 
-        // Lista de máquinas do projeto (ERP + Itens detalhados da Proforma/Ordem se houver)
-        const machinesListStr = (project.machines_parsed || [])
-            .map(m => `${escapeHtml(m.sku || project.sku || '-')}${m.serial && m.serial !== '-' ? ` (Série: ${escapeHtml(m.serial)})` : ''}`)
-            .join(', ');
+        // Escopo / Equipamento 100% higienizado (sem códigos OEM, sem nome de fornecedor e sem itens de proforma)
+        const clientSafeScope = buildClientSafeEquipmentScope(project);
+        const cleanHeaderProjectTitle = sanitizeClientFacingText(project.project_name || '');
 
-        const importItemsListHtml = (Array.isArray(project.import_items_resolved) && project.import_items_resolved.length > 0)
-            ? `<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12.5px; color: #1e293b;">
-                <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; color: #64748b; margin-bottom: 4px;">🔩 Equipamentos Detalhados na Ordem / Proforma:</div>
-                <ul style="margin: 0 0 0 18px; padding: 0; line-height: 1.45;">
-                    ${project.import_items_resolved.map(it => {
-                        const qty = parseFloat(it.qty_ordered) || 1;
-                        const skuLbl = it.sku ? `<strong>${escapeHtml(it.sku)}</strong>` : '';
-                        const descLbl = it.description ? `${skuLbl ? ' — ' : ''}${escapeHtml(it.description)}` : '';
-                        return `<li><strong>${qty} un.</strong> × ${skuLbl}${descLbl}</li>`;
-                    }).join('')}
-                </ul>
-            </div>`
-            : '';
-
-        // Vendedores vinculados
+        // Consultor(es) Tecfag
         const sellersStr = project.resolved_sellers && project.resolved_sellers.length > 0
             ? project.resolved_sellers.map(s => `${escapeHtml(s.name)} (${escapeHtml(s.email)})`).join(', ')
-            : '⚠️ Sem vendedor vinculado no card';
+            : 'Equipe Comercial Tecfag';
 
-        const noSellerAlertHtml = (!project.resolved_sellers || project.resolved_sellers.length === 0)
-            ? `<div style="background-color: #fffbeb; border: 1px solid #f59e0b; border-left: 4px solid #d97706; color: #92400e; padding: 10px 14px; border-radius: 6px; font-size: 12.5px; margin-bottom: 16px;">
-                <strong>⚠️ Card sem vendedor vinculado:</strong> Este projeto ainda não possui vendedor selecionado no MRP. O relatório foi encaminhado diretamente para a Diretoria, Engenharia e Gerência Comercial.
+        // Bloco de Status Operacional & Cronograma (100% livre de Fornecedor, PO, Invoice, Navio, Container ou EADI)
+        const ord = primaryOrder || {};
+        const etaWarehouseRaw = ord.eta_warehouse_date || project.import_eta_warehouse_date || null;
+        const etaWarehouseFormatted = formatBrDate(etaWarehouseRaw);
+        const hasValidEtaWarehouse = etaWarehouseFormatted && etaWarehouseFormatted !== 'A definir';
+
+        const stageKey = (fase >= 3 && fase <= 5 && project.effective_import_stage && CLIENT_SAFE_STAGE_NARRATIVES[project.effective_import_stage])
+            ? project.effective_import_stage
+            : fase;
+        const stageNarrative = CLIENT_SAFE_STAGE_NARRATIVES[stageKey]
+            || 'Projeto em andamento regular sob acompanhamento da equipe de Engenharia e Operações do Grupo Tecfag.';
+
+        const customClientNote = sanitizeClientFacingText(project.client_weekly_note || '');
+        const customNoteHtml = customClientNote
+            ? `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; font-size: 13px; color: #0f172a; line-height: 1.5;">
+                <strong>Nota de Acompanhamento:</strong> ${escapeHtml(customClientNote)}
             </div>`
             : '';
 
-        // Bloco de Logística / Comex (se houver importação)
-        let logisticsBlockHtml = '';
-        if (hasImport) {
-            const ord = primaryOrder || {};
-            const transportMode = (ord.transport_mode || project.import_transport_mode || 'MARITIMO').toUpperCase();
-            const isCourier = transportMode === 'COURIER';
-            const supplierName = ord.supplier_name || project.import_supplier || 'A definir';
-            const poNum = ord.po_number || '-';
-            const invNum = ord.invoice_number || project.import_invoice_number || 'Aguardando';
-            const etaWarehouse = formatBrDate(ord.eta_warehouse_date || project.import_eta_warehouse_date);
-            const etaPort = formatBrDate(ord.eta_port_date || project.import_eta_port_date);
-            const vesselOrCourier = isCourier
-                ? `✈️ Courier ${escapeHtml(ord.courier_service || project.import_courier_service || 'FEDEX')} ${ord.tracking_number || project.import_tracking_number ? '• Rastreio: <strong>' + escapeHtml(ord.tracking_number || project.import_tracking_number) + '</strong>' : ''}`
-                : `🚢 ${escapeHtml(ord.vessel_name || project.import_vessel_name || 'Navio a definir')} ${ord.container_id || project.import_container_id ? '• Container: <strong>' + escapeHtml(ord.container_id || project.import_container_id) + '</strong>' : ''}`;
+        const scheduleRowHtml = (hasLogisticsOrder || (fase >= 3 && fase <= 6))
+            ? `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #1e293b;">
+                <strong style="color: #475569;">Previsão de Recebimento no Centro Técnico Tecfag:</strong>
+                ${hasValidEtaWarehouse
+                    ? `<span style="background-color: #ede9fe; color: #5b21b6; padding: 2px 8px; border-radius: 4px; font-weight: bold; margin-left: 4px;">${escapeHtml(etaWarehouseFormatted)}</span>`
+                    : `<span style="color: #334155; margin-left: 4px;">Cronograma em acompanhamento pela Engenharia &amp; Logística Tecfag</span>`
+                }
+            </div>`
+            : '';
 
-            // Se houver múltiplas ordens/fornecedores para este mesmo projeto
-            let extraOrdersHtml = '';
-            if (project.linked_orders && project.linked_orders.length > 1) {
-                const extraItems = project.linked_orders.map(o => {
-                    const stLbl = IMPORT_STAGE_LABELS[o.stage] || o.stage;
-                    return `<li style="margin-bottom: 4px;"><strong>${escapeHtml(o.po_number || 'PO')}</strong> (${escapeHtml(o.supplier_name || '-')}) — ${escapeHtml(stLbl)} • ETA Doca: <strong>${escapeHtml(formatBrDate(o.eta_warehouse_date))}</strong></li>`;
-                }).join('');
-                extraOrdersHtml = `
-                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-size: 12px; color: #334155;">
-                        <strong>📦 Cargas / Ordens Vinculadas a este Projeto (${project.linked_orders.length}):</strong>
-                        <ul style="margin: 5px 0 0 18px; padding: 0;">${extraItems}</ul>
-                    </div>
-                `;
-            }
-
-            logisticsBlockHtml = `
-                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #7c3aed; border-radius: 6px; padding: 14px; margin-top: 16px;">
-                    <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: #6d28d9; margin-bottom: 8px; letter-spacing: 0.4px;">
-                        🚢 Posição de Importação & Logística Internacional
-                    </div>
-                    <table width="100%" cellpadding="0" cellspacing="0" style="font-size: 13px; color: #1e293b; border-collapse: collapse;">
-                        <tr>
-                            <td style="padding: 4px 0; color: #64748b; width: 165px; font-weight: 600;">Status no Kanban Comex:</td>
-                            <td style="padding: 4px 0; font-weight: bold; color: #0f172a;">${escapeHtml(IMPORT_STAGE_LABELS[project.effective_import_stage] || project.effective_import_stage || 'Em Processamento')}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 4px 0; color: #64748b; font-weight: 600;">Fornecedor / Ordem:</td>
-                            <td style="padding: 4px 0;">${escapeHtml(supplierName)} • PO: <strong>${escapeHtml(poNum)}</strong> (Invoice: ${escapeHtml(invNum)})</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 4px 0; color: #64748b; font-weight: 600;">Transporte / Embarque:</td>
-                            <td style="padding: 4px 0;">${vesselOrCourier}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 4px 0; color: #64748b; font-weight: 600;">Previsão Porto / Doca:</td>
-                            <td style="padding: 4px 0;">Porto: <strong>${escapeHtml(etaPort)}</strong> &nbsp;|&nbsp; <span style="background-color: #ede9fe; color: #5b21b6; padding: 2px 7px; border-radius: 4px; font-weight: bold;">ETA Doca Tecfag: ${escapeHtml(etaWarehouse)}</span></td>
-                        </tr>
-                    </table>
-                    ${importItemsListHtml}
-                    ${extraOrdersHtml}
+        const executionBlockHtml = `
+            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid ${accentColor}; border-radius: 6px; padding: 14px; margin-top: 16px;">
+                <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: ${accentColor}; margin-bottom: 6px; letter-spacing: 0.4px;">
+                    ⚙️ Status Atual de Execução & Cronograma
                 </div>
-            `;
-        }
+                <div style="font-size: 13.5px; font-weight: bold; color: #0f172a; margin-bottom: 5px;">
+                    ${escapeHtml(shortStage)}
+                </div>
+                <div style="font-size: 13px; color: #334155; line-height: 1.5;">
+                    ${escapeHtml(stageNarrative)}
+                </div>
+                ${customNoteHtml}
+                ${scheduleRowHtml}
+            </div>
+        `;
 
-        // Bloco de Entrega / Fase 8 se já expedido
+        // Bloco de Entrega / Fase 7 e 8 (apenas NF nacional da própria Tecfag e data de expedição)
         let deliveryBlockHtml = '';
         if (fase === 7 || fase === 8) {
-            const nfStr = project.delivery_invoice || project.danfe_number || 'Em emissão / S/N';
+            const nfStr = project.delivery_invoice || project.danfe_number || 'Em processamento fiscal';
             const delivDateStr = project.delivery_date ? formatBrDate(project.delivery_date) : (fase === 8 ? formatBrDate(project.archived_at) : 'Em programação de expedição');
             deliveryBlockHtml = `
                 <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a; border-radius: 6px; padding: 14px; margin-top: 16px;">
                     <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: #15803d; margin-bottom: 6px;">
-                        🚚 Faturamento & Entrega ao Cliente
+                        🚚 Faturamento & Expedição Tecfag
                     </div>
                     <div style="font-size: 13px; color: #14532d;">
-                        <strong>Nota Fiscal / DANFE:</strong> ${escapeHtml(nfStr)} &nbsp;•&nbsp;
-                        <strong>Data de Expedição / Conclusão:</strong> ${escapeHtml(delivDateStr)}
+                        <strong>Nota Fiscal Tecfag:</strong> ${escapeHtml(nfStr)} &nbsp;•&nbsp;
+                        <strong>Data de Expedição / Entrega:</strong> ${escapeHtml(delivDateStr)}
                     </div>
                 </div>
             `;
         }
 
-        // Bloco de Pendências
-        let pendenciesHtml = '';
-        if (project.active_pendencies && project.active_pendencies.length > 0) {
-            const items = project.active_pendencies.map(p => `<li style="margin-bottom: 5px;">${escapeHtml(p)}</li>`).join('');
-            pendenciesHtml = `
-                <div style="background-color: #fef2f2; border: 1px solid #fecaca; border-left: 4px solid #ef4444; border-radius: 6px; padding: 14px; margin-top: 16px;">
-                    <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: #b91c1c; margin-bottom: 6px;">
-                        🚨 Pontos de Atenção / Pendências em Aberto
-                    </div>
-                    <ul style="margin: 0 0 0 18px; padding: 0; font-size: 13px; color: #7f1d1d; line-height: 1.45;">
-                        ${items}
-                    </ul>
-                </div>
-            `;
-        } else {
-            pendenciesHtml = `
-                <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 10px 14px; margin-top: 16px; font-size: 12.5px; color: #166534;">
-                    ✅ <strong>Sem bloqueios ativos:</strong> Nenhuma pendência impeditiva registrada neste card no momento.
-                </div>
-            `;
+        // Bloco de Alinhamentos com o Cliente (apenas itens pertinentes ao cliente, em linguagem cordial e sem alertas internos)
+        const clientAlignments = [];
+        const chk = project.checklist_parsed || {};
+        const specs = project.setup_specs_parsed || {};
+        if (fase === 2 && !chk.contrato) {
+            clientAlignments.push('Confirmação e assinatura da proposta/contrato comercial para liberação da programação fabril.');
+        }
+        if ((fase >= 2 && fase <= 6) && (!specs || !specs.tensao_eletrica)) {
+            clientAlignments.push('Confirmação preventiva da tensão elétrica do local de instalação para configuração prévia no Centro Técnico Tecfag.');
         }
 
-        // Bloco de Últimas Interações / Comunicações Oficiais & Diário de Bordo
-        let recentLogsHtml = '';
-        if (project.recent_comments && project.recent_comments.length > 0) {
-            const rows = project.recent_comments.slice(0, 3).map(c => {
-                const rawText = String(c.message || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-                const cleanMsg = rawText.slice(0, 460);
-                const dt = formatBrDate(c.dateStr || c.dateAdded);
-                const kindTag = c.kind === 'EMAIL_SENT'
-                    ? '📧 E-mail Oficial'
-                    : (c.kind === 'EMAIL_RECEIVED' ? '📥 Resposta Recebida' : '💬 Diário de Bordo');
-                const subjPart = c.subject ? `<div style="font-weight: bold; color: #0f172a; margin-top: 2px;">${escapeHtml(c.subject)}</div>` : '';
-                return `<li style="margin-bottom: 10px; color: #334155;">
-                    <span style="color: #64748b; font-size: 11.5px; font-weight: 600;">[${escapeHtml(dt)} • ${kindTag} — ${escapeHtml(c.user || 'Sistema')}]</span>
-                    ${subjPart}
-                    <div style="margin-top: 2px;">${escapeHtml(cleanMsg)}${rawText.length > 460 ? '...' : ''}</div>
-                </li>`;
-            }).join('');
-            recentLogsHtml = `
-                <div style="background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin-top: 16px;">
-                    <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: #475569; margin-bottom: 8px;">
-                        💬 Últimas Atualizações & Comunicações do Projeto
-                    </div>
-                    <ul style="margin: 0 0 0 16px; padding: 0; font-size: 12.5px; line-height: 1.48;">
-                        ${rows}
-                    </ul>
+        const alignmentsHtml = clientAlignments.length > 0
+            ? `<div style="background-color: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #d97706; border-radius: 6px; padding: 13px 14px; margin-top: 16px;">
+                <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: #b45309; margin-bottom: 6px;">
+                    📌 Alinhamentos Preventivos de Instalação
                 </div>
-            `;
-        }
-
-        const baseUrl = process.env.BASE_URL || 'https://tecfag-mrp.onrender.com/';
+                <ul style="margin: 0 0 0 18px; padding: 0; font-size: 12.8px; color: #78350f; line-height: 1.45;">
+                    ${clientAlignments.map(item => `<li style="margin-bottom: 4px;">${escapeHtml(item)}</li>`).join('')}
+                </ul>
+            </div>`
+            : `<div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 10px 14px; margin-top: 16px; font-size: 12.5px; color: #166534;">
+                ✅ <strong>Requisitos em dia:</strong> Nenhuma pendência técnica ou documental necessária por parte do cliente neste momento.
+            </div>`;
 
         const html = `
             <div style="font-family: 'Segoe UI', Arial, Helvetica, sans-serif; background-color: #f1f5f9; padding: 24px 12px; color: #1e293b;">
@@ -729,14 +795,14 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                             <tr>
                                 <td>
                                     <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #c4b5fd; font-weight: bold;">
-                                        Tecfag MRP II • Boletim Semanal Individual de Projeto
+                                        Grupo Tecfag • Informativo de Acompanhamento de Projeto
                                     </div>
                                     <div style="font-size: 19px; font-weight: 800; margin-top: 4px; color: #ffffff;">
                                         ${escapeHtml(project.client)}
                                     </div>
                                     <div style="font-size: 12.5px; color: #cbd5e1; margin-top: 3px;">
-                                        Código: <strong style="color: #38bdf8; font-family: monospace;">${escapeHtml(project.code)}</strong>
-                                        ${project.project_name ? ` &nbsp;•&nbsp; ${escapeHtml(project.project_name)}` : ''}
+                                        Projeto: <strong style="color: #38bdf8; font-family: monospace;">${escapeHtml(project.code)}</strong>
+                                        ${cleanHeaderProjectTitle ? ` &nbsp;•&nbsp; ${escapeHtml(cleanHeaderProjectTitle)}` : ''}
                                     </div>
                                 </td>
                                 <td align="right" valign="top">
@@ -744,7 +810,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                                         ${escapeHtml(shortStage)}
                                     </span>
                                     <div style="font-size: 11px; color: #94a3b8; margin-top: 6px;">
-                                        Ref: ${brNow.brDateFormatted}
+                                        Atualizado em: ${brNow.brDateFormatted}
                                     </div>
                                 </td>
                             </tr>
@@ -753,9 +819,8 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
 
                     <div style="padding: 22px 24px;">
                         ${testModeBannerHtml}
-                        ${noSellerAlertHtml}
 
-                        <!-- Barra de Progresso Fases 1 a 8 -->
+                        <!-- Barra de Progresso das 8 Etapas -->
                         <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 18px; border-collapse: collapse;">
                             <tr>${stepperCells}</tr>
                         </table>
@@ -763,52 +828,36 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                         <!-- Ficha Resumo do Projeto -->
                         <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px;">
                             <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: #334155; margin-bottom: 8px; letter-spacing: 0.4px;">
-                                📋 Dados Gerais & Responsáveis
+                                📋 Identificação do Projeto & Atendimento Tecfag
                             </div>
                             <table width="100%" cellpadding="0" cellspacing="0" style="font-size: 13px; color: #1e293b; border-collapse: collapse;">
                                 <tr>
-                                    <td style="padding: 4px 0; color: #64748b; width: 165px; font-weight: 600;">Etapa no MRP:</td>
-                                    <td style="padding: 4px 0; font-weight: bold; color: ${accentColor};">${escapeHtml(PHASE_LABELS[fase] || ('Fase ' + fase))}</td>
+                                    <td style="padding: 5px 0; color: #64748b; width: 165px; font-weight: 600; vertical-align: top;">Escopo / Equipamento:</td>
+                                    <td style="padding: 5px 0; font-weight: bold; color: #0f172a;">${escapeHtml(clientSafeScope)}</td>
                                 </tr>
                                 <tr>
-                                    <td style="padding: 4px 0; color: #64748b; font-weight: 600;">Quadro Atual:</td>
-                                    <td style="padding: 4px 0;">${escapeHtml(project.board_location)}</td>
+                                    <td style="padding: 5px 0; color: #64748b; font-weight: 600;">Etapa do Cronograma:</td>
+                                    <td style="padding: 5px 0; font-weight: bold; color: ${accentColor};">${escapeHtml(PHASE_LABELS[fase] || ('Etapa ' + fase))}</td>
                                 </tr>
                                 <tr>
-                                    <td style="padding: 4px 0; color: #64748b; font-weight: 600;">Equipamento(s) / SKU:</td>
-                                    <td style="padding: 4px 0; font-family: monospace; font-weight: bold;">${machinesListStr}</td>
+                                    <td style="padding: 5px 0; color: #64748b; font-weight: 600;">Consultor(es) Tecfag:</td>
+                                    <td style="padding: 5px 0; font-weight: 600;">${sellersStr}</td>
                                 </tr>
                                 <tr>
-                                    <td style="padding: 4px 0; color: #64748b; font-weight: 600;">Vendedor(es):</td>
-                                    <td style="padding: 4px 0; font-weight: 600;">${sellersStr}</td>
-                                </tr>
-                                <tr>
-                                    <td style="padding: 4px 0; color: #64748b; font-weight: 600;">Gerente (PM) / Origem:</td>
-                                    <td style="padding: 4px 0;">${escapeHtml(project.pm || 'Fernando')} &nbsp;•&nbsp; Origem: <strong>${escapeHtml(project.equipment_origin || 'Importação')}</strong></td>
-                                </tr>
-                                <tr>
-                                    <td style="padding: 4px 0; color: #64748b; font-weight: 600;">Última Atualização:</td>
-                                    <td style="padding: 4px 0;">${escapeHtml(formatBrDate(project.lastUpdate))}</td>
+                                    <td style="padding: 5px 0; color: #64748b; font-weight: 600;">Engenharia de Projetos:</td>
+                                    <td style="padding: 5px 0;">${escapeHtml(project.pm || 'Fernando')} — Grupo Tecfag</td>
                                 </tr>
                             </table>
-                            ${!hasImport ? importItemsListHtml : ''}
                         </div>
 
-                        ${logisticsBlockHtml}
+                        ${executionBlockHtml}
                         ${deliveryBlockHtml}
-                        ${pendenciesHtml}
-                        ${recentLogsHtml}
-
-                        <div style="margin-top: 24px; text-align: center;">
-                            <a href="${baseUrl}" target="_blank" style="background-color: #0284c7; color: #ffffff; padding: 11px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 13.5px; display: inline-block;">
-                                Abrir Projeto ${escapeHtml(project.code)} no MRP Tecfag
-                            </a>
-                        </div>
+                        ${alignmentsHtml}
                     </div>
 
                     <div style="background-color: #f8fafc; padding: 14px 24px; border-top: 1px solid #e2e8f0; font-size: 11.5px; color: #64748b; text-align: center; line-height: 1.5;">
-                        Relatório automático semanal de acompanhamento de projetos • <strong>Grupo Tecfag</strong><br>
-                        Cópia fixa de governança: Diretoria, Engenharia de Projetos e Gerência Comercial.
+                        <strong>Grupo Tecfag • Máquinas &amp; Automação Industrial</strong><br>
+                        Engenharia de Aplicação, Projetos &amp; Suporte Técnico • www.tecfag.com.br
                     </div>
                 </div>
             </div>
@@ -821,6 +870,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             subject,
             html,
             shortStage,
+            clientSafeScope,
             toList,
             ccList,
             toStr: toList.join(', '),
