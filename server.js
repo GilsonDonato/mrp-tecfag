@@ -255,6 +255,7 @@ db.run("ALTER TABLE projects ADD COLUMN commercial_alignment_summary TEXT", () =
 db.run("ALTER TABLE projects ADD COLUMN pending_issue TEXT DEFAULT 'NENHUMA'", () => {});
 db.run("ALTER TABLE projects ADD COLUMN pending_issue_desc TEXT", () => {});
 db.run("ALTER TABLE projects ADD COLUMN pending_issue_since TEXT", () => {});
+db.run("ALTER TABLE projects ADD COLUMN sellers_json TEXT", () => {});
 db.run("UPDATE projects SET import_stage = NULL WHERE (fase IS NULL OR fase <= 2) AND (checklist NOT LIKE '%\"contrato\":true%')", () => {});
 
         // Limpeza automática de comentários órfãos de projetos excluídos
@@ -3091,23 +3092,39 @@ app.use(express.static(path.join(__dirname), { index: false }));
 function getUserEmail(username) {
     if (!username) return null;
     const u = username.toLowerCase().trim();
-    if (u === 'vendas' || u === 'vendas14@tecfag.com.br') return 'vendas14@tecfag.com.br';
-    if (u === 'vendas1' || u === 'vendas21@tecfag.com.br') return 'vendas21@tecfag.com.br';
-    if (u === 'vendas2' || u === 'vendas4@tecfag.com.br') return 'vendas4@tecfag.com.br';
-    if (u === 'vendas3' || u === 'vendas17@tecfag.com.br') return 'vendas17@tecfag.com.br';
-    if (u === 'vendas4' || u === 'vendas19@tecfag.com.br') return 'vendas19@tecfag.com.br';
-    if (u === 'vendas6' || u === 'vendas6@tecfag.com.br' || u === 'contato@tecfag.com.br' || u === 'patricia' || u === 'patrícia') return 'contato@tecfag.com.br';
-    if (u === 'vendas18' || u === 'vendas18@tecfag.com.br' || u === 'guilherme') return 'vendas18@tecfag.com.br';
-    if (u === 'suporte2' || u === 'suporte2@tecfag.com.br') return 'suporte2@tecfag.com.br';
-    if (u === 'heilio' || u === 'assistencia6@tecfag.com.br') return 'assistencia6@tecfag.com.br';
-    if (u === 'jhenifer' || u === 'adm@tecfag.com.br') return 'adm@tecfag.com.br';
-    if (u === 'willian' || u === 'operacional@valempack.com.br' || u === 'operaciona@valempack.com.br') return 'operacional@valempack.com.br';
-    if (u === 'marcio' || u === 'márcio' || u === 'marcio.floriano' || u === 'almoxarifado2' || u === 'almoxarifado2@tecfag.com.br') return 'almoxarifado2@tecfag.com.br';
+    if (u.includes('@')) {
+        if (u === 'operaciona@valempack.com.br') return 'operacional@valempack.com.br';
+        if (u === 'vendas6@tecfag.com.br') return 'contato@tecfag.com.br';
+        return u;
+    }
+    if (u === 'vendas' || u === 'diana') return 'vendas14@tecfag.com.br';
+    if (u === 'vendas1' || u === 'alex') return 'vendas21@tecfag.com.br';
+    if (u === 'vendas2' || u === 'jhordan') return 'vendas4@tecfag.com.br';
+    if (u === 'vendas3' || u === 'nardeli') return 'vendas17@tecfag.com.br';
+    if (u === 'vendas4' || u === 'lucas' || u === 'lucas rosenvaldo') return 'vendas19@tecfag.com.br';
+    if (u === 'vendas6' || u === 'patricia' || u === 'patrícia') return 'contato@tecfag.com.br';
+    if (u === 'vendas18' || u === 'guilherme') return 'vendas18@tecfag.com.br';
+    if (u === 'adriano' || u === 'adriano ordonho') return 'vendas20@tecfag.com.br';
+    if (u === 'beatriz' || u === 'beatriz ribeiro') return 'vendas7@tecfag.com.br';
+    if (u === 'denis' || u === 'denis menezes') return 'vendas1@tecfag.com.br';
+    if (u === 'denise' || u === 'denise gomes') return 'vendas16@tecfag.com.br';
+    if (u === 'evelyn' || u === 'evelyn silveira') return 'vendas22@tecfag.com.br';
+    if (u === 'keicy' || u === 'keicy cardoso') return 'vendas21@tecfag.com.br';
+    if (u === 'melissa' || u === 'melissa gomes') return 'vendas3@tecfag.com.br';
+    if (u === 'pamela' || u === 'pamela titato') return 'vendas8@tecfag.com.br';
+    if (u === 'victor' || u === 'victor goes') return 'vendas12@tecfag.com.br';
+    if (u === 'deborah' || u === 'déborah' || u === 'deborah rayane' || u === 'déborah rayane') return 'vendas15@tecfag.com.br';
+    if (u === 'vinicius' || u === 'vinicius vidotti' || u === 'gerente_comercial' || u === 'comercial') return 'vendas9@tecfag.com.br';
+    if (u === 'suporte2') return 'suporte2@tecfag.com.br';
+    if (u === 'heilio') return 'assistencia6@tecfag.com.br';
+    if (u === 'jhenifer') return 'adm@tecfag.com.br';
+    if (u === 'willian') return 'operacional@valempack.com.br';
+    if (u === 'marcio' || u === 'márcio' || u === 'marcio.floriano' || u === 'almoxarifado2') return 'almoxarifado2@tecfag.com.br';
+    if (u === 'gilson') return 'gilson@tecfag.com.br';
+    if (u === 'fernando') return 'projetos@grupo.tecfag.com.br';
     if (u === 'admin') return process.env.EMAIL_GERENTE || 'projetos@grupo.tecfag.com.br';
     if (u === 'gerente') return process.env.EMAIL_GERENTE || 'projetos@grupo.tecfag.com.br';
-    if (u === 'gerente_comercial') return 'projetos@grupo.tecfag.com.br';
     if (u === 'joao.lanza') return 'projetos@grupo.tecfag.com.br';
-    if (u.includes('@')) return u;
     return null;
 }
 
@@ -3173,11 +3190,23 @@ async function sendPhaseChangeEmail(project, oldFase, newFase) {
         }
     }
 
-    // 3. Adicionar especificamente o e-mail do vendedor que abriu o card
+    // 3. Adicionar especificamente o(s) e-mail(s) do(s) vendedor(es) vinculado(s) ao card
     const creatorEmail = getUserEmail(creatorUsername);
     if (creatorEmail) {
         recipients.add(creatorEmail);
     }
+    try {
+        const linkedSellers = project.sellers_json
+            ? (typeof project.sellers_json === 'string' ? JSON.parse(project.sellers_json) : project.sellers_json)
+            : [];
+        if (Array.isArray(linkedSellers)) {
+            linkedSellers.forEach(s => {
+                if (s && s.email && s.email.includes('@')) {
+                    recipients.add(s.email.trim().toLowerCase());
+                }
+            });
+        }
+    } catch (e) {}
 
     const destEmail = Array.from(recipients).join(', ');
 
@@ -3778,6 +3807,7 @@ app.get('/api/projects', authenticateToken, async (req, res) => {
                 prazos: safeJsonParse(p.prazos, {}),
                 setup_specs: safeJsonParse(p.setup_specs, {}),
                 spare_parts_recommendations: safeJsonParse(p.spare_parts_recommendations, []),
+                sellers_json: safeJsonParse(p.sellers_json, []),
                 machines: machinesParsed
             };
         });
@@ -3785,11 +3815,16 @@ app.get('/api/projects', authenticateToken, async (req, res) => {
         // Filtrar por vendedor se o usuário logado tiver a role VENDAS (exceto vendas6)
         if (req.user && req.user.role === 'VENDAS' && req.user.username !== 'vendas6' && req.user.username !== 'vendas6@tecfag.com.br') {
             const u = req.user.username.toLowerCase();
+            const uEmail = (getUserEmail(u) || u).toLowerCase();
             formatted = formatted.filter(p => {
                 const creator = (p.checklist && p.checklist.diagnostico_user) ? p.checklist.diagnostico_user.toLowerCase() : '';
                 const contact = (p.contact || '').toLowerCase();
-                
-                if (creator === u) return true;
+                const sellersArr = Array.isArray(p.sellers_json) ? p.sellers_json : [];
+
+                if (sellersArr.some(s => s && ((s.legacy_key && s.legacy_key.toLowerCase() === u) || (s.email && s.email.toLowerCase() === uEmail) || (s.name && s.name.toLowerCase() === u)))) {
+                    return true;
+                }
+                if (creator === u || creator === uEmail) return true;
                 if (u === 'vendas' && (creator.includes('diana') || contact.includes('diana') || contact.includes('vendas14'))) return true;
                 if (u === 'vendas1' && (creator.includes('alex') || contact.includes('alex') || contact.includes('vendas21'))) return true;
                 if (u === 'vendas2' && (creator.includes('jhordan') || contact.includes('jhordan') || contact.includes('vendas4@'))) return true;
@@ -3852,6 +3887,7 @@ app.get('/api/projects/:code', async (req, res) => {
         project.prazos = safeJsonParse(project.prazos, {});
         project.setup_specs = safeJsonParse(project.setup_specs, {});
         project.spare_parts_recommendations = safeJsonParse(project.spare_parts_recommendations, []);
+        project.sellers_json = safeJsonParse(project.sellers_json, []);
         project.machines = machinesParsed;
 
         let importItemsParsed = [];
@@ -3903,8 +3939,12 @@ app.get('/api/projects/:code', async (req, res) => {
 
         // Restrição de vendedor para rota individual
         if (req.user && req.user.role === 'VENDAS' && req.user.username !== 'vendas6' && req.user.username !== 'vendas6@tecfag.com.br') {
-            const creator = project.checklist ? project.checklist.diagnostico_user : null;
-            if (creator !== req.user.username) {
+            const u = req.user.username.toLowerCase();
+            const uEmail = (getUserEmail(u) || u).toLowerCase();
+            const creator = (project.checklist && project.checklist.diagnostico_user) ? project.checklist.diagnostico_user.toLowerCase() : '';
+            const sellersArr = Array.isArray(project.sellers_json) ? project.sellers_json : [];
+            const inSellersList = sellersArr.some(s => s && ((s.legacy_key && s.legacy_key.toLowerCase() === u) || (s.email && s.email.toLowerCase() === uEmail) || (s.name && s.name.toLowerCase() === u)));
+            if (creator !== u && creator !== uEmail && !inSellersList) {
                 return res.status(403).json({ error: 'Acesso negado: Você não tem permissão para visualizar este projeto.' });
             }
         }
@@ -8910,7 +8950,7 @@ app.post('/api/projects', async (req, res) => {
         faseEntryDate, lastUpdate, machines, cnpj, contact_phone, contact_email, cnae_codigo, cnae_descricao, 
         receita_data, website, equipment_origin,
         crm_value, crm_source, crm_lost_reason, crm_task_title, crm_task_date, crm_last_comment_user, crm_last_interaction_date,
-        project_name
+        project_name, sellers_json
     } = req.body;
     
     if (!code || !client || !sku || !pm || !cnpj) {
@@ -8949,6 +8989,22 @@ app.post('/api/projects', async (req, res) => {
             }
         }
 
+        let parsedSellersList = [];
+        if (sellers_json) {
+            try {
+                parsedSellersList = typeof sellers_json === 'string' ? JSON.parse(sellers_json) : sellers_json;
+                if (!Array.isArray(parsedSellersList)) parsedSellersList = [];
+            } catch (e) {
+                parsedSellersList = [];
+            }
+        }
+        if (parsedSellersList.length > 0) {
+            finalChecklist.sellers = parsedSellersList;
+            if (!finalChecklist.diagnostico_user) {
+                finalChecklist.diagnostico_user = parsedSellersList[0].legacy_key || parsedSellersList[0].email || parsedSellersList[0].name;
+            }
+        }
+
         const validationStatus = calculateProjectValidationStatus({ checklist: finalChecklist });
         const sql = `INSERT INTO projects (
             code, client, contact, pm, diagnostico, sku, tech, serial, route, fase, 
@@ -8957,8 +9013,9 @@ app.post('/api/projects', async (req, res) => {
             equipment_origin, handover_signed,
             crm_value, crm_source, crm_lost_reason, crm_task_title, crm_task_date, crm_last_comment_user, crm_last_interaction_date,
             validation_status,
-            project_name
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+            project_name,
+            sellers_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
         await dbRun(sql, [
             code,
@@ -8993,7 +9050,8 @@ app.post('/api/projects', async (req, res) => {
             crm_last_comment_user || '',
             crm_last_interaction_date || new Date().toISOString(),
             validationStatus,
-            project_name || ''
+            project_name || '',
+            parsedSellersList.length > 0 ? JSON.stringify(parsedSellersList) : null
         ]);
 
         // Registrar entrada da primeira fase no histórico
@@ -9073,7 +9131,8 @@ app.put('/api/projects/:code', async (req, res) => {
         is_archived, archived_at, delivery_invoice, delivery_date,
         danfe_number, danfe_date, danfe_value, danfe_access_key, danfe_items,
         commercial_proposal_data, commercial_alignment_summary,
-        pending_issue, pending_issue_desc, pending_issue_since
+        pending_issue, pending_issue_desc, pending_issue_since,
+        sellers_json
     } = req.body;
     const { code } = req.params;
 
@@ -9089,8 +9148,12 @@ app.put('/api/projects/:code', async (req, res) => {
             try {
                 oldChecklist = oldProject.checklist ? JSON.parse(oldProject.checklist) : {};
             } catch (e) {}
-            const creator = oldChecklist ? oldChecklist.diagnostico_user : null;
-            if (creator && creator.toLowerCase() !== req.user.username.toLowerCase()) {
+            const u = req.user.username.toLowerCase();
+            const uEmail = (getUserEmail(u) || u).toLowerCase();
+            const creator = (oldChecklist && oldChecklist.diagnostico_user) ? oldChecklist.diagnostico_user.toLowerCase() : '';
+            const oldSellersArr = safeJsonParse(oldProject.sellers_json, []);
+            const inSellersList = Array.isArray(oldSellersArr) && oldSellersArr.some(s => s && ((s.legacy_key && s.legacy_key.toLowerCase() === u) || (s.email && s.email.toLowerCase() === uEmail) || (s.name && s.name.toLowerCase() === u)));
+            if (creator && creator !== u && creator !== uEmail && !inSellersList) {
                 return res.status(403).json({ error: 'Acesso negado: Você não tem permissão para editar este projeto.' });
             }
         }
@@ -9312,7 +9375,10 @@ app.put('/api/projects/:code', async (req, res) => {
             commercial_alignment_summary: commercial_alignment_summary !== undefined ? (typeof commercial_alignment_summary === 'string' ? commercial_alignment_summary : JSON.stringify(commercial_alignment_summary)) : (oldProject.commercial_alignment_summary || null),
             pending_issue: pending_issue !== undefined ? pending_issue : (oldProject.pending_issue || 'NENHUMA'),
             pending_issue_desc: pending_issue_desc !== undefined ? pending_issue_desc : (oldProject.pending_issue_desc || null),
-            pending_issue_since: pending_issue_since !== undefined ? pending_issue_since : (oldProject.pending_issue_since || null)
+            pending_issue_since: pending_issue_since !== undefined ? pending_issue_since : (oldProject.pending_issue_since || null),
+            sellers_json: sellers_json !== undefined
+                ? (typeof sellers_json === 'string' ? sellers_json : JSON.stringify(sellers_json))
+                : (oldProject.sellers_json || null)
         };
 
         if (pending_issue !== undefined && pending_issue !== oldProject.pending_issue) {
@@ -18061,6 +18127,20 @@ try {
     });
 } catch (segInitErr) {
     console.error('[SEGREGATED MODULE INIT ERROR] Falha isolada no módulo de segregados (MRP segue 100% ativo):', segInitErr);
+}
+
+// ==========================================
+// MÓDULO DE ATUALIZAÇÃO SEMANAL DE PROJETOS & CADASTRO DE VENDEDORES (/api/weekly-updates/*)
+// ==========================================
+try {
+    const registerWeeklyUpdatesModule = require('./weekly-updates/weekly-updates-routes');
+    registerWeeklyUpdatesModule({
+        app,
+        mrpDb: db,
+        authenticateToken
+    });
+} catch (weeklyInitErr) {
+    console.error('[WEEKLY UPDATES MODULE INIT ERROR] Falha isolada no módulo de atualizações semanais (MRP segue 100% ativo):', weeklyInitErr);
 }
 
 app.get(['/manual-mrp', '/manual'], (req, res) => {

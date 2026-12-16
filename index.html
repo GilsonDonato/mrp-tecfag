@@ -2684,20 +2684,19 @@
                         </div>
 
                         <div class="form-row" style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 15px; margin-bottom: 15px;">
-                            <div class="form-group">
-                                <label for="prj-vendor">Vendedor Responsável pelo Processo*</label>
-                                <select id="prj-vendor" class="form-control" required onchange="toggleCustomVendorInput(this.value)" style="border: 1px solid var(--primary); background: rgba(59, 130, 246, 0.04); font-weight: 600;">
-                                    <option value="" disabled selected>Selecione o Vendedor...</option>
-                                    <option value="vendas">Diana (vendas)</option>
-                                    <option value="vendas1">Alex (vendas1)</option>
-                                    <option value="vendas2">Jhordan (vendas2)</option>
-                                    <option value="vendas3">Nardeli (vendas3)</option>
-                                    <option value="vendas4">Lucas (vendas4)</option>
-                                    <option value="vendas6">Patricia (vendas6)</option>
-                                    <option value="gerente">Gerente Comercial</option>
-                                    <option value="outro">Outro / Digitar nome...</option>
-                                </select>
-                                <input type="text" id="prj-vendor-custom" class="form-control" placeholder="Digite o nome do vendedor..." style="display: none; margin-top: 6px; border: 1px dashed var(--primary);">
+                            <div class="form-group" style="position: relative;">
+                                <label style="display: flex; justify-content: space-between; align-items: center;">
+                                    <span>Vendedor(es) Responsável(is) pelo Projeto*</span>
+                                    <button type="button" onclick="switchTab('settings')" style="background: none; border: none; color: #38bdf8; font-size: 0.68rem; font-weight: 700; cursor: pointer; padding: 0; text-decoration: underline;" title="Gerenciar cadastro de vendedores e e-mails">+ Gerenciar Vendedores</button>
+                                </label>
+                                <input type="hidden" id="prj-vendor" value="">
+                                <div id="intake-sellers-selected-pills" onclick="toggleIntakeSellersDropdown(event)" style="min-height: 40px; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--primary); background: rgba(59, 130, 246, 0.05); cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+                                    <span style="color: var(--text-secondary); font-size: 0.83rem;">Clique para selecionar 1 ou mais vendedores...</span>
+                                </div>
+                                <div id="intake-sellers-dropdown" style="display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 250; margin-top: 4px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.45); border-radius: 8px; box-shadow: 0 12px 28px rgba(0,0,0,0.65); padding: 10px; max-height: 290px; overflow-y: auto;">
+                                    <input type="text" id="intake-sellers-search" oninput="renderIntakeSellersDropdownList()" onclick="event.stopPropagation()" class="form-control" placeholder="🔍 Buscar vendedor por nome ou e-mail..." style="padding: 6px 10px; font-size: 0.78rem; margin-bottom: 8px;">
+                                    <div id="intake-sellers-options-list" style="display: flex; flex-direction: column; gap: 4px;"></div>
+                                </div>
                             </div>
                             <div class="form-group">
                                 <label for="prj-pm">Gerente de Projetos Alocado (Tecfag)*</label>
@@ -3500,6 +3499,206 @@
         </div>
 
         <div id="tab-settings" class="tab-content">
+            <!-- PAINEL DE ATUALIZAÇÃO SEMANAL AUTOMÁTICA DE PROJETOS & CADASTRO DE VENDEDORES -->
+            <div class="project-table-card" style="margin-bottom: 24px; border: 1px solid rgba(168, 85, 247, 0.35); background: linear-gradient(145deg, rgba(30, 27, 75, 0.45), rgba(15, 23, 42, 0.9));">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 14px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="background: linear-gradient(135deg, #9333ea, #4f46e5); width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; box-shadow: 0 4px 12px rgba(147, 51, 234, 0.35);">
+                            📧
+                        </div>
+                        <div>
+                            <h3 style="color: #f3e8ff; margin: 0; font-size: 1.18rem; font-weight: 800;">Atualização Semanal Automática de Projetos & Cadastro Comercial</h3>
+                            <p style="font-size: 0.75rem; color: #cbd5e1; margin: 3px 0 0 0;">
+                                Disparo automático de <strong>1 e-mail individual por projeto</strong> (Funil de Projetos + Importação até a Fase 8) toda <strong>Segunda-feira às 07:30</strong> para o(s) vendedor(es) do card, com cópia fixa para Diretoria, Engenharia e Gerência Comercial.
+                            </p>
+                        </div>
+                    </div>
+                    <div id="weekly-status-pill-header" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); padding: 5px 10px; border-radius: 6px; font-size: 0.74rem; font-weight: 800;">
+                            ⏰ Agendado: Segunda-feira • 07:30
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Sub-abas de Gestão -->
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;">
+                    <button type="button" id="btn-wtab-sellers" class="btn" onclick="switchWeeklySettingsSubTab('sellers')" style="padding: 8px 14px; font-size: 0.78rem; font-weight: 800; border-radius: 6px; background: rgba(168, 85, 247, 0.25); border: 1px solid rgba(216, 180, 254, 0.55); color: #f3e8ff;">
+                        👥 1. Cadastro de Vendedores (<span id="wtab-count-sellers">0</span>)
+                    </button>
+                    <button type="button" id="btn-wtab-projects" class="btn btn-secondary" onclick="switchWeeklySettingsSubTab('projects')" style="padding: 8px 14px; font-size: 0.78rem; font-weight: 700; border-radius: 6px;">
+                        🔗 2. Vínculo nos Cards até Fase 8 (<span id="wtab-count-projects">0</span>)
+                    </button>
+                    <button type="button" id="btn-wtab-schedule" class="btn btn-secondary" onclick="switchWeeklySettingsSubTab('schedule')" style="padding: 8px 14px; font-size: 0.78rem; font-weight: 700; border-radius: 6px;">
+                        ⏰ 3. Regra de Disparo, Cópias Fixas & Histórico
+                    </button>
+                </div>
+
+                <!-- SUB-ABA 1: CADASTRO DE VENDEDORES -->
+                <div id="wtab-panel-sellers">
+                    <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+                        <div style="font-size: 0.76rem; font-weight: 800; color: #38bdf8; text-transform: uppercase; margin-bottom: 10px;">
+                            <span id="seller-form-title">➕ Cadastrar Novo Vendedor / Consultor</span>
+                        </div>
+                        <input type="hidden" id="seller-edit-id" value="">
+                        <div style="display: grid; grid-template-columns: 1.3fr 1.5fr 1fr auto; gap: 10px; align-items: end;">
+                            <div>
+                                <label style="font-size: 0.7rem; color: #94a3b8; display: block; margin-bottom: 4px;">Nome do Vendedor*</label>
+                                <input type="text" id="seller-input-name" class="form-control" placeholder="Ex: Adriano Ordonho" style="padding: 8px 10px; font-size: 0.82rem;">
+                            </div>
+                            <div>
+                                <label style="font-size: 0.7rem; color: #94a3b8; display: block; margin-bottom: 4px;">E-mail Corporativo*</label>
+                                <input type="email" id="seller-input-email" class="form-control" placeholder="Ex: vendas20@tecfag.com.br" style="padding: 8px 10px; font-size: 0.82rem;">
+                            </div>
+                            <div>
+                                <label style="font-size: 0.7rem; color: #94a3b8; display: block; margin-bottom: 4px;">Função</label>
+                                <select id="seller-input-role" class="form-control" style="padding: 8px 10px; font-size: 0.82rem;">
+                                    <option value="Vendedor(a)">Vendedor(a)</option>
+                                    <option value="Gerente Comercial">Gerente Comercial</option>
+                                    <option value="Consultor(a) Técnico-Comercial">Consultor(a) Técnico-Comercial</option>
+                                </select>
+                            </div>
+                            <div style="display: flex; gap: 6px;">
+                                <button type="button" class="btn" onclick="saveCommercialSellerForm()" style="padding: 8px 16px; font-size: 0.8rem; font-weight: 800; background: linear-gradient(135deg, #10b981, #059669); border: none; color: white; white-space: nowrap;">
+                                    💾 Salvar Vendedor
+                                </button>
+                                <button type="button" id="btn-cancel-seller-edit" class="btn btn-secondary" onclick="resetCommercialSellerForm()" style="display: none; padding: 8px 12px; font-size: 0.78rem;">
+                                    Cancelar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="overflow-x: auto; max-height: 390px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.07); border-radius: 8px;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem;">
+                            <thead style="position: sticky; top: 0; background: #0f172a; z-index: 2;">
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); text-align: left; color: #94a3b8; font-size: 0.72rem; text-transform: uppercase;">
+                                    <th style="padding: 10px 12px;">Nome</th>
+                                    <th style="padding: 10px 12px;">E-mail</th>
+                                    <th style="padding: 10px 12px;">Função</th>
+                                    <th style="padding: 10px 12px;">Status</th>
+                                    <th style="padding: 10px 12px; text-align: right;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="settings-sellers-tbody">
+                                <tr><td colspan="5" style="padding: 16px; text-align: center; color: #94a3b8;">Carregando vendedores...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- SUB-ABA 2: VÍNCULO RÁPIDO NOS CARDS ATÉ FASE 8 -->
+                <div id="wtab-panel-projects" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; flex: 1;">
+                            <input type="text" id="wtab-projects-search" oninput="renderWeeklyEligibleProjectsTable()" class="form-control" placeholder="🔍 Filtrar por código, cliente, máquina ou vendedor..." style="padding: 7px 12px; font-size: 0.8rem; max-width: 340px;">
+                            <select id="wtab-projects-filter-seller" onchange="renderWeeklyEligibleProjectsTable()" class="form-control" style="padding: 7px 12px; font-size: 0.8rem; max-width: 240px;">
+                                <option value="ALL">🗂️ Todos os Cards no Ciclo Semanal</option>
+                                <option value="WITHOUT_SELLER">⚠️ Somente Cards Sem Vendedor</option>
+                                <option value="WITH_SELLER">✅ Somente Cards Com Vendedor</option>
+                            </select>
+                        </div>
+                        <div id="wtab-projects-summary-badges" style="font-size: 0.76rem; color: #cbd5e1;"></div>
+                    </div>
+
+                    <div style="overflow-x: auto; max-height: 460px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.79rem;">
+                            <thead style="position: sticky; top: 0; background: #0f172a; z-index: 2;">
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); text-align: left; color: #94a3b8; font-size: 0.71rem; text-transform: uppercase;">
+                                    <th style="padding: 10px 12px;">Projeto & Cliente</th>
+                                    <th style="padding: 10px 12px;">Quadro & Etapa Atual</th>
+                                    <th style="padding: 10px 12px;">Vendedor(es) Responsável(is)</th>
+                                    <th style="padding: 10px 12px; text-align: right;">E-mail Individual</th>
+                                </tr>
+                            </thead>
+                            <tbody id="wtab-projects-tbody">
+                                <tr><td colspan="4" style="padding: 16px; text-align: center; color: #94a3b8;">Carregando projetos ativos...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- SUB-ABA 3: REGRA DE AGENDAMENTO, CÓPIAS FIXAS & HISTÓRICO -->
+                <div id="wtab-panel-schedule" style="display: none;">
+                    <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 16px; margin-bottom: 16px;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px;">
+                            <div>
+                                <label style="font-size: 0.72rem; color: #94a3b8; display: block; margin-bottom: 5px; font-weight: 700;">Status da Automação</label>
+                                <select id="weekly-cfg-enabled" class="form-control" style="padding: 8px 10px; font-size: 0.83rem; font-weight: 700;">
+                                    <option value="1">✅ Ativa (Disparo Automático)</option>
+                                    <option value="0">⏸️ Pausada (Apenas Manual)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="font-size: 0.72rem; color: #94a3b8; display: block; margin-bottom: 5px; font-weight: 700;">Dia da Semana</label>
+                                <select id="weekly-cfg-day" class="form-control" style="padding: 8px 10px; font-size: 0.83rem; font-weight: 700;">
+                                    <option value="1">Segunda-feira</option>
+                                    <option value="2">Terça-feira</option>
+                                    <option value="3">Quarta-feira</option>
+                                    <option value="4">Quinta-feira</option>
+                                    <option value="5">Sexta-feira</option>
+                                    <option value="6">Sábado</option>
+                                    <option value="0">Domingo</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="font-size: 0.72rem; color: #94a3b8; display: block; margin-bottom: 5px; font-weight: 700;">Horário (Brasília - BRT)</label>
+                                <input type="time" id="weekly-cfg-time" class="form-control" value="07:30" style="padding: 8px 10px; font-size: 0.85rem; font-weight: 700;">
+                            </div>
+                            <div>
+                                <label style="font-size: 0.72rem; color: #94a3b8; display: block; margin-bottom: 5px; font-weight: 700;">Escopo de Fases</label>
+                                <select id="weekly-cfg-max-phase" class="form-control" style="padding: 8px 10px; font-size: 0.82rem; font-weight: 700;">
+                                    <option value="8">Até a Fase 8 (Funil + Importação + Entregues na Semana)</option>
+                                    <option value="7">Até a Fase 7 (Funil + Importação antes de arquivar)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 14px;">
+                            <label style="font-size: 0.72rem; color: #d8b4fe; display: block; margin-bottom: 5px; font-weight: 800;">
+                                📌 E-mails em Cópia Obrigatória (CC em 100% dos e-mails enviados — separados por vírgula)
+                            </label>
+                            <input type="text" id="weekly-cfg-fixed-cc" class="form-control" placeholder="gilson@tecfag.com.br, projetos@grupo.tecfag.com.br, vendas9@tecfag.com.br" style="padding: 9px 12px; font-size: 0.84rem; font-family: monospace;">
+                            <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 4px;">
+                                Padrão configurado: <strong>Gilson</strong> (gilson@tecfag.com.br), <strong>Fernando</strong> (projetos@grupo.tecfag.com.br) e <strong>Vinicius Vidotti</strong> (vendas9@tecfag.com.br).
+                            </div>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+                            <div id="weekly-smtp-diagnostic" style="font-size: 0.75rem; color: #94a3b8;"></div>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                <button type="button" class="btn" onclick="saveWeeklyAutomationSettings()" style="padding: 9px 18px; font-size: 0.8rem; font-weight: 800; background: linear-gradient(135deg, #0ea5e9, #0284c7); border: none; color: white;">
+                                    💾 Salvar Configurações
+                                </button>
+                                <button type="button" id="btn-trigger-weekly-all-now" class="btn" onclick="triggerAllWeeklyEmailsNow()" style="padding: 9px 18px; font-size: 0.8rem; font-weight: 800; background: linear-gradient(135deg, #9333ea, #6d28d9); border: 1px solid rgba(216, 180, 254, 0.5); color: white;">
+                                    📨 Disparar Todos os Projetos Agora
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="font-size: 0.76rem; font-weight: 800; color: #cbd5e1; text-transform: uppercase; margin-bottom: 8px;">
+                        📜 Histórico Recente de E-mails Semanais Disparados
+                    </div>
+                    <div style="overflow-x: auto; max-height: 290px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.76rem;">
+                            <thead style="position: sticky; top: 0; background: #0f172a; z-index: 2;">
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); text-align: left; color: #94a3b8; font-size: 0.69rem; text-transform: uppercase;">
+                                    <th style="padding: 8px 10px;">Data / Hora</th>
+                                    <th style="padding: 8px 10px;">Origem</th>
+                                    <th style="padding: 8px 10px;">Projeto & Cliente</th>
+                                    <th style="padding: 8px 10px;">Para (Vendedores)</th>
+                                    <th style="padding: 8px 10px;">Cópia (CC)</th>
+                                    <th style="padding: 8px 10px;">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="weekly-logs-tbody">
+                                <tr><td colspan="6" style="padding: 14px; text-align: center; color: #94a3b8;">Nenhum envio registrado ainda.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
             <div class="project-table-card">
                 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 20px;">
                     <div style="background: rgba(14, 165, 233, 0.15); width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary);">
@@ -16352,6 +16551,9 @@ Atenciosamente,`;
 
         window.loadProjects = loadProjectsDB;
         function loadProjectsDB() {
+            if (typeof loadCommercialSellersRegistry === 'function') {
+                loadCommercialSellersRegistry();
+            }
             if (state.productsCatalog.length === 0) {
                 loadProductsDB();
             }
@@ -17169,6 +17371,9 @@ Atenciosamente,`;
 
             if (tabId === 'cadprj') {
                 generateProjectCode();
+                if (typeof loadCommercialSellersRegistry === 'function') {
+                    loadCommercialSellersRegistry(true);
+                }
             } else if (tabId === 'metrics') {
                 loadMetrics();
             } else if (tabId === 'supplier') {
@@ -17456,11 +17661,13 @@ Atenciosamente,`;
             if (form) {
                 form.reset();
             }
-            // Reset do vendedor
-            const vendorSelect = document.getElementById('prj-vendor');
-            if (vendorSelect) vendorSelect.selectedIndex = 0;
-            const vendorCustom = document.getElementById('prj-vendor-custom');
-            if (vendorCustom) { vendorCustom.value = ''; vendorCustom.style.display = 'none'; }
+            // Reset do(s) vendedor(es)
+            const vendorHidden = document.getElementById('prj-vendor');
+            if (vendorHidden) vendorHidden.value = '';
+            window.intakeSelectedSellerIds = [];
+            if (typeof renderIntakeSellersPills === 'function') {
+                renderIntakeSellersPills();
+            }
 
             // Reset do checkbox e botão de envio
             const checkbox = document.getElementById('prj-compromisso');
@@ -17702,15 +17909,45 @@ Atenciosamente,`;
 
         function getFriendlyUserName(username) {
             if (!username || username === '-' || username === '--' || username === 'S/V' || username === 'null' || username === 'undefined') return 'S/V';
-            const u = username.toLowerCase().trim();
+            const u = String(username).toLowerCase().trim();
             if (u === 'admin') return 'Admin';
-            if (u === 'vendas' || u === 'vendas14@tecfag.com.br' || u === 'diana' || u.includes('diana')) return 'Diana';
-            if (u === 'vendas1' || u === 'vendas21@tecfag.com.br' || u === 'alex' || u.includes('alex')) return 'Alex';
-            if (u === 'vendas2' || u === 'vendas4@tecfag.com.br' || u === 'jhordan' || u.includes('jhordan')) return 'Jhordan';
-            if (u === 'vendas3' || u === 'vendas17@tecfag.com.br' || u === 'nardeli' || u.includes('nardeli')) return 'Nardeli';
-            if (u === 'vendas4' || u === 'vendas19@tecfag.com.br' || u === 'lucas' || u.includes('lucas')) return 'Lucas';
+
+            // 1. Consulta dinâmica ao cadastro oficial de vendedores (respeitando legacy_key vs e-mail com @)
+            if (Array.isArray(window.commercialSellersRegistry) && window.commercialSellersRegistry.length > 0) {
+                if (!u.includes('@')) {
+                    const byLegacy = window.commercialSellersRegistry.find(s => s.legacy_key && s.legacy_key.toLowerCase() === u);
+                    if (byLegacy) return byLegacy.name;
+                }
+                const byName = window.commercialSellersRegistry.find(s => (s.name || '').toLowerCase() === u);
+                if (byName) return byName.name;
+                if (u.includes('@')) {
+                    const byEmail = window.commercialSellersRegistry.find(s => (s.email || '').toLowerCase() === u && s.active !== 0)
+                        || window.commercialSellersRegistry.find(s => (s.email || '').toLowerCase() === u);
+                    if (byEmail) return byEmail.name;
+                }
+            }
+
+            // 2. Mapeamento estático seguro (diferenciando login legado sem @ de e-mail completo com @)
+            if (u === 'vendas1@tecfag.com.br' || u === 'denis menezes') return 'Denis Menezes';
+            if (u === 'vendas3@tecfag.com.br' || u === 'melissa gomes') return 'Melissa Gomes';
+            if (u === 'vendas4@tecfag.com.br' || u === 'vendas2' || u === 'jhordan' || u.includes('jhordan')) return 'Jhordan';
+            if (u === 'vendas7@tecfag.com.br' || u === 'beatriz ribeiro') return 'Beatriz Ribeiro';
+            if (u === 'vendas8@tecfag.com.br' || u === 'pamela titato') return 'Pamela Titato';
+            if (u === 'vendas9@tecfag.com.br' || u === 'vinicius vidotti' || u.includes('vidotti')) return 'Vinicius Vidotti';
+            if (u === 'vendas12@tecfag.com.br' || u === 'victor goes') return 'Victor Goes';
+            if (u === 'vendas14@tecfag.com.br' || u === 'vendas' || u === 'diana' || u.includes('diana')) return 'Diana';
+            if (u === 'vendas15@tecfag.com.br' || u === 'deborah rayane' || u === 'déborah rayane') return 'Déborah Rayane';
+            if (u === 'vendas16@tecfag.com.br' || u === 'denise gomes') return 'Denise Gomes';
+            if (u === 'vendas17@tecfag.com.br' || u === 'vendas3' || u === 'nardeli' || u.includes('nardeli')) return 'Nardeli';
+            if (u === 'vendas18@tecfag.com.br' || u === 'vendas18' || u === 'guilherme') return 'Guilherme';
+            if (u === 'vendas19@tecfag.com.br' || u === 'vendas4' || u === 'lucas' || u.includes('lucas')) return 'Lucas Rosenvaldo';
+            if (u === 'vendas20@tecfag.com.br' || u === 'adriano ordonho' || u.includes('ordonho')) return 'Adriano Ordonho';
+            if (u === 'keicy cardoso' || u.includes('keicy')) return 'Keicy Cardoso';
+            if (u === 'vendas21@tecfag.com.br' || u === 'vendas1' || u === 'alex') return 'Alex';
+            if (u === 'vendas22@tecfag.com.br' || u === 'evelyn silveira') return 'Evelyn Silveira';
+
             if (u === 'gerente') return 'Gerente';
-            if (u === 'gerente_comercial' || u === 'comercial') return 'Comercial';
+            if (u === 'gerente_comercial' || u === 'comercial') return 'Vinicius Vidotti';
             if (u === 'joao.lanza' || u === 'joao lanza' || u === 'lanza') return 'J. Lanza';
             if (u === 'engenharia') return 'Engenharia';
             if (u === 'compras') return 'Compras';
@@ -17719,7 +17956,7 @@ Atenciosamente,`;
             if (u === 'vendas6' || u === 'vendas6@tecfag.com.br' || u === 'contato@tecfag.com.br' || u === 'patricia' || u === 'patrícia' || u.includes('patricia') || u.includes('patrícia')) return 'Patricia';
             if (u === 'suporte2' || u === 'suporte2@tecfag.com.br' || u === 'tarcisio' || u === 'tarcísio' || u.includes('tarcisio')) return 'Tarcisio';
             if (u === 'heilio' || u === 'assistencia6@tecfag.com.br' || u.includes('heilio')) return 'Heilio';
-            if (u === 'fernando') return 'Fernando';
+            if (u === 'fernando' || u === 'projetos@grupo.tecfag.com.br') return 'Fernando';
             if (u === 'gilson' || u === 'gilson@tecfag.com.br' || u.includes('gilson')) return 'Gilson';
             if (u === 'adm@tecfag.com.br' || u === 'jhenifer' || u.includes('jhenifer') || u.includes('zorzi')) return 'Jhenifer Zorzi';
             if (u === 'roberto' || u === 'roberto.eng') return 'Eng. Roberto';
@@ -17728,6 +17965,19 @@ Atenciosamente,`;
 
         function getProjectSeller(project) {
             if (!project) return 'S/V';
+
+            // 0. Prioridade máxima: lista múltipla de vendedores cadastrados no card (sellers_json / checklist.sellers)
+            const multiList = (Array.isArray(project.sellers_json) && project.sellers_json.length > 0)
+                ? project.sellers_json
+                : (project.checklist && Array.isArray(project.checklist.sellers) && project.checklist.sellers.length > 0 ? project.checklist.sellers : null);
+            if (multiList) {
+                const names = multiList
+                    .map(s => (typeof s === 'object' && s ? (s.name || getFriendlyUserName(s.email)) : getFriendlyUserName(s)))
+                    .filter(n => n && n !== 'S/V' && n !== '-');
+                if (names.length > 0) {
+                    return Array.from(new Set(names)).join(' + ');
+                }
+            }
             
             // 1. Direct seller / vendedor / creator properties (prioridade máxima se não for genérico)
             const directFields = [project.vendedor, project.seller, project.creator];
@@ -19453,18 +19703,18 @@ const SEGMENT_SPECS_CONFIG = {"MISTURADORES":{"title":"1. Processamento e Mistur
                     }
                 }
 
+                const selectedSellersArray = (typeof getSelectedIntakeSellersObjects === 'function')
+                    ? getSelectedIntakeSellersObjects()
+                    : [];
                 let selectedVendor = '';
-                const vendorSel = document.getElementById('prj-vendor');
-                if (vendorSel) {
-                    if (vendorSel.value === 'outro') {
-                        const customEl = document.getElementById('prj-vendor-custom');
-                        selectedVendor = customEl ? customEl.value.trim() : '';
-                    } else {
-                        selectedVendor = vendorSel.value.trim();
-                    }
+                if (selectedSellersArray.length > 0) {
+                    selectedVendor = selectedSellersArray[0].legacy_key || selectedSellersArray[0].email || selectedSellersArray[0].name;
+                } else {
+                    const vendorSel = document.getElementById('prj-vendor');
+                    if (vendorSel) selectedVendor = vendorSel.value.trim();
                 }
-                if (!selectedVendor) {
-                    alert('Erro: É obrigatório selecionar ou informar o Vendedor Responsável pelo processo!');
+                if (!selectedVendor && selectedSellersArray.length === 0) {
+                    alert('Erro: É obrigatório selecionar pelo menos 1 Vendedor Responsável pelo projeto!');
                     resetSubmitButtonState(submitBtn);
                     return;
                 }
@@ -19725,9 +19975,11 @@ const SEGMENT_SPECS_CONFIG = {"MISTURADORES":{"title":"1. Processamento e Mistur
                         })(),
                         vendedor: selectedVendor,
                         seller: selectedVendor,
+                        sellers_json: selectedSellersArray,
                         checklist: {
                             diagnostico: segment !== "" ? true : false,
                             diagnostico_user: selectedVendor,
+                            sellers: selectedSellersArray,
                             diagnostico_date: new Date().toISOString(),
                             customizacao: (document.getElementById('prj-intake-phase-type')?.value === '1' ? false : true),
                             aprovacao: (document.getElementById('prj-intake-phase-type')?.value === '1' ? false : true),
@@ -21395,121 +21647,80 @@ function renderKanban() {
             }
         }
 
-        // Renderiza o seletor editável de Vendedor (Criador) no modal de detalhes
+        // Renderiza os vendedores vinculados ao projeto (suporta 1 ou múltiplos vendedores + preview/envio de status semanal)
         function renderSellerSelector(project) {
             const container = document.getElementById('modal-desc-creator');
-            if (!container) return;
+            if (!container || !project) return;
 
             const userStr = localStorage.getItem('tecfag_user');
-            const currentUser = userStr ? JSON.parse(userStr).username : 'admin';
-            
-            let currentSeller = (project.checklist && project.checklist.diagnostico_user) ? project.checklist.diagnostico_user : '';
-            const resolvedSeller = (typeof getProjectSeller === 'function') ? getProjectSeller(project) : '';
-            const friendlyName = (resolvedSeller && resolvedSeller !== 'S/V') ? resolvedSeller : (currentSeller ? getFriendlyUserName(currentSeller) : 'Sem Vendedor');
+            let currentUser = 'admin';
+            try {
+                if (userStr) currentUser = JSON.parse(userStr).username || 'admin';
+            } catch (e) {}
 
+            const linkedList = (typeof getResolvedProjectSellersFrontend === 'function')
+                ? getResolvedProjectSellersFrontend(project)
+                : [];
+            const resolvedSeller = (typeof getProjectSeller === 'function') ? getProjectSeller(project) : '';
+            const friendlyName = (resolvedSeller && resolvedSeller !== 'S/V') ? resolvedSeller : 'Sem Vendedor';
+
+            const currentSeller = (project.checklist && project.checklist.diagnostico_user) ? project.checklist.diagnostico_user : '';
             const isCreator = (
-                (currentSeller && currentSeller === currentUser) ||
-                (friendlyName && friendlyName.toLowerCase() === currentUser.toLowerCase()) ||
-                (friendlyName && getFriendlyUserName(currentUser).toLowerCase() === friendlyName.toLowerCase())
+                (currentSeller && currentSeller.toLowerCase() === currentUser.toLowerCase()) ||
+                linkedList.some(s => (s.legacy_key && s.legacy_key.toLowerCase() === currentUser.toLowerCase()) || (s.email && s.email.toLowerCase() === currentUser.toLowerCase()))
             );
-            
+
             const userRole = currentRole;
             const isAuthorized = (
-                userRole === 'ALL' || 
-                userRole === 'GERENTE' || 
-                userRole === 'DIRETOR' || 
-                userRole === 'GERENTE_COMERCIAL' || 
-                userRole === 'ENGENHARIA' || 
+                userRole === 'ALL' ||
+                userRole === 'GERENTE' ||
+                userRole === 'DIRETOR' ||
+                userRole === 'GERENTE_COMERCIAL' ||
+                userRole === 'ENGENHARIA' ||
+                userRole === 'COMPRAS' ||
                 isCreator
             );
 
+            const canSendWeekly = (
+                userRole === 'ALL' ||
+                userRole === 'GERENTE' ||
+                userRole === 'DIRETOR' ||
+                userRole === 'GERENTE_COMERCIAL' ||
+                userRole === 'ENGENHARIA' ||
+                userRole === 'COMPRAS'
+            );
+
+            let pillsHtml = '';
+            if (linkedList.length > 0) {
+                pillsHtml = linkedList.map(s => `
+                    <span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(16, 185, 129, 0.12); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 7px; border-radius: 4px; font-size: 0.73rem; font-weight: 700;" title="${escapeProjectHtml(s.name)} &lt;${escapeProjectHtml(s.email || '')}&gt;">
+                        👤 ${escapeProjectHtml(s.name)}
+                    </span>
+                `).join('');
+            } else if (friendlyName && friendlyName !== 'Sem Vendedor' && friendlyName !== 'S/V') {
+                pillsHtml = `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); padding: 2px 7px; border-radius: 4px; font-size: 0.73rem; font-weight: 700;">👤 ${escapeProjectHtml(friendlyName)}</span>`;
+            } else {
+                pillsHtml = `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(245, 158, 11, 0.12); color: #fbbf24; border: 1px dashed rgba(245, 158, 11, 0.45); padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; font-weight: 700;">⚠️ Sem Vendedor Vinculado</span>`;
+            }
+
             if (!isAuthorized) {
-                container.innerHTML = `<span style="font-weight: bold; color: var(--primary);">${friendlyName}</span>`;
+                container.innerHTML = `<div style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center;">${pillsHtml}</div>`;
                 return;
             }
 
-            const sellerList = [
-                { username: 'vendas', label: 'Diana (vendas)' },
-                { username: 'vendas1', label: 'Alex (vendas1)' },
-                { username: 'vendas2', label: 'Jhordan (vendas2)' },
-                { username: 'vendas3', label: 'Nardeli (vendas3)' },
-                { username: 'vendas4', label: 'Lucas (vendas4)' },
-                { username: 'vendas6', label: 'Patricia (vendas6)' },
-                { username: 'gerente', label: 'Gerente (gerente)' }
-            ];
-
-            // Se currentSeller estiver vazio mas resolvedSeller apontar para vendedor conhecido
-            if (!currentSeller && resolvedSeller && resolvedSeller !== 'S/V') {
-                const match = sellerList.find(s => s.label.toLowerCase().includes(resolvedSeller.toLowerCase()));
-                if (match) {
-                    currentSeller = match.username;
-                }
-            }
-
-            if (currentSeller && !sellerList.find(s => s.username === currentSeller)) {
-                sellerList.push({ username: currentSeller, label: `${friendlyName} (${currentSeller})` });
-            }
-
-            let selectHtml = `<select id="tag-edit-seller-select" class="form-control" style="background: rgba(16, 185, 129, 0.05); color: #cbd5e1; border: 1px solid rgba(16, 185, 129, 0.2); font-size: 0.76rem; padding: 2px 4px; border-radius: 4px; font-weight: bold; width: auto; display: inline-block; cursor: pointer;">`;
-            if (!currentSeller) {
-                selectHtml += `<option value="" selected>Selecione um Vendedor...</option>`;
-            }
-            sellerList.forEach(s => {
-                const selected = s.username === currentSeller ? 'selected' : '';
-                selectHtml += `<option value="${s.username}" ${selected}>${s.label}</option>`;
-            });
-            selectHtml += `</select>`;
-
-            container.innerHTML = selectHtml;
-
-            const selectEl = document.getElementById('tag-edit-seller-select');
-            if (selectEl) {
-                selectEl.addEventListener('change', async (e) => {
-                    const newSeller = e.target.value;
-                    const token = localStorage.getItem('tecfag_session_token');
-                    
-                    const updatedChecklist = { ...project.checklist };
-                    updatedChecklist.diagnostico_user = newSeller;
-
-                    try {
-                        const response = await fetch(`/api/projects/${activeProjectCode}`, {
-                            method: 'PUT',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${token}`
-                            },
-                            body: JSON.stringify({ checklist: updatedChecklist })
-                        });
-                        const resData = await response.json();
-                        if (response.ok) {
-                            const prjIndex = state.projects.findIndex(p => p.code === activeProjectCode);
-                            if (prjIndex !== -1) {
-                                state.projects[prjIndex].checklist = updatedChecklist;
-                            }
-                            
-                            const subEl = document.getElementById('modal-project-subtitle');
-                            if (subEl) {
-                                const parts = subEl.innerText.split('|');
-                                if (parts.length >= 3) {
-                                    const friendlyNewSeller = getFriendlyUserName(newSeller);
-                                    subEl.innerText = `Gerente: ${parts[0].replace('Gerente:', '').trim()} | Vendedor: ${friendlyNewSeller} | ${parts[2].trim()}`;
-                                }
-                            }
-                            
-                            renderProjectsTable();
-                            renderKanban();
-                            renderSellerSelector(state.projects[prjIndex]);
-                        } else {
-                            alert('Erro ao reatribuir vendedor: ' + (resData.error || 'Erro desconhecido'));
-                            renderSellerSelector(project);
-                        }
-                    } catch (err) {
-                        console.error('Erro na reatribuição de vendedor:', err);
-                        alert('Erro ao conectar com o servidor.');
-                        renderSellerSelector(project);
-                    }
-                });
-            }
+            container.innerHTML = `
+                <div style="display: flex; flex-wrap: wrap; gap: 5px; align-items: center;">
+                    ${pillsHtml}
+                    <button type="button" onclick="openProjectSellersPickerModal('${project.code}')" style="background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 4px; padding: 2px 7px; font-size: 0.69rem; font-weight: 700; cursor: pointer;" title="Selecionar 1 ou mais vendedores responsáveis por este projeto">
+                        ✏️ Vendedores
+                    </button>
+                    ${canSendWeekly ? `
+                        <button type="button" onclick="openWeeklyProjectEmailPreviewModal('${project.code}')" style="background: rgba(168, 85, 247, 0.16); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.42); border-radius: 4px; padding: 2px 7px; font-size: 0.69rem; font-weight: 700; cursor: pointer;" title="Pré-visualizar ou disparar agora o e-mail de atualização deste projeto">
+                            📧 Status
+                        </button>
+                    ` : ''}
+                </div>
+            `;
         }
 
         // Active project details in modal
@@ -31449,8 +31660,11 @@ function renderKanban() {
             }
         }
 
-        // Configurações de templates de segmento
+        // Configurações de templates de segmento e Automação Semanal de Projetos
         function loadSettingsTab() {
+            if (typeof loadWeeklyUpdatesSettingsOverview === 'function') {
+                loadWeeklyUpdatesSettingsOverview();
+            }
             if (Object.keys(state.segmentTemplates).length === 0) {
                 loadSegmentTemplatesDB().then(() => {
                     loadSegmentTemplateSettings();
@@ -38215,7 +38429,876 @@ function renderKanban() {
             });
         }
 
+        // =========================================================================
+        // MÓDULO FRONTEND: CADASTRO DE VENDEDORES & ATUALIZAÇÃO SEMANAL DE PROJETOS
+        // =========================================================================
+        window.commercialSellersRegistry = window.commercialSellersRegistry || [];
+        window.intakeSelectedSellerIds = window.intakeSelectedSellerIds || [];
+        window.weeklyUpdatesOverviewCache = null;
+        window.activeSellerPickerProjectCode = null;
+        window.activeWeeklyPreviewProjectCode = null;
+
+        async function loadCommercialSellersRegistry(forceRenderIntake = false) {
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                if (!token) return [];
+                const res = await fetch('/api/weekly-updates/sellers', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!res.ok) return window.commercialSellersRegistry;
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    window.commercialSellersRegistry = data;
+                    if (forceRenderIntake || document.getElementById('intake-sellers-selected-pills')) {
+                        renderIntakeSellersPills();
+                        renderIntakeSellersDropdownList();
+                    }
+                }
+                return window.commercialSellersRegistry;
+            } catch (err) {
+                console.warn('[SELLERS REGISTRY] Erro ao carregar lista de vendedores:', err);
+                return window.commercialSellersRegistry;
+            }
+        }
+
+        function getResolvedProjectSellersFrontend(project) {
+            if (!project) return [];
+            const registry = Array.isArray(window.commercialSellersRegistry) ? window.commercialSellersRegistry : [];
+            const raw = (Array.isArray(project.sellers_json) && project.sellers_json.length > 0)
+                ? project.sellers_json
+                : (project.checklist && Array.isArray(project.checklist.sellers) && project.checklist.sellers.length > 0 ? project.checklist.sellers : null);
+
+            if (Array.isArray(raw) && raw.length > 0) {
+                const out = [];
+                const seen = new Set();
+                raw.forEach(entry => {
+                    let sObj = null;
+                    if (entry && typeof entry === 'object') {
+                        if (entry.id && registry.length > 0) {
+                            sObj = registry.find(r => Number(r.id) === Number(entry.id)) || entry;
+                        } else {
+                            sObj = entry;
+                        }
+                    } else if (entry) {
+                        const str = String(entry).trim().toLowerCase();
+                        sObj = registry.find(r => (r.legacy_key && r.legacy_key.toLowerCase() === str) || (r.email && r.email.toLowerCase() === str) || (r.name && r.name.toLowerCase() === str));
+                    }
+                    if (sObj && (sObj.name || sObj.email)) {
+                        const k = `${sObj.id || ''}|${(sObj.email || '').toLowerCase()}|${(sObj.name || '').toLowerCase()}`;
+                        if (!seen.has(k)) {
+                            seen.add(k);
+                            out.push(sObj);
+                        }
+                    }
+                });
+                if (out.length > 0) return out;
+            }
+
+            // Fallback pelo diagnostico_user legado
+            const diag = project.checklist && project.checklist.diagnostico_user ? String(project.checklist.diagnostico_user).trim() : '';
+            if (diag && diag !== '-' && diag !== 'S/V' && diag.toLowerCase() !== 'admin') {
+                const lower = diag.toLowerCase();
+                let found = null;
+                if (!lower.includes('@')) {
+                    found = registry.find(r => r.legacy_key && r.legacy_key.toLowerCase() === lower);
+                }
+                if (!found) {
+                    found = registry.find(r => (r.name || '').toLowerCase() === lower) || registry.find(r => (r.email || '').toLowerCase() === lower);
+                }
+                if (found) return [found];
+                const friendly = getFriendlyUserName(diag);
+                if (friendly && friendly !== 'S/V' && friendly !== 'Admin') {
+                    const byFriendly = registry.find(r => (r.name || '').toLowerCase() === friendly.toLowerCase());
+                    if (byFriendly) return [byFriendly];
+                }
+            }
+            return [];
+        }
+
+        // --- MULTI-SELETOR DE VENDEDORES NO CADASTRO DE NOVO PROJETO ---
+        function toggleIntakeSellersDropdown(e) {
+            if (e) e.stopPropagation();
+            const dd = document.getElementById('intake-sellers-dropdown');
+            if (!dd) return;
+            const willOpen = dd.style.display === 'none' || !dd.style.display;
+            if (willOpen) {
+                if (!window.commercialSellersRegistry || window.commercialSellersRegistry.length === 0) {
+                    loadCommercialSellersRegistry(true);
+                } else {
+                    renderIntakeSellersDropdownList();
+                }
+                dd.style.display = 'block';
+                const inp = document.getElementById('intake-sellers-search');
+                if (inp) setTimeout(() => inp.focus(), 30);
+            } else {
+                dd.style.display = 'none';
+            }
+        }
+
+        document.addEventListener('click', (evt) => {
+            const dd = document.getElementById('intake-sellers-dropdown');
+            const pills = document.getElementById('intake-sellers-selected-pills');
+            if (dd && dd.style.display === 'block') {
+                if (!dd.contains(evt.target) && (!pills || !pills.contains(evt.target))) {
+                    dd.style.display = 'none';
+                }
+            }
+        });
+
+        function renderIntakeSellersDropdownList() {
+            const listEl = document.getElementById('intake-sellers-options-list');
+            if (!listEl) return;
+            const q = (document.getElementById('intake-sellers-search')?.value || '').trim().toLowerCase();
+            const activeSellers = (window.commercialSellersRegistry || []).filter(s => Number(s.active) !== 0);
+            const filtered = activeSellers.filter(s => {
+                if (!q) return true;
+                return (s.name || '').toLowerCase().includes(q) || (s.email || '').toLowerCase().includes(q);
+            });
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div style="padding: 10px; font-size: 0.78rem; color: #94a3b8; text-align: center;">Nenhum vendedor encontrado. Cadastre novos em Configurações.</div>`;
+                return;
+            }
+
+            const selectedIds = new Set((window.intakeSelectedSellerIds || []).map(Number));
+            listEl.innerHTML = filtered.map(s => {
+                const checked = selectedIds.has(Number(s.id));
+                return `
+                    <label onclick="event.stopPropagation();" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; border-radius: 6px; cursor: pointer; background: ${checked ? 'rgba(16, 185, 129, 0.14)' : 'rgba(30, 41, 59, 0.5)'}; border: 1px solid ${checked ? 'rgba(16, 185, 129, 0.45)' : 'rgba(255,255,255,0.06)'}; margin: 0;">
+                        <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleIntakeSellerSelection(${s.id})" style="accent-color: #10b981; width: 15px; height: 15px; cursor: pointer;">
+                            <div style="min-width: 0;">
+                                <div style="font-size: 0.8rem; font-weight: 700; color: #f8fafc;">${escapeProjectHtml(s.name)}</div>
+                                <div style="font-size: 0.7rem; color: #94a3b8; font-family: monospace;">${escapeProjectHtml(s.email)}</div>
+                            </div>
+                        </div>
+                        <span style="font-size: 0.65rem; color: #cbd5e1; background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 4px; white-space: nowrap;">${escapeProjectHtml(s.role_label || 'Vendedor')}</span>
+                    </label>
+                `;
+            }).join('');
+        }
+
+        function toggleIntakeSellerSelection(sellerId) {
+            const idNum = Number(sellerId);
+            const curr = Array.isArray(window.intakeSelectedSellerIds) ? [...window.intakeSelectedSellerIds].map(Number) : [];
+            const idx = curr.indexOf(idNum);
+            if (idx >= 0) curr.splice(idx, 1);
+            else curr.push(idNum);
+            window.intakeSelectedSellerIds = curr;
+            renderIntakeSellersPills();
+            renderIntakeSellersDropdownList();
+        }
+
+        function getSelectedIntakeSellersObjects() {
+            const ids = (window.intakeSelectedSellerIds || []).map(Number);
+            const reg = window.commercialSellersRegistry || [];
+            return ids
+                .map(id => reg.find(s => Number(s.id) === id))
+                .filter(Boolean)
+                .map(s => ({
+                    id: s.id,
+                    name: s.name,
+                    email: s.email,
+                    legacy_key: s.legacy_key || null,
+                    role_label: s.role_label || 'Vendedor(a)'
+                }));
+        }
+
+        function renderIntakeSellersPills() {
+            const box = document.getElementById('intake-sellers-selected-pills');
+            const hiddenInp = document.getElementById('prj-vendor');
+            if (!box) return;
+            const selected = getSelectedIntakeSellersObjects();
+            if (hiddenInp) {
+                hiddenInp.value = selected.length > 0 ? (selected[0].legacy_key || selected[0].email) : '';
+            }
+            if (selected.length === 0) {
+                box.innerHTML = `<span style="color: var(--text-secondary); font-size: 0.83rem;">Clique para selecionar 1 ou mais vendedores...</span>`;
+                return;
+            }
+            box.innerHTML = selected.map(s => `
+                <span onclick="event.stopPropagation();" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.45); padding: 3px 8px; border-radius: 5px; font-size: 0.76rem; font-weight: 700;">
+                    <span>👤 ${escapeProjectHtml(s.name)}</span>
+                    <span style="font-size: 0.68rem; color: #94a3b8; font-weight: 500;">(${escapeProjectHtml(s.email)})</span>
+                    <button type="button" onclick="event.stopPropagation(); toggleIntakeSellerSelection(${s.id})" style="background: none; border: none; color: #fca5a5; cursor: pointer; font-weight: 900; padding: 0 2px; font-size: 0.78rem;" title="Remover">✕</button>
+                </span>
+            `).join('') + `<span style="margin-left: auto; font-size: 0.7rem; color: #38bdf8; font-weight: 700;">+ Adicionar</span>`;
+        }
+
+        // --- MODAL PARA VINCULAR 1 OU MAIS VENDEDORES EM QUALQUER CARD EXISTENTE ---
+        async function openProjectSellersPickerModal(projectCode) {
+            if (!projectCode) return;
+            window.activeSellerPickerProjectCode = projectCode;
+            if (!window.commercialSellersRegistry || window.commercialSellersRegistry.length === 0) {
+                await loadCommercialSellersRegistry();
+            }
+
+            const project = (state.projects || []).find(p => p.code === projectCode)
+                || (window.weeklyUpdatesOverviewCache?.eligibleProjects || []).find(p => p.code === projectCode);
+
+            const modal = document.getElementById('modal-project-sellers-picker');
+            const subtitle = document.getElementById('picker-project-subtitle');
+            const searchInp = document.getElementById('picker-sellers-search');
+            if (!modal) return;
+
+            if (subtitle) {
+                subtitle.innerText = project ? `${project.code} — ${project.client}` : projectCode;
+            }
+            if (searchInp) searchInp.value = '';
+
+            // Resolver IDs atualmente vinculados ao card
+            let currentLinked = [];
+            if (project && Array.isArray(project.sellers)) {
+                currentLinked = project.sellers;
+            } else if (project) {
+                currentLinked = getResolvedProjectSellersFrontend(project);
+            }
+
+            const reg = window.commercialSellersRegistry || [];
+            const preSelectedIds = new Set();
+            currentLinked.forEach(ls => {
+                if (ls.id && reg.some(r => Number(r.id) === Number(ls.id))) {
+                    preSelectedIds.add(Number(ls.id));
+                } else if (ls.email) {
+                    const matchByNameOrEm = reg.find(r => (r.name || '').toLowerCase() === (ls.name || '').toLowerCase() && (r.email || '').toLowerCase() === ls.email.toLowerCase())
+                        || reg.find(r => (r.email || '').toLowerCase() === ls.email.toLowerCase());
+                    if (matchByNameOrEm) preSelectedIds.add(Number(matchByNameOrEm.id));
+                }
+            });
+
+            window.pickerSelectedSellerIds = Array.from(preSelectedIds);
+            renderProjectSellersPickerList();
+            modal.style.display = 'flex';
+        }
+
+        function closeProjectSellersPickerModal() {
+            const modal = document.getElementById('modal-project-sellers-picker');
+            if (modal) modal.style.display = 'none';
+            window.activeSellerPickerProjectCode = null;
+        }
+
+        function togglePickerSellerId(sellerId) {
+            const idNum = Number(sellerId);
+            const arr = Array.isArray(window.pickerSelectedSellerIds) ? [...window.pickerSelectedSellerIds] : [];
+            const idx = arr.indexOf(idNum);
+            if (idx >= 0) arr.splice(idx, 1);
+            else arr.push(idNum);
+            window.pickerSelectedSellerIds = arr;
+            renderProjectSellersPickerList();
+        }
+
+        function renderProjectSellersPickerList() {
+            const listEl = document.getElementById('picker-sellers-list');
+            const countEl = document.getElementById('picker-selected-count');
+            if (!listEl) return;
+            const q = (document.getElementById('picker-sellers-search')?.value || '').trim().toLowerCase();
+            const selectedSet = new Set((window.pickerSelectedSellerIds || []).map(Number));
+            if (countEl) countEl.innerText = `${selectedSet.size} selecionado(s)`;
+
+            const sellers = (window.commercialSellersRegistry || []).filter(s => Number(s.active) !== 0 || selectedSet.has(Number(s.id)));
+            const filtered = sellers.filter(s => !q || (s.name || '').toLowerCase().includes(q) || (s.email || '').toLowerCase().includes(q));
+
+            listEl.innerHTML = filtered.map(s => {
+                const isSel = selectedSet.has(Number(s.id));
+                return `
+                    <label style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 7px; cursor: pointer; background: ${isSel ? 'rgba(16, 185, 129, 0.15)' : 'rgba(15, 23, 42, 0.65)'}; border: 1px solid ${isSel ? 'rgba(16, 185, 129, 0.5)' : 'rgba(255,255,255,0.08)'}; margin: 0;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <input type="checkbox" ${isSel ? 'checked' : ''} onchange="togglePickerSellerId(${s.id})" style="accent-color: #10b981; width: 16px; height: 16px; cursor: pointer;">
+                            <div>
+                                <div style="font-size: 0.84rem; font-weight: 700; color: #f8fafc;">${escapeProjectHtml(s.name)}</div>
+                                <div style="font-size: 0.72rem; color: #94a3b8; font-family: monospace;">${escapeProjectHtml(s.email)}</div>
+                            </div>
+                        </div>
+                        <span style="font-size: 0.68rem; color: #cbd5e1; background: rgba(255,255,255,0.06); padding: 2px 7px; border-radius: 4px;">${escapeProjectHtml(s.role_label || 'Vendedor(a)')}</span>
+                    </label>
+                `;
+            }).join('');
+        }
+
+        async function saveProjectSellersPickerSelection() {
+            const code = window.activeSellerPickerProjectCode;
+            if (!code) return;
+            const btn = document.getElementById('btn-save-picker-sellers');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = 'Salvando...';
+            }
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                const res = await fetch(`/api/weekly-updates/projects/${encodeURIComponent(code)}/sellers`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        seller_ids: window.pickerSelectedSellerIds || []
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Falha ao salvar vendedores');
+
+                // Atualizar estado local em memória
+                const prjIdx = (state.projects || []).findIndex(p => p.code === code);
+                if (prjIdx !== -1) {
+                    state.projects[prjIdx].sellers_json = data.sellers;
+                    state.projects[prjIdx].checklist = data.checklist;
+
+                    if (activeProjectCode === code) {
+                        renderSellerSelector(state.projects[prjIdx]);
+                        const subEl = document.getElementById('modal-project-subtitle');
+                        if (subEl) {
+                            const parts = subEl.innerText.split('|');
+                            if (parts.length >= 3) {
+                                const friendlySeller = getProjectSeller(state.projects[prjIdx]);
+                                subEl.innerText = `Gerente: ${parts[0].replace('Gerente:', '').trim()} | Vendedor: ${friendlySeller} | ${parts[2].trim()}`;
+                            }
+                        }
+                    }
+                }
+
+                if (typeof renderKanban === 'function') renderKanban();
+                if (typeof renderProjectsTable === 'function') renderProjectsTable();
+                if (document.getElementById('tab-settings')?.classList.contains('active')) {
+                    await loadWeeklyUpdatesSettingsOverview();
+                }
+
+                if (typeof showIhmToast === 'function') {
+                    showIhmToast(`✅ Vendedor(es) atualizado(s) no projeto ${code}!`, 'success');
+                }
+                closeProjectSellersPickerModal();
+            } catch (err) {
+                alert('Erro ao salvar vendedores do card: ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = '💾 Salvar Vínculo no Card';
+                }
+            }
+        }
+
+        // --- MODAL DE PRÉ-VISUALIZAÇÃO & ENVIO INDIVIDUAL DE E-MAIL DO PROJETO ---
+        async function openWeeklyProjectEmailPreviewModal(projectCode) {
+            if (!projectCode) return;
+            window.activeWeeklyPreviewProjectCode = projectCode;
+            const modal = document.getElementById('modal-weekly-email-preview');
+            const metaBox = document.getElementById('weekly-preview-meta');
+            const frameBox = document.getElementById('weekly-preview-html-container');
+            if (!modal || !metaBox || !frameBox) return;
+
+            modal.style.display = 'flex';
+            metaBox.innerHTML = `<div style="color: #94a3b8; font-size: 0.8rem;">Gerando pré-visualização atualizada do projeto <strong>${escapeProjectHtml(projectCode)}</strong>...</div>`;
+            frameBox.innerHTML = '';
+
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                const res = await fetch(`/api/weekly-updates/preview/${encodeURIComponent(projectCode)}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao gerar preview');
+
+                metaBox.innerHTML = `
+                    <div style="display: grid; gap: 6px; font-size: 0.8rem;">
+                        <div><strong style="color: #94a3b8;">Assunto:</strong> <span style="color: #f8fafc; font-weight: 700;">${escapeProjectHtml(data.subject)}</span></div>
+                        <div><strong style="color: #94a3b8;">Para (Vendedor/Responsável):</strong> <span style="color: #34d399; font-family: monospace; font-weight: 700;">${escapeProjectHtml(data.toStr || '(Sem destinatário)')}</span></div>
+                        <div><strong style="color: #94a3b8;">Cópia Obrigatória (CC):</strong> <span style="color: #d8b4fe; font-family: monospace;">${escapeProjectHtml(data.ccStr || '(Já incluídos no campo Para)')}</span></div>
+                    </div>
+                `;
+                frameBox.innerHTML = data.html;
+            } catch (err) {
+                metaBox.innerHTML = `<div style="color: #f87171;">❌ ${escapeProjectHtml(err.message)}</div>`;
+            }
+        }
+
+        function closeWeeklyProjectEmailPreviewModal() {
+            const modal = document.getElementById('modal-weekly-email-preview');
+            if (modal) modal.style.display = 'none';
+            window.activeWeeklyPreviewProjectCode = null;
+        }
+
+        async function sendSingleProjectWeeklyEmailNow(projectCode) {
+            const code = projectCode || window.activeWeeklyPreviewProjectCode;
+            if (!code) return;
+            if (!confirm(`Deseja enviar agora por e-mail a atualização individual do projeto ${code} para o(s) vendedor(es) e cópias fixas (Gilson, Fernando e Vinicius)?`)) {
+                return;
+            }
+            const btn = document.getElementById('btn-send-single-weekly-now');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '📨 Enviando...';
+            }
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                const res = await fetch(`/api/weekly-updates/send-project/${encodeURIComponent(code)}`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Falha no disparo');
+
+                if (data.sent) {
+                    alert(`✅ E-mail do projeto ${code} enviado com sucesso!\n\nPara: ${data.payload.toStr}\nCC: ${data.payload.ccStr || '-'}`);
+                } else {
+                    alert(`⚠️ Disparo registrado com aviso: ${data.reason || data.error || 'Verifique a configuração SMTP do servidor.'}`);
+                }
+                if (document.getElementById('tab-settings')?.classList.contains('active')) {
+                    loadWeeklyUpdatesSettingsOverview();
+                }
+            } catch (err) {
+                alert('Erro ao enviar e-mail do projeto: ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = '📨 Enviar E-mail Deste Projeto Agora';
+                }
+            }
+        }
+
+        // --- PAINEL DE CONFIGURAÇÕES: VENDEDORES, VÍNCULOS & AGENDAMENTO SEMANAL ---
+        function switchWeeklySettingsSubTab(subTab) {
+            const tabs = ['sellers', 'projects', 'schedule'];
+            tabs.forEach(t => {
+                const panel = document.getElementById(`wtab-panel-${t}`);
+                const btn = document.getElementById(`btn-wtab-${t}`);
+                const isAct = t === subTab;
+                if (panel) panel.style.display = isAct ? 'block' : 'none';
+                if (btn) {
+                    if (isAct) {
+                        btn.className = 'btn';
+                        btn.style.background = 'rgba(168, 85, 247, 0.25)';
+                        btn.style.border = '1px solid rgba(216, 180, 254, 0.55)';
+                        btn.style.color = '#f3e8ff';
+                        btn.style.fontWeight = '800';
+                    } else {
+                        btn.className = 'btn btn-secondary';
+                        btn.style.background = '';
+                        btn.style.border = '';
+                        btn.style.color = '';
+                        btn.style.fontWeight = '700';
+                    }
+                }
+            });
+        }
+
+        async function loadWeeklyUpdatesSettingsOverview() {
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                if (!token) return;
+                const res = await fetch('/api/weekly-updates/overview', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                window.weeklyUpdatesOverviewCache = data;
+                if (Array.isArray(data.sellers)) {
+                    window.commercialSellersRegistry = data.sellers;
+                }
+
+                // Contadores nas abas
+                const cSellers = document.getElementById('wtab-count-sellers');
+                const cProjects = document.getElementById('wtab-count-projects');
+                if (cSellers) cSellers.innerText = (data.sellers || []).filter(s => Number(s.active) !== 0).length;
+                if (cProjects) cProjects.innerText = (data.eligibleProjects || []).length;
+
+                // Pílula de status no topo do card
+                const headerPill = document.getElementById('weekly-status-pill-header');
+                const dayNames = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+                const st = data.settings || {};
+                if (headerPill) {
+                    const isEn = Number(st.enabled) === 1;
+                    headerPill.innerHTML = isEn
+                        ? `<span style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); padding: 5px 10px; border-radius: 6px; font-size: 0.74rem; font-weight: 800;">✅ Ativo: Toda ${dayNames[st.day_of_week ?? 1]} às ${escapeProjectHtml(st.send_time || '07:30')} (BRT)</span>`
+                        : `<span style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); padding: 5px 10px; border-radius: 6px; font-size: 0.74rem; font-weight: 800;">⏸️ Automação Pausada</span>`;
+                }
+
+                // Preencher formulário da Aba 3
+                const elEn = document.getElementById('weekly-cfg-enabled');
+                const elDay = document.getElementById('weekly-cfg-day');
+                const elTime = document.getElementById('weekly-cfg-time');
+                const elMaxP = document.getElementById('weekly-cfg-max-phase');
+                const elCc = document.getElementById('weekly-cfg-fixed-cc');
+                const elDiag = document.getElementById('weekly-smtp-diagnostic');
+
+                if (elEn) elEn.value = String(st.enabled ?? 1);
+                if (elDay) elDay.value = String(st.day_of_week ?? 1);
+                if (elTime) elTime.value = st.send_time || '07:30';
+                if (elMaxP) elMaxP.value = String(st.include_phases_up_to || 8);
+                if (elCc) elCc.value = st.fixed_cc_emails || 'gilson@tecfag.com.br, projetos@grupo.tecfag.com.br, vendas9@tecfag.com.br';
+                if (elDiag) {
+                    elDiag.innerHTML = data.smtpConfigured
+                        ? `<span style="color: #34d399; font-weight: 700;">🟢 Servidor de E-mail (SMTP) conectado e pronto</span> • Último ciclo automático: <strong>${escapeProjectHtml(st.last_auto_week_key || 'Aguardando próxima segunda-feira')}</strong>`
+                        : `<span style="color: #fbbf24; font-weight: 700;">⚠️ Variáveis SMTP_HOST/SMTP_USER não detectadas neste ambiente local (ativas no Render em produção)</span>`;
+                }
+
+                renderSettingsSellersTable();
+                renderWeeklyEligibleProjectsTable();
+                renderWeeklyLogsTable();
+            } catch (err) {
+                console.error('[WEEKLY SETTINGS OVERVIEW ERROR]:', err);
+            }
+        }
+
+        function renderSettingsSellersTable() {
+            const tbody = document.getElementById('settings-sellers-tbody');
+            if (!tbody) return;
+            const sellers = window.commercialSellersRegistry || [];
+            if (sellers.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="padding: 16px; text-align: center; color: #94a3b8;">Nenhum vendedor cadastrado.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = sellers.map(s => {
+                const isAct = Number(s.active) !== 0;
+                return `
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05); opacity: ${isAct ? '1' : '0.55'};">
+                        <td style="padding: 9px 12px; font-weight: 700; color: #f8fafc;">👤 ${escapeProjectHtml(s.name)}</td>
+                        <td style="padding: 9px 12px; font-family: monospace; color: #38bdf8;">${escapeProjectHtml(s.email)}</td>
+                        <td style="padding: 9px 12px; color: #cbd5e1;">${escapeProjectHtml(s.role_label || 'Vendedor(a)')}</td>
+                        <td style="padding: 9px 12px;">
+                            ${isAct
+                                ? `<span style="background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); padding: 2px 7px; border-radius: 4px; font-size: 0.7rem; font-weight: 700;">Ativo</span>`
+                                : `<span style="background: rgba(148, 163, 184, 0.14); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); padding: 2px 7px; border-radius: 4px; font-size: 0.7rem; font-weight: 700;">Inativo</span>`
+                            }
+                        </td>
+                        <td style="padding: 9px 12px; text-align: right; white-space: nowrap;">
+                            <button type="button" onclick="startEditCommercialSeller(${s.id})" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.7rem; margin-right: 4px;">✏️ Editar</button>
+                            <button type="button" onclick="toggleCommercialSellerActive(${s.id}, ${isAct ? 0 : 1})" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.7rem; margin-right: 4px;">${isAct ? '⏸️ Desativar' : '▶️ Ativar'}</button>
+                            <button type="button" onclick="deleteCommercialSeller(${s.id})" class="btn btn-secondary" style="padding: 3px 8px; font-size: 0.7rem; color: #f87171; border-color: rgba(239,68,68,0.35);">🗑️</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function startEditCommercialSeller(sellerId) {
+            const s = (window.commercialSellersRegistry || []).find(x => Number(x.id) === Number(sellerId));
+            if (!s) return;
+            document.getElementById('seller-edit-id').value = s.id;
+            document.getElementById('seller-input-name').value = s.name || '';
+            document.getElementById('seller-input-email').value = s.email || '';
+            document.getElementById('seller-input-role').value = s.role_label || 'Vendedor(a)';
+            const titleEl = document.getElementById('seller-form-title');
+            if (titleEl) titleEl.innerText = `✏️ Editando Vendedor: ${s.name}`;
+            const cancelBtn = document.getElementById('btn-cancel-seller-edit');
+            if (cancelBtn) cancelBtn.style.display = 'inline-block';
+            document.getElementById('seller-input-name').focus();
+        }
+
+        function resetCommercialSellerForm() {
+            document.getElementById('seller-edit-id').value = '';
+            document.getElementById('seller-input-name').value = '';
+            document.getElementById('seller-input-email').value = '';
+            document.getElementById('seller-input-role').value = 'Vendedor(a)';
+            const titleEl = document.getElementById('seller-form-title');
+            if (titleEl) titleEl.innerText = '➕ Cadastrar Novo Vendedor / Consultor';
+            const cancelBtn = document.getElementById('btn-cancel-seller-edit');
+            if (cancelBtn) cancelBtn.style.display = 'none';
+        }
+
+        async function saveCommercialSellerForm() {
+            const editId = document.getElementById('seller-edit-id').value.trim();
+            const name = document.getElementById('seller-input-name').value.trim();
+            const email = document.getElementById('seller-input-email').value.trim().toLowerCase();
+            const role_label = document.getElementById('seller-input-role').value;
+
+            if (!name || !email || !email.includes('@')) {
+                alert('Informe o nome e um e-mail corporativo válido.');
+                return;
+            }
+
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                const url = editId ? `/api/weekly-updates/sellers/${editId}` : '/api/weekly-updates/sellers';
+                const method = editId ? 'PUT' : 'POST';
+                const res = await fetch(url, {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ name, email, role_label })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao salvar vendedor');
+
+                resetCommercialSellerForm();
+                await loadWeeklyUpdatesSettingsOverview();
+                if (typeof loadProjectsDB === 'function') loadProjectsDB();
+                if (typeof showIhmToast === 'function') {
+                    showIhmToast(`✅ Vendedor ${name} salvo com sucesso!`, 'success');
+                }
+            } catch (err) {
+                alert('Erro ao salvar vendedor: ' + err.message);
+            }
+        }
+
+        async function toggleCommercialSellerActive(sellerId, nextActive) {
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                const res = await fetch(`/api/weekly-updates/sellers/${sellerId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ active: nextActive })
+                });
+                if (!res.ok) {
+                    const d = await res.json();
+                    throw new Error(d.error || 'Erro ao alterar status');
+                }
+                await loadWeeklyUpdatesSettingsOverview();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function deleteCommercialSeller(sellerId) {
+            const s = (window.commercialSellersRegistry || []).find(x => Number(x.id) === Number(sellerId));
+            if (!confirm(`Deseja realmente excluir o vendedor "${s ? s.name : sellerId}" do cadastro?`)) return;
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                const res = await fetch(`/api/weekly-updates/sellers/${sellerId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!res.ok) {
+                    const d = await res.json();
+                    throw new Error(d.error || 'Erro ao excluir');
+                }
+                await loadWeeklyUpdatesSettingsOverview();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function renderWeeklyEligibleProjectsTable() {
+            const tbody = document.getElementById('wtab-projects-tbody');
+            const badgesEl = document.getElementById('wtab-projects-summary-badges');
+            if (!tbody) return;
+
+            const allEligible = window.weeklyUpdatesOverviewCache?.eligibleProjects || [];
+            const withSellerCount = allEligible.filter(p => Array.isArray(p.sellers) && p.sellers.length > 0).length;
+            const withoutSellerCount = allEligible.length - withSellerCount;
+
+            if (badgesEl) {
+                badgesEl.innerHTML = `
+                    <span style="color: #34d399; font-weight: 700;">✅ ${withSellerCount} com vendedor</span>
+                    &nbsp;•&nbsp;
+                    <span style="color: ${withoutSellerCount > 0 ? '#fbbf24' : '#94a3b8'}; font-weight: 700;">⚠️ ${withoutSellerCount} sem vendedor</span>
+                `;
+            }
+
+            const q = (document.getElementById('wtab-projects-search')?.value || '').trim().toLowerCase();
+            const fMode = document.getElementById('wtab-projects-filter-seller')?.value || 'ALL';
+
+            const filtered = allEligible.filter(p => {
+                const hasS = Array.isArray(p.sellers) && p.sellers.length > 0;
+                if (fMode === 'WITHOUT_SELLER' && hasS) return false;
+                if (fMode === 'WITH_SELLER' && !hasS) return false;
+                if (q) {
+                    const sellerText = (p.sellers || []).map(s => `${s.name} ${s.email}`).join(' ').toLowerCase();
+                    const hay = `${p.code} ${p.client} ${p.sku || ''} ${p.phase_label || ''} ${sellerText}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="padding: 18px; text-align: center; color: #94a3b8;">Nenhum projeto encontrado para este filtro.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(p => {
+                const sellersHtml = (Array.isArray(p.sellers) && p.sellers.length > 0)
+                    ? p.sellers.map(s => `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(16, 185, 129, 0.14); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.38); padding: 2px 7px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; margin: 2px 4px 2px 0;" title="${escapeProjectHtml(s.email)}">👤 ${escapeProjectHtml(s.name)}</span>`).join('')
+                    : `<span style="display: inline-flex; align-items: center; gap: 4px; background: rgba(245, 158, 11, 0.14); color: #fbbf24; border: 1px dashed rgba(245, 158, 11, 0.45); padding: 2px 7px; border-radius: 4px; font-size: 0.71rem; font-weight: 700; margin-right: 4px;">⚠️ Sem vendedor</span>`;
+
+                const isImportBoard = p.fase >= 3 && p.fase <= 5;
+                const boardBadge = isImportBoard
+                    ? `<span style="background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); padding: 1px 6px; border-radius: 4px; font-size: 0.66rem; font-weight: 700;">🚢 Importação • ${escapeProjectHtml(p.import_stage_label || p.phase_label)}</span>`
+                    : `<span style="background: rgba(14, 165, 233, 0.16); color: #38bdf8; border: 1px solid rgba(14, 165, 233, 0.35); padding: 1px 6px; border-radius: 4px; font-size: 0.66rem; font-weight: 700;">📋 Funil • ${escapeProjectHtml(p.phase_label)}</span>`;
+
+                return `
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                        <td style="padding: 9px 12px;">
+                            <div style="font-weight: 800; color: #f8fafc; cursor: pointer;" onclick="openProjectModal('${p.code}')">
+                                <span style="font-family: monospace; color: #38bdf8;">${escapeProjectHtml(p.code)}</span> — ${escapeProjectHtml(p.client)}
+                            </div>
+                            <div style="font-size: 0.7rem; color: #94a3b8; font-family: monospace;">SKU: ${escapeProjectHtml(p.sku || '-')}</div>
+                        </td>
+                        <td style="padding: 9px 12px;">
+                            ${boardBadge}
+                        </td>
+                        <td style="padding: 9px 12px;">
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px;">
+                                ${sellersHtml}
+                                <button type="button" onclick="openProjectSellersPickerModal('${p.code}')" class="btn btn-secondary" style="padding: 2px 7px; font-size: 0.68rem;">✏️ Alterar</button>
+                            </div>
+                        </td>
+                        <td style="padding: 9px 12px; text-align: right; white-space: nowrap;">
+                            <button type="button" onclick="openWeeklyProjectEmailPreviewModal('${p.code}')" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.7rem; margin-right: 4px;" title="Pré-visualizar e-mail deste projeto">👁️ Ver E-mail</button>
+                            <button type="button" onclick="sendSingleProjectWeeklyEmailNow('${p.code}')" class="btn" style="padding: 4px 8px; font-size: 0.7rem; background: rgba(147, 51, 234, 0.28); border: 1px solid rgba(216, 180, 254, 0.45); color: #f3e8ff;" title="Enviar e-mail deste projeto agora">📨 Enviar</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function saveWeeklyAutomationSettings() {
+            const enabled = Number(document.getElementById('weekly-cfg-enabled')?.value ?? 1);
+            const day_of_week = Number(document.getElementById('weekly-cfg-day')?.value ?? 1);
+            const send_time = document.getElementById('weekly-cfg-time')?.value || '07:30';
+            const include_phases_up_to = Number(document.getElementById('weekly-cfg-max-phase')?.value ?? 8);
+            const fixed_cc_emails = (document.getElementById('weekly-cfg-fixed-cc')?.value || '').trim();
+
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                const res = await fetch('/api/weekly-updates/settings', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ enabled, day_of_week, send_time, include_phases_up_to, fixed_cc_emails })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Falha ao salvar regra');
+                await loadWeeklyUpdatesSettingsOverview();
+                if (typeof showIhmToast === 'function') {
+                    showIhmToast('✅ Regra de atualização semanal salva com sucesso!', 'success');
+                } else {
+                    alert('✅ Configurações salvas com sucesso!');
+                }
+            } catch (err) {
+                alert('Erro ao salvar configurações: ' + err.message);
+            }
+        }
+
+        async function triggerAllWeeklyEmailsNow() {
+            const count = (window.weeklyUpdatesOverviewCache?.eligibleProjects || []).length;
+            if (!confirm(`Deseja disparar agora os ${count} e-mails individuais de atualização (1 e-mail por projeto ativo até a Fase 8) para os respectivos vendedores com cópia para Gilson, Fernando e Vinicius?`)) {
+                return;
+            }
+            const btn = document.getElementById('btn-trigger-weekly-all-now');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = '⏳ Disparando fila individual...';
+            }
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                const res = await fetch('/api/weekly-updates/send-all-now', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao disparar lote');
+
+                await loadWeeklyUpdatesSettingsOverview();
+                if (data.smtpConfigured) {
+                    alert(`✅ Lote semanal concluído!\n\n• Projetos processados: ${data.totalEligible}\n• E-mails enviados: ${data.sentCount}\n• Pulados/Avisos: ${data.skippedCount}\n• Erros: ${data.errorCount}`);
+                } else {
+                    alert(`ℹ️ Simulação registrada no histórico (${data.totalEligible} projetos processados).\nObservação: Neste ambiente local o SMTP não está configurado; no servidor Render em produção os e-mails são enviados normalmente via SMTP.`);
+                }
+            } catch (err) {
+                alert('Erro ao disparar lote: ' + err.message);
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = '📨 Disparar Todos os Projetos Agora';
+                }
+            }
+        }
+
+        function renderWeeklyLogsTable() {
+            const tbody = document.getElementById('weekly-logs-tbody');
+            if (!tbody) return;
+            const logs = window.weeklyUpdatesOverviewCache?.logs || [];
+            if (logs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="padding: 14px; text-align: center; color: #94a3b8;">Nenhum envio registrado ainda.</td></tr>`;
+                return;
+            }
+            const trigLabels = {
+                'AUTO_MONDAY': '⏰ Automático',
+                'MANUAL_BATCH': '📨 Lote Manual',
+                'MANUAL_SINGLE': '📩 Card Avulso'
+            };
+            tbody.innerHTML = logs.map(l => {
+                const dt = l.sent_at ? new Date(l.sent_at).toLocaleString('pt-BR') : '-';
+                let statusBadge = `<span style="color: #34d399; font-weight: 700;">✅ Enviado</span>`;
+                if (l.status !== 'SENT') {
+                    statusBadge = `<span style="color: #fbbf24; font-weight: 700;" title="${escapeProjectHtml(l.error_message || '')}">⚠️ ${escapeProjectHtml(l.status)}</span>`;
+                }
+                return `
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                        <td style="padding: 7px 10px; color: #cbd5e1; white-space: nowrap;">${escapeProjectHtml(dt)}</td>
+                        <td style="padding: 7px 10px; color: #94a3b8; white-space: nowrap;">${trigLabels[l.trigger_type] || escapeProjectHtml(l.trigger_type || '-')}</td>
+                        <td style="padding: 7px 10px; color: #f8fafc;"><strong>${escapeProjectHtml(l.project_code)}</strong> — ${escapeProjectHtml(l.client_name || '')}</td>
+                        <td style="padding: 7px 10px; font-family: monospace; color: #34d399; font-size: 0.71rem;">${escapeProjectHtml(l.to_emails || '-')}</td>
+                        <td style="padding: 7px 10px; font-family: monospace; color: #d8b4fe; font-size: 0.71rem;">${escapeProjectHtml(l.cc_emails || '-')}</td>
+                        <td style="padding: 7px 10px; white-space: nowrap;">${statusBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
     </script>
+
+    <!-- Modal de Seleção de 1 ou Mais Vendedores por Card de Projeto -->
+    <div id="modal-project-sellers-picker" class="modal-overlay" style="display: none; justify-content: center; align-items: center; z-index: 10500; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.8);">
+        <div style="background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 12px; padding: 22px; width: 95%; max-width: 520px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7); text-align: left; display: flex; flex-direction: column; max-height: 86vh;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 12px;">
+                <div>
+                    <h3 style="margin: 0; color: #f8fafc; font-size: 1.05rem; display: flex; align-items: center; gap: 8px;">
+                        👥 Vendedor(es) Responsável(is) pelo Projeto
+                    </h3>
+                    <div id="picker-project-subtitle" style="font-size: 0.78rem; color: #38bdf8; font-weight: 700; margin-top: 3px;">-</div>
+                </div>
+                <button type="button" onclick="closeProjectSellersPickerModal()" style="background: none; border: none; color: #94a3b8; font-size: 1.2rem; cursor: pointer;">✕</button>
+            </div>
+
+            <div style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 10px;">
+                Marque <strong>um ou mais vendedores</strong> envolvidos neste projeto. Todos os selecionados receberão o e-mail semanal individual toda segunda-feira às 07:30 (com cópia fixa para Gilson, Fernando e Vinicius Vidotti).
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+                <input type="text" id="picker-sellers-search" oninput="renderProjectSellersPickerList()" class="form-control" placeholder="🔍 Filtrar vendedor por nome ou e-mail..." style="padding: 8px 10px; font-size: 0.8rem; flex: 1;">
+                <span id="picker-selected-count" style="font-size: 0.75rem; font-weight: 800; color: #34d399; white-space: nowrap;">0 selecionado(s)</span>
+            </div>
+
+            <div id="picker-sellers-list" style="display: flex; flex-direction: column; gap: 6px; overflow-y: auto; flex: 1; padding-right: 4px; margin-bottom: 16px; max-height: 360px;"></div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 12px;">
+                <button type="button" class="btn btn-secondary" onclick="closeProjectSellersPickerModal()" style="padding: 8px 14px; font-size: 0.8rem;">Cancelar</button>
+                <button type="button" id="btn-save-picker-sellers" class="btn" onclick="saveProjectSellersPickerSelection()" style="padding: 8px 18px; font-size: 0.8rem; font-weight: 800; background: linear-gradient(135deg, #10b981, #059669); border: none; color: white;">
+                    💾 Salvar Vínculo no Card
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Pré-visualização e Disparo Individual do E-mail Semanal do Projeto -->
+    <div id="modal-weekly-email-preview" class="modal-overlay" style="display: none; justify-content: center; align-items: center; z-index: 10600; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.82);">
+        <div style="background: #0f172a; border: 1px solid rgba(168, 85, 247, 0.5); border-radius: 12px; padding: 20px; width: 96%; max-width: 760px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75); text-align: left; display: flex; flex-direction: column; max-height: 90vh;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;">
+                <h3 style="margin: 0; color: #f3e8ff; font-size: 1.05rem; display: flex; align-items: center; gap: 8px;">
+                    📧 Pré-visualização do E-mail Individual de Status do Projeto
+                </h3>
+                <button type="button" onclick="closeWeeklyProjectEmailPreviewModal()" style="background: none; border: none; color: #94a3b8; font-size: 1.25rem; cursor: pointer;">✕</button>
+            </div>
+
+            <div id="weekly-preview-meta" style="background: rgba(30, 41, 59, 0.75); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px;"></div>
+
+            <div id="weekly-preview-html-container" style="flex: 1; overflow-y: auto; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: #f1f5f9;"></div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);">
+                <button type="button" class="btn btn-secondary" onclick="closeWeeklyProjectEmailPreviewModal()" style="padding: 9px 16px; font-size: 0.8rem;">Fechar</button>
+                <button type="button" id="btn-send-single-weekly-now" class="btn" onclick="sendSingleProjectWeeklyEmailNow()" style="padding: 9px 18px; font-size: 0.8rem; font-weight: 800; background: linear-gradient(135deg, #9333ea, #6d28d9); border: 1px solid rgba(216, 180, 254, 0.5); color: white;">
+                    📨 Enviar E-mail Deste Projeto Agora
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- Modal de Recuperação de Senha -->
     <div id="forgot-password-modal" class="modal-overlay" style="display: none; justify-content: center; align-items: center; z-index: 10000; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.75);">
