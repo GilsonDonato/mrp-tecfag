@@ -18143,6 +18143,21 @@ try {
     console.error('[WEEKLY UPDATES MODULE INIT ERROR] Falha isolada no módulo de atualizações semanais (MRP segue 100% ativo):', weeklyInitErr);
 }
 
+// ==========================================
+// MÓDULO DE FOLLOW-UP AUTOMÁTICO & PORTAL MAGIC LINK DE FORNECEDORES (/api/supplier-updates/* & /supplier-portal/:token)
+// ==========================================
+try {
+    const registerSupplierUpdatesModule = require('./supplier-updates/supplier-updates-routes');
+    registerSupplierUpdatesModule({
+        app,
+        mrpDb: db,
+        authenticateToken,
+        uploadsDir: UPLOADS_DIR
+    });
+} catch (supplierUpdatesInitErr) {
+    console.error('[SUPPLIER UPDATES MODULE INIT ERROR] Falha isolada no módulo de follow-up de fornecedores (MRP segue 100% ativo):', supplierUpdatesInitErr);
+}
+
 app.get(['/manual-mrp', '/manual'], (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.sendFile(path.join(__dirname, 'manual_mrp_tecfag.html'));
