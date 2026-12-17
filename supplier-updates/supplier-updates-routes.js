@@ -446,7 +446,7 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
         });
 
         // Mapear quantos fornecedores distintos existem por projeto em TODAS as ordens (para flag multi-fornecedor)
-        const allProjectOrders = await dbAll('SELECT id, project_code, supplier_id, supplier_name, invoice_number, stage FROM stock_orders WHERE project_code IS NOT NULL AND TRIM(project_code) != ""');
+        const allProjectOrders = await dbAll('SELECT id, po_number, project_code, supplier_id, supplier_name, invoice_number, stage FROM stock_orders WHERE project_code IS NOT NULL AND TRIM(project_code) != ""');
         const ordersCountByProject = {};
         allProjectOrders.forEach(po => {
             const c = String(po.project_code).trim();
@@ -811,9 +811,9 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
         const portalLink = testRecipientEmail ? `${sup.portal_url}?preview=1` : sup.portal_url;
 
         const baseSubject = isPt
-            ? `🤝 Comunicado Oficial Grupo Tecfag — Novo Portal Rápido de Status de Fabricação (${sup.name})`
-            : `🤝 Official Notice | Tecfag Group — New 30-Second Production Status Portal (${sup.name})`;
-        const subject = testRecipientEmail ? `🧪 [TESTE DE LAYOUT - APRESENTAÇÃO] ${baseSubject}` : baseSubject;
+            ? `🤝 Importante & Simples: Como vamos acompanhar nossos pedidos em fabricação — Grupo Tecfag`
+            : `🤝 Simple & Important: How Tecfag Will Follow Up on Orders in Production (${sup.name})`;
+        const subject = testRecipientEmail ? `🧪 [TESTE - E-MAIL EXPLICATIVO SIMPLES] ${baseSubject}` : baseSubject;
 
         const fixedCc = extractCleanEmails((settings && settings.fixed_cc_emails) || DEFAULT_FIXED_CC);
         const realToList = [...sup.clean_to_emails];
@@ -830,61 +830,101 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
             : '';
 
         const bodyContentHtml = isPt ? `
-            <p style="font-size: 14px; color: #0f172a; margin: 0 0 12px 0;">Prezado(a) <strong>${escapeHtml(contactGreeting)}</strong>,</p>
-            <p style="font-size: 13.5px; color: #334155; line-height: 1.6; margin: 0 0 14px 0;">
-                Para tornar nossa parceria ainda mais ágil e eliminar trocas longas de planilhas ou e-mails manuais, o <strong>Grupo Tecfag</strong> implantou um novo <strong>Portal Rápido de Acompanhamento de Produção &amp; Pré-Embarque</strong> integrado diretamente à nossa Engenharia.
+            <p style="font-size: 14.5px; color: #0f172a; margin: 0 0 12px 0;">Olá <strong>${escapeHtml(contactGreeting)}</strong>, tudo bem?</p>
+            <p style="font-size: 13.5px; color: #334155; line-height: 1.65; margin: 0 0 16px 0;">
+                Escrevemos esta mensagem rápida para explicar, de forma bem simples, <strong>como vamos acompanhar o andamento dos nossos pedidos em fabricação daqui para frente</strong> — e <strong>por que estamos fazendo desta forma</strong>.
             </p>
-            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0284c7; border-radius: 6px; padding: 14px 16px; margin: 16px 0;">
-                <div style="font-size: 12.5px; font-weight: 800; color: #0369a1; text-transform: uppercase; margin-bottom: 8px;">Como vai funcionar na prática (leva menos de 30 segundos):</div>
-                <div style="font-size: 13px; color: #1e293b; line-height: 1.65;">
-                    1️⃣ <strong>1 Único Resumo Semanal:</strong> Apenas quando houver pedidos seus ativos em <em>Fabricação</em> ou <em>Pré-Embarque</em>, você receberá um único e-mail semanal consolidado.<br>
-                    2️⃣ <strong>1 Clique, Sem Senha:</strong> Basta clicar no botão oficial do e-mail (funciona no computador ou celular) para confirmar a data prevista de prontidão e o percentual de avanço.<br>
-                    3️⃣ <strong>Canal Direto com a Engenharia:</strong> Se faltar qualquer confirmação nossa (tensão elétrica 60Hz, amostras, aprovação de desenho) ou quando tiver fotos/vídeo do teste (FAT) e Packing List, você sinaliza na mesma tela e nossa equipe recebe um alerta imediato.
+
+            <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 6px; padding: 14px 16px; margin: 16px 0;">
+                <div style="font-size: 13px; font-weight: 800; color: #92400e; margin-bottom: 6px;">💡 1. Por que estamos fazendo desta forma?</div>
+                <div style="font-size: 13px; color: #334155; line-height: 1.6;">
+                    Aqui no Brasil, nossos clientes perguntam toda semana para nossa equipe como está a fabricação das máquinas deles, pois precisam preparar o piso de fábrica, a rede elétrica e a programação de produção.<br>
+                    Trocar vários e-mails ou mensagens soltas toma muito tempo da sua equipe e da nossa, e às vezes algum detalhe importante (como tensão 60Hz, amostras ou data de prontidão) acaba atrasando.<br>
+                    Com uma atualização rápida por semana, <strong>economizamos o seu tempo, resolvemos dúvidas técnicas na hora e deixamos nossos clientes seguros — o que nos ajuda a vender e comprar cada vez mais máquinas com vocês!</strong>
                 </div>
             </div>
+
+            <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #0284c7; border-radius: 6px; padding: 14px 16px; margin: 16px 0;">
+                <div style="font-size: 13px; font-weight: 800; color: #0369a1; margin-bottom: 8px;">⚙️ 2. Como vai funcionar? (Muito simples — leva 30 segundos):</div>
+                <div style="font-size: 13px; color: #1e293b; line-height: 1.65;">
+                    <strong>Passo 1 — Apenas 1 e-mail por semana:</strong> Somente quando houver pedidos seus ativos conosco (em <em>Fabricação</em> ou aguardando <em>Packing List</em>), você receberá 1 único e-mail semanal resumindo esses pedidos.<br><br>
+                    <strong>Passo 2 — Clique em 1 botão (sem login e sem senha):</strong> Você não precisa escrever um e-mail longo de resposta. Basta clicar no botão verde dentro do e-mail (abre direto no computador ou celular).<br><br>
+                    <strong>Passo 3 — Confirme 3 itens rápidos:</strong><br>
+                    • Em que etapa está a produção (<code>25%</code>, <code>50%</code>, <code>75%</code> ou <code>100% Pronta</code>) e a <strong>Data Prevista de Término</strong>;<br>
+                    • <strong>Se está faltando algo da Tecfag</strong> (amostras, confirmação de tensão 60Hz, desenho ou comprovante) — ao marcar, nossa Engenharia recebe um alerta imediato para resolver rápido para você;<br>
+                    • <em>(Opcional)</em> Quando a máquina estiver em teste ou pronta, você pode anexar fotos, vídeo do teste ou o Packing List ali mesmo.
+                </div>
+            </div>
+
+            <p style="font-size: 12.5px; color: #475569; line-height: 1.55; margin: 14px 0 0 0;">
+                <em>Observação: Hoje você ainda não precisa preencher nenhum relatório — este e-mail é apenas para apresentar a novidade para que sua equipe reconheça nosso resumo semanal. Se quiser conhecer sua página exclusiva agora, basta clicar abaixo:</em>
+            </p>
         ` : `
-            <p style="font-size: 14.5px; color: #0f172a; margin: 0 0 12px 0;">
+            <p style="font-size: 14.5px; color: #0f172a; margin: 0 0 10px 0;">
                 Dear <strong>${escapeHtml(contactGreeting)}</strong>,
             </p>
-            <p style="font-size: 13.5px; color: #334155; line-height: 1.65; margin: 0 0 12px 0;">
-                We value our strong partnership with <strong>${escapeHtml(sup.name)}</strong>. As our volume of custom industrial projects and stock orders grows in Brazil, <strong>Tecfag Group</strong> is launching a streamlined <strong>Weekly Production &amp; Pre-Shipment Status Portal</strong> to make communication faster and easier for your team.
+            <p style="font-size: 13.5px; color: #334155; line-height: 1.65; margin: 0 0 10px 0;">
+                We hope everything is going great with you and the team at <strong>${escapeHtml(sup.name)}</strong>!<br>
+                We are sending this short message to explain in a very simple way <strong>how we will follow up on our orders in production from now on</strong> — and <strong>why we are doing this</strong>.
             </p>
             ${showZh ? `
-            <p style="font-size: 13px; color: #475569; line-height: 1.65; margin: 0 0 16px 0; background-color: #f8fafc; padding: 10px 12px; border-radius: 6px; border-left: 3px solid #94a3b8;">
-                <strong>中文摘要：</strong> 感谢贵司一直以来与巴西 <strong>Tecfag Group</strong> 的紧密合作！为了提高订单沟通效率、减少繁琐的往返邮件，我们正式启用全新的<strong>“30秒订单生产进度快速更新通道”</strong>（无需注册或密码，支持手机及微信直接打开）。
+            <p style="font-size: 12.5px; color: #475569; line-height: 1.65; margin: 0 0 16px 0;">
+                您好！希望您与贵司团队一切顺遂。我们发这封简短的邮件，是为了用最简单的方式向您说明：<strong>今后我们将如何跟进在产订单的进度</strong>，以及<strong>我们为什么要采用这种方式</strong>。
             </p>` : ''}
 
+            <!-- BLOCK 1: WHY WE ARE DOING THIS -->
+            <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 6px; padding: 15px 16px; margin: 16px 0;">
+                <div style="font-size: 13px; font-weight: 800; color: #92400e; margin-bottom: 8px;">
+                    💡 1. Why Are We Doing This? ${showZh ? '/ 为什么要采用这种方式？' : ''}
+                </div>
+                <div style="font-size: 13px; color: #1e293b; line-height: 1.6;">
+                    Here in Brazil, our customers ask our sales and engineering teams every week about the status of their machines, because they need to prepare their factory floor, electrical installation, and production schedule.<br><br>
+                    Exchanging many separate emails or messages takes too much time for your team and ours — and sometimes important details (like <strong>60Hz voltage, test samples, or ready dates</strong>) get delayed.<br><br>
+                    With one simple weekly check-in, <strong>we save your team's time, solve technical questions much faster, and keep our Brazilian customers confident — helping us grow our orders together!</strong>
+                    ${showZh ? `
+                    <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #fcd34d; font-size: 12.5px; color: #78350f; line-height: 1.65;">
+                        在巴西，我们的客户每周都会询问机器的生产进度，以便提前准备厂房、电力安装和生产计划。以往通过多封零散邮件沟通非常耗费双方时间，有时还会延误关键细节（如 <strong>60Hz 电压确认、测试样品或交期更新</strong>）。<br>
+                        通过每周一次的简单确认，<strong>既能节省贵司宝贵时间、更快解决技术问题，也能让巴西客户更加放心，从而帮助我们共同赢得更多订单！</strong>
+                    </div>` : ''}
+                </div>
+            </div>
+
+            <!-- BLOCK 2: HOW IT WILL WORK -->
             <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #0284c7; border-radius: 6px; padding: 15px 16px; margin: 16px 0;">
-                <div style="font-size: 12.5px; font-weight: 800; color: #0369a1; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.4px;">
-                    ⚡ How It Works — Fast, Official &amp; Zero Passwords ${showZh ? '/ 操作说明（仅需30秒）' : ''}
+                <div style="font-size: 13px; font-weight: 800; color: #0369a1; margin-bottom: 10px;">
+                    ⚙️ 2. How Will It Work? (Very Simple — Takes Only 30 Seconds) ${showZh ? '/ 具体如何操作？（非常简单，仅需30秒）' : ''}
                 </div>
                 <table width="100%" cellpadding="0" cellspacing="0" style="font-size: 13px; color: #1e293b; line-height: 1.55;">
                     <tr>
-                        <td valign="top" style="padding: 4px 8px 8px 0; width: 24px; font-weight: bold;">1.</td>
-                        <td style="padding: 4px 0 8px 0;">
-                            <strong>One Consolidated Weekly Summary:</strong> Whenever you have active orders in <em>Manufacturing</em> or <em>Ready for Packing List</em>, our system will send <strong>one single weekly summary email</strong> every Thursday morning (China time).
-                            ${showZh ? '<br><span style="color: #64748b; font-size: 12px;">每周四上午（中国时间），系统会将贵司所有在产或待出货订单汇总为一封简洁的邮件。</span>' : ''}
+                        <td valign="top" style="padding: 4px 8px 10px 0; width: 62px; font-weight: 800; color: #0284c7;">Step 1:</td>
+                        <td style="padding: 4px 0 10px 0;">
+                            <strong>Only 1 Email Per Week:</strong> Every Thursday morning (China time) — <em>only when you have active orders with us in Manufacturing or Waiting for Packing List</em> — you will receive <strong>one single summary email</strong> listing those invoices.
+                            ${showZh ? '<br><span style="color: #64748b; font-size: 12px;">第一步（每周仅一封邮件）：仅当贵司有我方“生产中”或“待提供装箱单”的订单时，每周四上午（中国时间）会收到一封订单汇总邮件。</span>' : ''}
                         </td>
                     </tr>
                     <tr>
-                        <td valign="top" style="padding: 4px 8px 8px 0; font-weight: bold;">2.</td>
-                        <td style="padding: 4px 0 8px 0;">
-                            <strong>1-Click Update (No Login Required):</strong> Simply click the secure button inside the email (works on PC, Mobile, or WeChat browser) to confirm the <strong>Cargo Ready Date</strong> and production stage in 30 seconds.
-                            ${showZh ? '<br><span style="color: #64748b; font-size: 12px;">点击邮件中的安全链接（无需账号密码），30秒即可勾选生产阶段并确认预计交货日期（CRD）。</span>' : ''}
+                        <td valign="top" style="padding: 4px 8px 10px 0; font-weight: 800; color: #0284c7;">Step 2:</td>
+                        <td style="padding: 4px 0 10px 0;">
+                            <strong>Click 1 Button (No Account, No Password):</strong> You don't need to type a long email reply. Just click the green button inside the email — it opens directly on your PC, phone, or WeChat.
+                            ${showZh ? '<br><span style="color: #64748b; font-size: 12px;">第二步（一键打开，无需密码）：无需编写长篇回复邮件，只需点击邮件中的绿色按钮（电脑、手机或微信均可直接打开，无需注册或密码）。</span>' : ''}
                         </td>
                     </tr>
                     <tr>
-                        <td valign="top" style="padding: 4px 8px 0 0; font-weight: bold;">3.</td>
+                        <td valign="top" style="padding: 4px 8px 0 0; font-weight: 800; color: #0284c7;">Step 3:</td>
                         <td style="padding: 4px 0 0 0;">
-                            <strong>Instant Engineering Alert &amp; FAT Uploads:</strong> Need anything from Tecfag (60Hz voltage confirmation, bottle/film samples, drawing approval, SWIFT copy)? Flag it with one click — or upload factory photos, FAT test videos, and Packing Lists directly from your phone!
-                            ${showZh ? '<br><span style="color: #64748b; font-size: 12px;">如需我方确认电压（60Hz）、寄送样品、确认图纸，或上传试机视频（FAT）及装箱单，均可直接在页面一键提交，我方工程部将立即收到提醒。</span>' : ''}
+                            <strong>Confirm 3 Quick Things:</strong><br>
+                            • Select current progress (<code>25%</code>, <code>50%</code>, <code>75%</code>, or <code>100% Ready</code>) and confirm the <strong>Estimated Cargo Ready Date</strong>;<br>
+                            • Tell us <strong>if anything is missing from Tecfag</strong> (samples, 60Hz voltage confirmation, drawing approval, or deposit slip) — our Engineering team gets an instant alert to help you fast!<br>
+                            • <em>(Optional)</em> Upload machine photos, a short <strong>FAT test video</strong>, or the <strong>Packing List</strong> when ready.
+                            ${showZh ? '<br><span style="color: #64748b; font-size: 12px;">第三步（30秒勾选三项）：① 选择生产进度（25%~100%）并确认预计完工日期；② 勾选是否缺少我方资料（如样品、60Hz电压确认、图纸确认或水单，勾选后我方工程部将立即收到提醒并跟进）；③（选填）试机或完工时可直接上传照片、试机视频（FAT）或装箱单。</span>' : ''}
                         </td>
                     </tr>
                 </table>
             </div>
 
-            <div style="background-color: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 11px 14px; font-size: 12.5px; color: #92400e; margin: 16px 0;">
-                🔒 <strong>Security Note / 安全提示:</strong> All official automated requests from Tecfag will come from <code>${escapeHtml(process.env.SMTP_USER || 'mrp@tecfag.com.br')}</code> and link exclusively to our official portal domain (<code>tecfag-mrp.onrender.com</code>).
+            <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 11px 14px; font-size: 12.5px; color: #166534; margin: 16px 0; line-height: 1.55;">
+                ✅ <strong>Good to know / 温馨提示:</strong> You do not need to send a full report today — this email is just to introduce this simple process to your team so you recognize our official emails from <code>${escapeHtml(process.env.SMTP_USER || 'mrp@tecfag.com.br')}</code>.<br>
+                ${showZh ? '<span style="font-size: 12px; color: #15803d;">今天您无需填写报告——本邮件仅用于提前向贵司团队介绍这一简单的新流程，方便您识别来自我方官方邮箱的每周提醒。</span>' : ''}
             </div>
         `;
 
@@ -1734,6 +1774,72 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
             res.json(summary);
         } catch (err) {
             res.status(500).json({ error: 'Erro ao disparar lote de fornecedores: ' + err.message });
+        }
+    });
+
+    // 6B. Disparar Lote do E-mail Explicativo de Apresentação (Onboarding) para os fornecedores ativos com e-mail válido
+    app.post('/api/supplier-updates/send-all-onboarding-now', authenticateToken, requireSupplierManagePermission, async (req, res) => {
+        if (isSupplierBatchRunning) {
+            return res.status(409).json({ error: 'Já existe um lote de envio em andamento.' });
+        }
+        isSupplierBatchRunning = true;
+        const batchId = `ONBBATCH-${Date.now()}`;
+        try {
+            const onlyPending = !(req.body && req.body.resend_all === true);
+            const st = await getSupplierFollowupSettings();
+            const workspace = await loadSupplierFollowupWorkspace({ includeCol3: Number(st.include_col3_docs) !== 0 });
+
+            const targets = workspace.suppliers.filter(b => {
+                if (!b.hasValidEmail || Number(b.supplier.auto_followup_enabled) !== 1) return false;
+                if (onlyPending && b.supplier.onboarding_sent_at) return false;
+                return true;
+            });
+
+            const transporter = createSmtpTransporter();
+            let sentCount = 0;
+            let skippedCount = 0;
+            let errorCount = 0;
+            const results = [];
+
+            for (let i = 0; i < targets.length; i++) {
+                const bundle = targets[i];
+                const r = await dispatchSupplierEmail(bundle, st, {
+                    mode: 'ONBOARDING',
+                    triggerType: 'ONBOARDING',
+                    batchId,
+                    transporter
+                });
+                if (r.sent) sentCount++;
+                else if (r.skipped) skippedCount++;
+                else errorCount++;
+
+                results.push({
+                    supplier_id: bundle.supplier.id,
+                    supplier_name: bundle.supplier.name,
+                    to: r.payload.toStr,
+                    ok: r.ok,
+                    reason: r.reason || r.error || null
+                });
+
+                if (transporter && i < targets.length - 1) {
+                    await new Promise(resolve => setTimeout(resolve, 2000));
+                }
+            }
+
+            res.json({
+                ok: true,
+                batchId,
+                totalTargets: targets.length,
+                sentCount,
+                skippedCount,
+                errorCount,
+                smtpConfigured: !!transporter,
+                results
+            });
+        } catch (err) {
+            res.status(500).json({ error: 'Erro ao disparar e-mails explicativos: ' + err.message });
+        } finally {
+            isSupplierBatchRunning = false;
         }
     });
 

@@ -4268,6 +4268,9 @@
                                 <button type="button" class="btn" onclick="saveSupplierFollowupSettings()" style="background: #0284c7; color: white; font-weight: 800; padding: 8px 16px; font-size: 0.78rem; border-radius: 6px;">
                                     💾 Salvar Regra
                                 </button>
+                                <button type="button" id="btn-sup-send-all-onb" class="btn" onclick="triggerAllSuppliersOnboardingNow()" style="background: linear-gradient(135deg, #16a34a, #15803d); color: white; font-weight: 800; padding: 8px 14px; font-size: 0.78rem; border-radius: 6px;" title="Envia o E-mail Explicativo inicial para todos os fornecedores ativos que ainda não receberam">
+                                    🤝 Enviar E-mail Explicativo p/ Todos
+                                </button>
                                 <button type="button" id="btn-sup-send-all-now" class="btn" onclick="triggerAllSuppliersWeeklyNow()" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; font-weight: 800; padding: 8px 16px; font-size: 0.78rem; border-radius: 6px;">
                                     📨 Disparar Todos Elegíveis Agora
                                 </button>
@@ -39936,6 +39939,35 @@ function renderKanban() {
                 alert('Erro: ' + err.message);
             } finally {
                 if (btn) { btn.disabled = false; btn.innerText = '📨 Disparar Todos Elegíveis Agora'; }
+            }
+        }
+
+        async function triggerAllSuppliersOnboardingNow() {
+            const pending = (window.supplierFollowupOverviewCache?.suppliers || []).filter(b => b.hasValidEmail && Number(b.supplier.auto_followup_enabled) === 1 && !b.supplier.onboarding_sent_at);
+            if (pending.length === 0) {
+                alert('Todos os fornecedores ativos já receberam o e-mail explicativo de apresentação! (Você ainda pode reenviar individualmente clicando em 🤝 Apresentação na linha do fornecedor).');
+                return;
+            }
+            const names = pending.map(b => '• ' + b.supplier.name + ' (' + b.supplier.clean_to_emails.join(', ') + ')').join('\n');
+            if (!confirm('Confirma o disparo do E-MAIL EXPLICATIVO INICIAL (Como vai funcionar + Por que estamos fazendo isso) para os ' + pending.length + ' fornecedores abaixo?\n\n' + names)) return;
+
+            const btn = document.getElementById('btn-sup-send-all-onb');
+            if (btn) { btn.disabled = true; btn.innerText = '⏳ Enviando apresentações...'; }
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                const res = await fetch('/api/supplier-updates/send-all-onboarding-now', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                    body: JSON.stringify({ resend_all: false })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao enviar e-mails explicativos');
+                await loadSupplierFollowupOverview();
+                alert('✅ E-mails explicativos enviados com sucesso!\n• Enviados: ' + data.sentCount + '\n• Erros: ' + data.errorCount);
+            } catch (err) {
+                alert('Erro: ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = '🤝 Enviar E-mail Explicativo p/ Todos'; }
             }
         }
 
