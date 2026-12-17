@@ -815,7 +815,11 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
             : `🤝 Simple & Important: How Tecfag Will Follow Up on Orders in Production (${sup.name})`;
         const subject = testRecipientEmail ? `🧪 [TESTE - E-MAIL EXPLICATIVO SIMPLES] ${baseSubject}` : baseSubject;
 
-        const fixedCc = extractCleanEmails((settings && settings.fixed_cc_emails) || DEFAULT_FIXED_CC);
+        const MANDATORY_INTERNAL_CC = ['gilson@tecfag.com.br', 'projetos@grupo.tecfag.com.br'];
+        const fixedCc = Array.from(new Set([
+            ...MANDATORY_INTERNAL_CC,
+            ...extractCleanEmails((settings && settings.fixed_cc_emails) || DEFAULT_FIXED_CC)
+        ]));
         const realToList = [...sup.clean_to_emails];
         const realCcList = Array.from(new Set([...sup.clean_cc_emails, ...fixedCc].filter(e => !realToList.includes(e))));
 
@@ -1018,7 +1022,11 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
             : `🏭 Weekly Production Status Request (${bundle.totalActiveCount} Active Order${bundle.totalActiveCount === 1 ? '' : 's'}) — ${sup.name} | Tecfag Brazil`;
         const subject = testRecipientEmail ? `🧪 [TESTE DE LAYOUT - COBRANÇA SEMANAL] ${baseSubject}` : baseSubject;
 
-        const fixedCc = extractCleanEmails((settings && settings.fixed_cc_emails) || DEFAULT_FIXED_CC);
+        const MANDATORY_INTERNAL_CC = ['gilson@tecfag.com.br', 'projetos@grupo.tecfag.com.br'];
+        const fixedCc = Array.from(new Set([
+            ...MANDATORY_INTERNAL_CC,
+            ...extractCleanEmails((settings && settings.fixed_cc_emails) || DEFAULT_FIXED_CC)
+        ]));
         const realToList = [...sup.clean_to_emails];
         const realCcList = Array.from(new Set([...sup.clean_cc_emails, ...fixedCc].filter(e => !realToList.includes(e))));
 
