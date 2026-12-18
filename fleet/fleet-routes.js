@@ -1264,6 +1264,22 @@ module.exports = function registerFleetModule({
                     company: 'TECFAG',
                     department: 'Operacional',
                     mrp_username: null
+                },
+                {
+                    login_key: 'marcos',
+                    full_name: 'MARCOS PAULO CESAR',
+                    cpf: '22273539886',
+                    rg: '29044287 SSP SP',
+                    cnh_number: '01923598511',
+                    cnh_category: 'AD',
+                    cnh_issue_date: '2024-04-08',
+                    cnh_expiry_date: '2034-04-06',
+                    first_license_date: '2001-01-26',
+                    birth_date: '1981-04-30',
+                    uf_city: 'BAURU, SP',
+                    company: 'TECFAG',
+                    department: 'Autoelétrica / Testes Frota',
+                    mrp_username: null
                 }
             ];
 
