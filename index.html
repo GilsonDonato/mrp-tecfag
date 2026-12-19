@@ -39758,12 +39758,21 @@ function renderKanban() {
             }
             tbody.innerHTML = subs.map(s => {
                 const dt = s.created_at ? new Date(s.created_at).toLocaleString('pt-BR') : '-';
+                let filesLinksHtml = '';
+                try {
+                    const fArr = typeof s.files_json === 'string' ? JSON.parse(s.files_json || '[]') : (s.files_json || []);
+                    if (Array.isArray(fArr) && fArr.length > 0) {
+                        filesLinksHtml = '<div style="margin-top:3px;">' + fArr.map(f =>
+                            '<a href="/' + escapeProjectHtml(String(f.relPath || '').replace(/^\//, '')) + '" target="_blank" style="color:#38bdf8; font-size:0.68rem; text-decoration:underline; margin-right:6px;">📎 ' + escapeProjectHtml(f.originalName || 'Arquivo') + '</a>'
+                        ).join('') + '</div>';
+                    }
+                } catch (e) {}
                 const applyBtn = s.project_code
                     ? '<button type="button" onclick="applySupplierSubmissionToClientNote(' + s.id + ')" class="btn btn-secondary" style="padding:3px 7px; font-size:0.67rem; color:#38bdf8;" title="Aplicar resumo higienizado na Nota Semanal Comercial deste projeto">✨ Aplicar no Comercial</button>'
                     : '<span style="color:#64748b; font-size:0.68rem;">Estoque</span>';
                 return '<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">' +
                     '<td style="padding:7px 8px; color:#94a3b8; white-space:nowrap;">' + escapeProjectHtml(dt) + '</td>' +
-                    '<td style="padding:7px 8px;"><strong>' + escapeProjectHtml(s.supplier_name) + '</strong><br><span style="font-family:monospace; color:#fcd34d;">' + escapeProjectHtml(s.invoice_number || s.po_number) + '</span></td>' +
+                    '<td style="padding:7px 8px;"><strong>' + escapeProjectHtml(s.supplier_name) + '</strong><br><span style="font-family:monospace; color:#fcd34d;">' + escapeProjectHtml(s.invoice_number || s.po_number) + '</span>' + filesLinksHtml + '</td>' +
                     '<td style="padding:7px 8px;"><strong>' + (s.progress_pct || 0) + '%</strong> • CRD: ' + escapeProjectHtml(s.new_ready_date || '-') + (s.blocker_code && s.blocker_code !== 'NONE' ? '<br><span style="color:#f87171; font-weight:700;">⚠️ ' + escapeProjectHtml(s.blocker_code) + '</span>' : '') + '</td>' +
                     '<td style="padding:7px 8px;">' + applyBtn + '</td>' +
                 '</tr>';

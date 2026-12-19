@@ -542,13 +542,36 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                 .concat(ordersByProject[p.code] || [])
                 .concat(shortCode && shortCode !== p.code ? (ordersByProject[shortCode] || []) : []);
 
-            // Deduplicar ordens vinculadas
+            // Deduplicar ordens vinculadas e priorizar ordens reais validadas sobre rascunhos provisórios ("Fornecedor Internacional" / "PI-PRJ...")
             const seenOrd = new Set();
-            const uniqueOrders = linkedOrders.filter(o => {
-                if (seenOrd.has(o.id)) return false;
-                seenOrd.add(o.id);
-                return true;
-            });
+            const isPlaceholderDraftOrder = (o) => {
+                const sName = String(o.supplier_name || '').trim().toLowerCase();
+                const inv = String(o.invoice_number || '').trim();
+                const isGenSup = !sName || sName === 'fornecedor internacional' || sName === 'a definir';
+                const isFakeInv = /^PI-PRJ|^PO-PRJ/i.test(inv);
+                return (isGenSup && isFakeInv) || (isGenSup && !o.invoice_file_path) || (isFakeInv && !o.invoice_file_path);
+            };
+            const stagePriorityRank = {
+                'DOCA_GALPAO': 7,
+                'ENTREPOSTADO_EADI': 6,
+                'NO_PORTO_DESEMBARACO': 5,
+                'NO_NAVIO': 4,
+                'PACKING_LIST_EMBARQUE': 3,
+                'EM_FABRICACAO': 2,
+                'PO_EMITIDA': 1
+            };
+            const uniqueOrders = linkedOrders
+                .filter(o => {
+                    if (seenOrd.has(o.id)) return false;
+                    seenOrd.add(o.id);
+                    return true;
+                })
+                .sort((a, b) => {
+                    const aDraft = isPlaceholderDraftOrder(a) ? 1 : 0;
+                    const bDraft = isPlaceholderDraftOrder(b) ? 1 : 0;
+                    if (aDraft !== bDraft) return aDraft - bDraft; // Ordens reais primeiro!
+                    return (stagePriorityRank[b.stage] || 0) - (stagePriorityRank[a.stage] || 0);
+                });
             const primaryOrder = uniqueOrders[0] || null;
 
             // Resolver itens de máquinas da ordem internacional (ex.: KR120R2700-2 - Automatic Robot Loading Machine)
@@ -712,10 +735,66 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             : 'Equipe Comercial Tecfag';
 
         // Bloco de Status Operacional & Cronograma (100% livre de Fornecedor, PO, Invoice, Navio, Container ou EADI)
+        // Leitura 100% Somente-Leitura (SELECT) do avanço fabril e datas sem mutar campos fiscais/logísticos do Comex
         const ord = primaryOrder || {};
+        const isCourierMode = String(ord.transport_mode || project.import_transport_mode || '').toUpperCase() === 'COURIER';
+
+        const addDaysIso = (rawDateStr, daysToAdd) => {
+            if (!rawDateStr) return null;
+            const clean = String(rawDateStr).trim().split('T')[0];
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+            const dt = new Date(`${clean}T12:00:00`);
+            if (isNaN(dt.getTime())) return null;
+            dt.setDate(dt.getDate() + daysToAdd);
+            return dt.toISOString().split('T')[0];
+        };
+
         const etaWarehouseRaw = ord.eta_warehouse_date || project.import_eta_warehouse_date || null;
         const etaWarehouseFormatted = formatBrDate(etaWarehouseRaw);
         const hasValidEtaWarehouse = etaWarehouseFormatted && etaWarehouseFormatted !== 'A definir';
+
+        // Cálculo em memória de estimativa conservadora quando eta_warehouse_date não foi fixada manualmente pelo Comex
+        const fabEndRaw = ord.fabrication_end_date || project.import_fabrication_end_date || null;
+        const fabEndFormatted = formatBrDate(fabEndRaw);
+        const hasValidFabEnd = fabEndFormatted && fabEndFormatted !== 'A definir';
+
+        let estimatedWarehouseFormatted = null;
+        if (!hasValidEtaWarehouse) {
+            let projectedIso = null;
+            if (ord.eta_port_date || project.import_eta_port_date) {
+                projectedIso = addDaysIso(ord.eta_port_date || project.import_eta_port_date, isCourierMode ? 4 : 18);
+            } else if (ord.etd_date || project.import_etd_date) {
+                projectedIso = addDaysIso(ord.etd_date || project.import_etd_date, isCourierMode ? 8 : 55);
+            } else if (fabEndRaw) {
+                // Prazo fabril + trânsito internacional + nacionalização + margem de segurança de 10 dias
+                projectedIso = addDaysIso(fabEndRaw, isCourierMode ? 10 : 60);
+            }
+            if (projectedIso) {
+                const fmtProj = formatBrDate(projectedIso);
+                if (fmtProj && fmtProj !== 'A definir') estimatedWarehouseFormatted = fmtProj;
+            }
+        }
+
+        // Sub-etapa de progresso fabril reportada pelo fornecedor (100% higienizada em linguagem Tecfag)
+        const supplierPct = Math.max(0, Math.min(100, parseInt(ord.supplier_progress_pct, 10) || 0));
+        const fabProgressLabelsPt = {
+            25: '25% concluída — Usinagem de componentes e preparação estrutural',
+            50: '50% concluída — Montagem eletromecânica em linha',
+            75: '75% concluída — Integração elétrica (60Hz) e testes operacionais',
+            100: '100% concluída — Testes fabris finalizados e preparação de embarque'
+        };
+        const showFabProgressBar = (project.effective_import_stage === 'EM_FABRICACAO' || fase === 4) && supplierPct > 0;
+        const fabProgressHtml = showFabProgressBar
+            ? `<div style="margin-top: 10px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 11px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: bold; color: #334155; margin-bottom: 5px;">
+                    <span>Progresso da Manufatura Industrial:</span>
+                    <span style="color: ${accentColor};">${escapeHtml(fabProgressLabelsPt[supplierPct] || (supplierPct + '% concluída'))}</span>
+                </div>
+                <div style="width: 100%; background-color: #e2e8f0; height: 7px; border-radius: 4px; overflow: hidden;">
+                    <div style="width: ${supplierPct}%; background-color: ${accentColor}; height: 7px; border-radius: 4px;"></div>
+                </div>
+            </div>`
+            : '';
 
         const stageKey = (fase >= 3 && fase <= 5 && project.effective_import_stage && CLIENT_SAFE_STAGE_NARRATIVES[project.effective_import_stage])
             ? project.effective_import_stage
@@ -730,13 +809,25 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             </div>`
             : '';
 
+        const fabMilestoneRowHtml = ((project.effective_import_stage === 'EM_FABRICACAO' || fase === 4) && hasValidFabEnd)
+            ? `<div style="margin-top: 6px; font-size: 12.5px; color: #334155;">
+                <strong style="color: #475569;">Previsão de Conclusão da Etapa Fabril:</strong>
+                <span style="font-weight: bold; color: #0f172a; margin-left: 4px;">${escapeHtml(fabEndFormatted)}</span>
+            </div>`
+            : '';
+
         const scheduleRowHtml = (hasLogisticsOrder || (fase >= 3 && fase <= 6))
             ? `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #1e293b;">
-                <strong style="color: #475569;">Previsão de Recebimento no Centro Técnico Tecfag:</strong>
-                ${hasValidEtaWarehouse
-                    ? `<span style="background-color: #ede9fe; color: #5b21b6; padding: 2px 8px; border-radius: 4px; font-weight: bold; margin-left: 4px;">${escapeHtml(etaWarehouseFormatted)}</span>`
-                    : `<span style="color: #334155; margin-left: 4px;">Cronograma em acompanhamento pela Engenharia &amp; Logística Tecfag</span>`
-                }
+                ${fabMilestoneRowHtml}
+                <div style="${fabMilestoneRowHtml ? 'margin-top: 5px;' : ''}">
+                    <strong style="color: #475569;">Previsão de Recebimento no Centro Técnico Tecfag:</strong>
+                    ${hasValidEtaWarehouse
+                        ? `<span style="background-color: #ede9fe; color: #5b21b6; padding: 2px 8px; border-radius: 4px; font-weight: bold; margin-left: 4px;">${escapeHtml(etaWarehouseFormatted)}</span>`
+                        : (estimatedWarehouseFormatted
+                            ? `<span style="background-color: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-weight: bold; margin-left: 4px;">~${escapeHtml(estimatedWarehouseFormatted)} (Estimativa Logística)</span>`
+                            : `<span style="color: #334155; margin-left: 4px;">Cronograma em acompanhamento pela Engenharia &amp; Logística Tecfag</span>`)
+                    }
+                </div>
             </div>`
             : '';
 
@@ -751,6 +842,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                 <div style="font-size: 13px; color: #334155; line-height: 1.5;">
                     ${escapeHtml(stageNarrative)}
                 </div>
+                ${fabProgressHtml}
                 ${customNoteHtml}
                 ${scheduleRowHtml}
             </div>

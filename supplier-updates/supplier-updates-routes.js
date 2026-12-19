@@ -23,6 +23,8 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
         try { fs.mkdirSync(EFFECTIVE_UPLOADS_DIR, { recursive: true }); } catch (e) {}
     }
 
+    const MAX_PORTAL_FILE_BYTES = 8 * 1024 * 1024; // Limite seguro de 8 MB por arquivo (protege o disco persistente de 1GB do Render contra vídeos pesados)
+
     const portalUpload = multer({
         storage: multer.diskStorage({
             destination: (req, file, cb) => cb(null, EFFECTIVE_UPLOADS_DIR),
@@ -34,7 +36,7 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
                 cb(null, `sup_portal_${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${base}${safeExt}`);
             }
         }),
-        limits: { fileSize: 35 * 1024 * 1024, files: 5 }
+        limits: { fileSize: MAX_PORTAL_FILE_BYTES, files: 5 }
     });
 
     const dbRun = (sql, params = []) => new Promise((resolve, reject) => {
@@ -1555,6 +1557,12 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
             await dbRun('INSERT OR IGNORE INTO system_migrations (name, applied_at) VALUES (?, ?)', [migKey, new Date().toISOString()]).catch(() => {});
             console.log('[SUPPLIER UPDATES] 9 fornecedores validados da planilha sincronizados com sucesso!');
         }
+
+        // Garantir coluna client_weekly_note em projects e limpeza estética do apelido "(Amy Machinery)" no nome oficial da Foshan Vgopack
+        await dbRun('ALTER TABLE projects ADD COLUMN client_weekly_note TEXT').catch(() => {});
+        await dbRun(
+            `UPDATE stock_suppliers SET name = 'Foshan Vgopack Machinery Co., Ltd.' WHERE name = 'Foshan Vgopack Machinery Co., Ltd. (Amy Machinery)'`
+        ).catch(() => {});
     }
 
     /**
@@ -2167,14 +2175,20 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
                             </select>
                         </div>
                         <div>
-                            <label>\${IS_PT ? '4. Fotos, Vídeo FAT ou Packing List (Opcional)' : '4. Upload Photos, FAT Video or Packing List (选填: 照片/试机视频/装箱单)'}</label>
-                            <input type="file" id="files-\${idx}" multiple accept="image/*,video/*,.pdf,.xls,.xlsx">
+                            <label>\${IS_PT ? '4. Fotos & Packing List (Máx. 8 MB por arquivo)' : '4. Upload Machine Photos or Packing List (选填: 机器照片/装箱单 • Max 8 MB)'}</label>
+                            <input type="file" id="files-\${idx}" multiple accept="image/*,video/*,.pdf,.xls,.xlsx" onchange="validatePortalFiles(this, \${idx})">
+                            <div style="font-size: 11.5px; color: #94a3b8; margin-top: 4px; line-height: 1.4;">
+                                \${IS_PT
+                                    ? '📸 Recomendado: Fotos nítidas da máquina/plaqueta e PDF/Excel (até 8 MB). Vídeos grandes: enviar via WhatsApp/WeChat.'
+                                    : '📸 Recommended: Clear machine &amp; 60Hz nameplate photos or PDF/Excel (max <strong>8 MB</strong>/file). For larger FAT videos, please send via WeChat!<br>建议优先上传清晰的机器/铭牌照片或装箱单（单文件限 <strong>8MB</strong> 内；较大试机视频请发微信）。'}
+                            </div>
+                            <div id="file-warn-\${idx}" style="display: none; margin-top: 8px; background: rgba(245, 158, 11, 0.16); border: 1px solid #f59e0b; border-left: 4px solid #f59e0b; color: #fef3c7; padding: 10px 12px; border-radius: 7px; font-size: 12.5px; line-height: 1.5;"></div>
                         </div>
                     </div>
 
                     <div style="margin-bottom: 14px;">
                         <label>\${IS_PT ? '5. Observações / Pesos & Medidas CBM (Opcional)' : '5. Short Remarks / CBM & Gross Weight / 备注说明 (Optional)'}</label>
-                        <textarea id="rem-\${idx}" rows="2" placeholder="\${IS_PT ? 'Ex: Máquina em teste elétrico, pronta dia 25...' : 'Optional notes, wooden case dimensions/CBM, or details if anything is missing...'}">\${esc(ord.blocker_note || '')}</textarea>
+                        <textarea id="rem-\${idx}" rows="2" placeholder="\${IS_PT ? 'Ex: Máquina em teste elétrico, pronta dia 25...' : 'Optional notes, wooden case dimensions/CBM, video link, or details if anything is missing...'}">\${esc(ord.blocker_note || '')}</textarea>
                     </div>
 
                     <button type="submit" class="btn-submit" id="btn-\${idx}">
@@ -2184,6 +2198,69 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
                 </form>
                 \`;
             }).join('');
+        }
+
+        const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
+
+        function validatePortalFiles(input, idx) {
+            const warnBox = document.getElementById('file-warn-' + idx);
+            if (!warnBox || !input || !input.files) return;
+
+            const oversized = [];
+            const validFiles = [];
+
+            for (let i = 0; i < input.files.length; i++) {
+                const f = input.files[i];
+                if (f.size > MAX_FILE_BYTES) {
+                    oversized.push({
+                        name: f.name,
+                        mb: (f.size / (1024 * 1024)).toFixed(1),
+                        isVideo: (f.type && f.type.indexOf('video/') === 0) || /\.(mp4|mov|avi|mkv|webm)$/i.test(f.name)
+                    });
+                } else {
+                    validFiles.push(f);
+                }
+            }
+
+            if (oversized.length === 0) {
+                warnBox.style.display = 'none';
+                warnBox.innerHTML = '';
+                return;
+            }
+
+            // Manter os arquivos leves (ex: fotos) e remover apenas o arquivo/vídeo acima de 8 MB
+            try {
+                if (typeof DataTransfer !== 'undefined') {
+                    const dt = new DataTransfer();
+                    validFiles.forEach(vf => dt.items.add(vf));
+                    input.files = dt.files;
+                } else {
+                    input.value = '';
+                }
+            } catch (err) {
+                input.value = '';
+            }
+
+            const namesDesc = oversized.map(o => '"' + esc(o.name) + '" (' + o.mb + ' MB)').join(', ');
+            const keptMsgEn = validFiles.length > 0
+                ? '<div style="margin-top:5px; color:#6ee7b7; font-weight:700;">✅ Your ' + validFiles.length + ' valid photo(s)/document(s) under 8 MB were kept and are ready to send!</div>'
+                : '';
+
+            if (IS_PT) {
+                warnBox.innerHTML =
+                    '<strong>⚠️ Arquivo acima do limite permitido (Máximo: 8 MB por arquivo):</strong><br>' +
+                    'O arquivo ' + namesDesc + ' excede 8 MB e foi removido.<br>' +
+                    '📸 <strong>Recomendação:</strong> Envie <strong>apenas fotos nítidas</strong> da máquina e da plaqueta por aqui (é muito mais rápido!) e envie vídeos maiores pelo WhatsApp/WeChat (ou cole o link nas observações abaixo).' +
+                    keptMsgEn;
+            } else {
+                warnBox.innerHTML =
+                    '<strong>⚠️ File size limit is 8 MB per file / 单个文件大小上限为 8 MB：</strong><br>' +
+                    'The file ' + namesDesc + ' exceeds the <strong>8 MB</strong> limit and could not be attached.<br>' +
+                    '📸 <strong>Tip:</strong> Please upload <strong>clear photos only</strong> (machine &amp; 60Hz nameplate) right here — photos upload in seconds! If you have a large <strong>FAT test video</strong>, kindly send it directly to Gilson (WeChat: <code>gilsondonato</code>) or Fernando (WeChat: <code>wxid_lahb69yx86hv22</code>), or paste a cloud link below.<br>' +
+                    '<span style="color:#fde68a;"><strong>中文提示：</strong> 您选择的文件超过 <strong>8 MB</strong> 限制，系统已自动移除超大视频。<strong>强烈建议在此仅上传清晰的机器及60Hz铭牌照片</strong>（几秒钟即可传完！）；如有较大的<strong>试机视频（FAT）</strong>，请直接通过<strong>微信（WeChat）</strong>发送给 Gilson 或 Fernando，或在下方备注粘贴网盘链接。</span>' +
+                    keptMsgEn;
+            }
+            warnBox.style.display = 'block';
         }
 
         async function submitOrderUpdate(e, idx) {
@@ -2258,8 +2335,24 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
         }
     });
 
+    // Wrapper amigável para capturar erro de arquivo > 8 MB no backend com mensagem clara incentivando fotos
+    function handlePortalUploadMiddleware(req, res, next) {
+        const uploader = portalUpload.array('files', 5);
+        uploader(req, res, (err) => {
+            if (err) {
+                if (err.code === 'LIMIT_FILE_SIZE') {
+                    return res.status(413).json({
+                        error: 'Maximum file size is 8 MB per file. Please upload clear machine photos here, and send larger FAT videos via WeChat! / 单个文件上限为 8MB，建议在此仅上传清晰照片，较大试机视频请通过微信发送！'
+                    });
+                }
+                return res.status(400).json({ error: 'Upload error: ' + err.message });
+            }
+            next();
+        });
+    }
+
     // Submissão Pública do Fornecedor via Magic Link -> Alimenta o MRP Automaticamente!
-    app.post('/api/public/supplier-portal/:token/submit', portalUpload.array('files', 5), async (req, res) => {
+    app.post('/api/public/supplier-portal/:token/submit', handlePortalUploadMiddleware, async (req, res) => {
         try {
             const token = String(req.params.token || '').trim();
             if (!token || token.length < 16) {
@@ -2372,14 +2465,23 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
                         await dbRun('UPDATE projects SET import_fabrication_end_date = ?, lastUpdate = ? WHERE code = ?', [newReadyDate, nowIso, pCode]);
                     }
 
-                    // Se o fornecedor apontou bloqueio da Tecfag (amostra, tensão, desenho), acender alerta de pendência no projeto!
+                    // Ponte Automática Segura p/ Segunda-feira 07:30:
+                    // Se NÃO houver bloqueio técnico e NÃO houver atraso relevante (> 5 dias), atualiza automaticamente client_weekly_note!
+                    // Caso haja bloqueio ou reprogramação > 5 dias, retém a nota para revisão humana antes de ir ao comercial.
+                    if (blockerCode === 'NONE' && slippageDays <= 5) {
+                        await dbRun('UPDATE projects SET client_weekly_note = ?, lastUpdate = ? WHERE code = ?', [sanitizedPtDraft, nowIso, pCode]).catch(() => {});
+                    }
+
+                    // Se o fornecedor apontou bloqueio da Tecfag (amostra, tensão, desenho), acender alerta de pendência no projeto (sem apagar pendência anterior já aberta)!
                     if (blockerCode !== 'NONE' && blockerPtLabels[blockerCode]) {
                         const issueType = blockerCode === 'WAITING_SAMPLES' ? 'AMOSTRAS' : 'DEFINICAO';
                         const issueDesc = `${blockerPtLabels[blockerCode]}${remarks ? ' — Nota fábrica: ' + remarks : ''}`;
-                        await dbRun(
-                            'UPDATE projects SET pending_issue = ?, pending_issue_desc = ?, pending_issue_since = COALESCE(pending_issue_since, ?), lastUpdate = ? WHERE code = ?',
-                            [issueType, issueDesc, nowIso, nowIso, pCode]
-                        );
+                        if (!prj.pending_issue || prj.pending_issue === 'NENHUMA') {
+                            await dbRun(
+                                'UPDATE projects SET pending_issue = ?, pending_issue_desc = ?, pending_issue_since = COALESCE(pending_issue_since, ?), lastUpdate = ? WHERE code = ?',
+                                [issueType, issueDesc, nowIso, nowIso, pCode]
+                            );
+                        }
                     }
 
                     // Salvar arquivos enviados pelo fornecedor nos anexos do card do projeto
