@@ -15923,7 +15923,7 @@
             const draft = projectEmailDrafts[code];
             if (draft && (draft.body || draft.subject || draft.to)) {
                 if (toInput) toInput.value = draft.to || '';
-                if (ccInput) ccInput.value = draft.cc || 'admin@tecfag.com.br, gilson@tecfag.com.br';
+                if (ccInput) ccInput.value = (draft.cc !== undefined && draft.cc !== null) ? draft.cc : 'admin@tecfag.com.br, gilson@tecfag.com.br';
                 if (subjectInput) subjectInput.value = draft.subject || '';
                 if (bodyInput) bodyInput.value = draft.body || '';
             } else {
@@ -16098,16 +16098,20 @@
                                     const meta = JSON.parse(msg.metadata);
                                     if (meta.suggestedEmail) {
                                         const se = meta.suggestedEmail;
-                                        cleanMsg = cleanMsg.replace(/===EMAIL_SUGGESTION_START===[\s\S]*?===EMAIL_SUGGESTION_END===/, '').trim();
+                                        cleanMsg = cleanMsg
+                                            .replace(/===EMAIL_SUGGESTION_START===[\s\S]*?===EMAIL_SUGGESTION_END===/, '')
+                                            .replace(/===EMAIL_SUGGESTION_START===[\s\S]*$/, '')
+                                            .trim();
+                                        const escHtml = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
                                         const ccRowHtml = se.cc
-                                            ? `<div style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 2px;"><strong>Cc:</strong> ${se.cc}</div>`
+                                            ? `<div style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 2px;"><strong>Cc:</strong> ${escHtml(se.cc)}</div>`
                                             : '';
                                         suggestionBlock = `
                                             <div style="margin-top: 12px; background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 6px; padding: 12px;">
                                                 <div style="font-size: 0.82rem; font-weight: 800; color: #c084fc; margin-bottom: 4px;">✉️ MINUTA DE E-MAIL SUGERIDA:</div>
-                                                <div style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 2px;"><strong>Para:</strong> ${se.to || '-'}</div>
+                                                <div style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 2px;"><strong>Para:</strong> ${escHtml(se.to || '(Preencher destinatário)')}</div>
                                                 ${ccRowHtml}
-                                                <div style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 8px;"><strong>Assunto:</strong> ${se.subject || '-'}</div>
+                                                <div style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 8px;"><strong>Assunto:</strong> ${escHtml(se.subject || '-')}</div>
                                                 <button type="button" class="btn" onclick="applySuggestedEmail(decodeURIComponent('${encodeURIComponent(se.to || '')}'), decodeURIComponent('${encodeURIComponent(se.subject || '')}'), decodeURIComponent('${encodeURIComponent(se.body || '')}'), decodeURIComponent('${encodeURIComponent(se.cc || '')}'))" style="background: #a855f7; color: white; font-weight: bold; font-size: 0.82rem; padding: 6px 12px; border-radius: 4px; width: 100%; cursor: pointer;">
                                                     📨 Usar Este E-mail no Formulário de Disparo ➔
                                                 </button>
@@ -16316,7 +16320,6 @@
 
                 if (res.ok) {
                     const data = await res.json();
-                    loadProjectCopilotHub(activeProjectCode);
                     if (data.suggestedEmail) {
                         applySuggestedEmail(
                             data.suggestedEmail.to,
@@ -16325,6 +16328,7 @@
                             data.suggestedEmail.cc
                         );
                     }
+                    await loadProjectCopilotHub(activeProjectCode);
                 } else {
                     const errData = await res.json().catch(() => ({}));
                     alert('Erro no Copilot: ' + (errData.error || 'Erro desconhecido'));
@@ -16347,9 +16351,11 @@
             const subjectInput = document.getElementById('copilot-mail-subject');
             const bodyInput = document.getElementById('copilot-mail-body');
 
-            if (toInput && to) toInput.value = to;
-            if (ccInput && cc !== undefined && cc !== null && String(cc).trim() !== '') {
-                ccInput.value = String(cc).trim();
+            if (toInput) {
+                toInput.value = (to !== undefined && to !== null) ? String(to).trim() : '';
+            }
+            if (ccInput) {
+                ccInput.value = (cc !== undefined && cc !== null && String(cc).trim() !== '') ? String(cc).trim() : '';
             }
             if (subjectInput && subject) subjectInput.value = subject;
             if (bodyInput && body) {
@@ -16377,7 +16383,7 @@
             const names = sellers.map(s => (s.name || s.email).split(' ')[0]).join(', ');
             const emails = sellers.map(s => s.email).join(', ');
             btn.style.display = 'inline-flex';
-            btn.innerHTML = `👤 Vendedor: ${names}`;
+            btn.textContent = `👤 Vendedor: ${names}`;
             btn.title = `Preencher campo Para com: ${sellers.map(s => `${s.name} <${s.email}>`).join(', ')}`;
             btn.dataset.sellerEmails = emails;
         }

@@ -13125,18 +13125,42 @@ const COPILOT_FALLBACK_SELLERS = [
 const COPILOT_VALID_TECFAG_MAILBOXES = new Set([
     'gilson@tecfag.com.br',
     'projetos@grupo.tecfag.com.br',
+    'projetos@tecfag.com.br',
+    'engenharia@tecfag.com.br',
     'contato@tecfag.com.br',
     'adm@tecfag.com.br',
     'admin@tecfag.com.br',
+    'vendas@tecfag.com.br',
+    'comercial@tecfag.com.br',
+    'compras@tecfag.com.br',
+    'importacao@tecfag.com.br',
+    'logistica@tecfag.com.br',
+    'estoque@tecfag.com.br',
+    'almoxarifado@tecfag.com.br',
+    'almoxarifado1@tecfag.com.br',
     'almoxarifado2@tecfag.com.br',
     'assistencia@tecfag.com.br',
     'assistencia4@tecfag.com.br',
     'assistencia6@tecfag.com.br',
     'assistencia7@tecfag.com.br',
+    'suporte@tecfag.com.br',
     'suporte2@tecfag.com.br',
+    'financeiro@tecfag.com.br',
     'financeiro3@tecfag.com.br',
+    'faturamento@tecfag.com.br',
+    'fiscal@tecfag.com.br',
+    'gerente@tecfag.com.br',
+    'diretoria@tecfag.com.br',
     'rh@tecfag.com.br',
+    'ti@tecfag.com.br',
     'mrp@tecfag.com.br'
+]);
+
+const COPILOT_SECTOR_WORDS = new Set([
+    'vendas', 'comercial', 'compras', 'importacao', 'logistica', 'estoque',
+    'almoxarifado', 'assistencia', 'suporte', 'financeiro', 'faturamento',
+    'fiscal', 'gerente', 'gerencia', 'diretoria', 'engenharia', 'projetos',
+    'adm', 'admin', 'administrativo', 'contato', 'atendimento', 'rh', 'ti', 'mrp'
 ]);
 
 function normalizeCopilotToken(str) {
@@ -13147,7 +13171,7 @@ function normalizeCopilotToken(str) {
         .trim();
 }
 
-async function getCopilotTeamAndSellersContext(project) {
+async function getCopilotTeamAndSellersContext(project, options = {}) {
     let allSellers = [];
     try {
         allSellers = await dbAll('SELECT * FROM commercial_sellers ORDER BY active DESC, id ASC');
@@ -13270,7 +13294,7 @@ async function getCopilotTeamAndSellersContext(project) {
     }
 
     let supplierInfo = null;
-    if (project) {
+    if (project && options && options.includeSupplier) {
         try {
             let suppRow = null;
             if (project.code) {
@@ -13278,7 +13302,7 @@ async function getCopilotTeamAndSellersContext(project) {
                     `SELECT supplier_id, supplier_name FROM stock_orders
                      WHERE project_code = ? OR linked_projects_json LIKE ?
                      ORDER BY id DESC LIMIT 1`,
-                    [project.code, `%${project.code}%`]
+                    [project.code, `%"${project.code}"%`]
                 );
                 if (linkedOrder && linkedOrder.supplier_id) {
                     suppRow = await dbGet('SELECT * FROM stock_suppliers WHERE id = ?', [linkedOrder.supplier_id]);
@@ -13305,10 +13329,11 @@ async function getCopilotTeamAndSellersContext(project) {
     return { allSellers, activeSellers, cardSellers, supplierInfo };
 }
 
-function resolvePersonNameToTecfagEmail(nameOrLocalPart, cardSellers, allSellers) {
-    const clean = normalizeCopilotToken(String(nameOrLocalPart || '').replace(/[._-]+/g, ' '));
+function resolvePersonNameToTecfagEmail(nameOrLocalPart, cardSellers, allSellers, project) {
+    const clean = normalizeCopilotToken(String(nameOrLocalPart || '').replace(/[\[\]()*<>]/g, ' ').replace(/[._-]+/g, ' '))
+        .replace(/\s+/g, ' ')
+        .trim();
     if (!clean) return null;
-    const firstWord = clean.split(/\s+/)[0];
 
     if (
         (clean === 'vendedor' || clean === 'vendedora' || clean === 'vendedor responsavel' || clean === 'vendedor deste processo') &&
@@ -13317,67 +13342,95 @@ function resolvePersonNameToTecfagEmail(nameOrLocalPart, cardSellers, allSellers
         return cardSellers.map(s => s.email).filter(Boolean).join(', ');
     }
 
+    // Nunca converter nomes de departamentos, setores ou caixas funcionais (ex: almoxarifado@, vendas@, comercial@, projetos@)
+    if (COPILOT_SECTOR_WORDS.has(clean) || /^(vendas|almoxarifado|financeiro|assistencia|suporte|comercial|compras|estoque)\d+$/.test(clean)) {
+        return null;
+    }
+
+    const cleanWords = clean.split(/\s+/).filter(Boolean);
+    const firstWord = cleanWords[0] || '';
+    const isMultiWord = cleanWords.length >= 2;
+
+    const matchesAllWords = (targetFullName) => {
+        const targetWords = normalizeCopilotToken(targetFullName).split(/\s+/).filter(Boolean);
+        if (targetWords.length === 0) return false;
+        return cleanWords.every(w => targetWords.includes(w));
+    };
+
     // 1. Prioridade máxima: Vendedor(es) vinculado(s) diretamente ao card atual
     if (Array.isArray(cardSellers) && cardSellers.length > 0) {
-        const fromCardExact = cardSellers.find(s => normalizeCopilotToken(s.name) === clean);
-        if (fromCardExact && fromCardExact.email) return fromCardExact.email;
-
-        if (firstWord && firstWord.length >= 3) {
+        if (isMultiWord) {
+            const fromCardFull = cardSellers.find(s => matchesAllWords(s.name));
+            if (fromCardFull && fromCardFull.email) return fromCardFull.email;
+        } else if (firstWord.length >= 3) {
             const fromCardFirst = cardSellers.find(s => normalizeCopilotToken(s.name).split(/\s+/)[0] === firstWord);
             if (fromCardFirst && fromCardFirst.email) return fromCardFirst.email;
         }
     }
 
-    // 2. Diretório completo de vendedores comerciais (commercial_sellers)
+    // 2. Diretório completo de vendedores comerciais (commercial_sellers) — apenas nomes de pessoas, nunca legacy_key
     const sellersList = Array.isArray(allSellers) && allSellers.length > 0 ? allSellers : COPILOT_FALLBACK_SELLERS;
     const activeList = sellersList.filter(s => Number(s.active) !== 0);
 
-    const byLegacy = sellersList.find(s => s.legacy_key && normalizeCopilotToken(s.legacy_key) === clean);
-    if (byLegacy && byLegacy.email) return byLegacy.email.toLowerCase();
-
-    const byExactSeller = activeList.find(s => normalizeCopilotToken(s.name) === clean)
-        || sellersList.find(s => normalizeCopilotToken(s.name) === clean);
-    if (byExactSeller && byExactSeller.email) return byExactSeller.email.toLowerCase();
-
-    if (firstWord && firstWord.length >= 3) {
-        const byFirstSeller = activeList.find(s => normalizeCopilotToken(s.name).split(/\s+/)[0] === firstWord)
-            || sellersList.find(s => normalizeCopilotToken(s.name).split(/\s+/)[0] === firstWord);
-        if (byFirstSeller && byFirstSeller.email) return byFirstSeller.email.toLowerCase();
+    if (isMultiWord) {
+        // Quando há nome + sobrenome (ex: adriano.ordonho vs guilherme.carminato), TODAS as palavras devem existir no nome do vendedor
+        const multiMatches = activeList.filter(s => matchesAllWords(s.name));
+        const uniqueEmails = [...new Set(multiMatches.map(s => (s.email || '').toLowerCase()).filter(Boolean))];
+        if (uniqueEmails.length === 1) return uniqueEmails[0];
+    } else if (firstWord.length >= 3) {
+        // Se for apenas 1º nome e o técnico deste card tiver esse mesmo 1º nome (ex: Técnico Guilherme Carminato), não redirecionar para vendedor homônimo
+        const techFirstWord = project && project.tech ? normalizeCopilotToken(project.tech).split(/\s+/)[0] : '';
+        if (!techFirstWord || techFirstWord !== firstWord) {
+            const firstMatches = activeList.filter(s => normalizeCopilotToken(s.name).split(/\s+/)[0] === firstWord);
+            const uniqueEmails = [...new Set(firstMatches.map(s => (s.email || '').toLowerCase()).filter(Boolean))];
+            if (uniqueEmails.length === 1) return uniqueEmails[0];
+        }
     }
 
-    // 3. Equipe interna, Engenharia, Diretoria, Estoque e Suporte
-    const internalAliases = {
+    // 3. Apenas nomes próprios de pessoas da equipe interna (zero palavras de setor/departamento)
+    const internalPersonAliases = {
         'fernando': 'projetos@grupo.tecfag.com.br',
-        'engenharia': 'projetos@grupo.tecfag.com.br',
-        'projetos': 'projetos@grupo.tecfag.com.br',
-        'joao': 'projetos@grupo.tecfag.com.br',
         'joao lanza': 'projetos@grupo.tecfag.com.br',
         'gilson': 'gilson@tecfag.com.br',
         'gilson donato': 'gilson@tecfag.com.br',
         'patricia': 'contato@tecfag.com.br',
         'marcio': 'almoxarifado2@tecfag.com.br',
         'marcio floriano': 'almoxarifado2@tecfag.com.br',
-        'almoxarifado': 'almoxarifado2@tecfag.com.br',
-        'estoque': 'almoxarifado2@tecfag.com.br',
         'vinicius': 'vendas9@tecfag.com.br',
         'vinicius vidotti': 'vendas9@tecfag.com.br',
         'jhenifer': 'adm@tecfag.com.br',
         'heilio': 'assistencia6@tecfag.com.br',
         'tarcisio': 'suporte2@tecfag.com.br'
     };
-    if (internalAliases[clean]) return internalAliases[clean];
-    if (firstWord && internalAliases[firstWord]) return internalAliases[firstWord];
-
-    const mappedUser = getUserEmail(clean) || (firstWord ? getUserEmail(firstWord) : null);
-    if (mappedUser && mappedUser.includes('@')) return mappedUser.toLowerCase();
+    if (internalPersonAliases[clean]) return internalPersonAliases[clean];
 
     return null;
 }
 
-function normalizeCopilotRecipientField(rawField, cardSellers, allSellers) {
+function fixEmailSpellingTyposOnly(rawField) {
     if (!rawField) return '';
-    const str = String(rawField).trim();
-    if (!str || str === '-' || str.toLowerCase() === 'nenhum' || str.toLowerCase() === 'vazio' || str.toLowerCase() === 'n/a') {
+    return String(rawField)
+        .split(/[,;]+/)
+        .map(part => {
+            const trimmed = part.trim();
+            if (!trimmed) return '';
+            return trimmed
+                .replace(/\bvedas(\d+)@tecfag\.com\.br\b/gi, 'vendas$1@tecfag.com.br')
+                .replace(/\boperaciona@valempack\.com\.br\b/gi, 'operacional@valempack.com.br');
+        })
+        .filter(Boolean)
+        .join(', ');
+}
+
+function normalizeCopilotRecipientField(rawField, cardSellers, allSellers, project) {
+    if (!rawField) return '';
+    const str = String(rawField).replace(/\*+/g, '').trim();
+    if (
+        !str ||
+        str === '-' ||
+        /^\[.*\]$/.test(str) ||
+        ['nenhum', 'vazio', 'n/a', 'nao aplicavel', 'não aplicável', 'a definir'].includes(str.toLowerCase())
+    ) {
         return '';
     }
 
@@ -13402,14 +13455,12 @@ function normalizeCopilotRecipientField(rawField, cardSellers, allSellers) {
     };
 
     for (const part of parts) {
-        // Extrair e-mail caso venha como "Adriano Ordonho <adriano@tecfag.com.br>"
         const angleMatch = part.match(/<([^<>@\s]+@[^<>@\s]+)>/);
         const rawEmailMatch = angleMatch ? angleMatch[1] : (part.match(/([a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/) || [])[1];
 
         if (rawEmailMatch) {
             let emailLower = rawEmailMatch.trim().toLowerCase();
 
-            // Correções automáticas de erros de digitação conhecidos
             const vedasTypo = emailLower.match(/^vedas(\d+)@tecfag\.com\.br$/);
             if (vedasTypo) {
                 emailLower = `vendas${vedasTypo[1]}@tecfag.com.br`;
@@ -13422,18 +13473,16 @@ function normalizeCopilotRecipientField(rawField, cardSellers, allSellers) {
             }
 
             if (emailLower.endsWith('@tecfag.com.br') || emailLower.endsWith('@grupo.tecfag.com.br')) {
-                const isNumberedVendas = /^vendas\d+@tecfag\.com\.br$/.test(emailLower);
-                if (validTecfagSet.has(emailLower) || isNumberedVendas) {
+                const isNumberedSector = /^(vendas|almoxarifado|financeiro|assistencia|suporte)\d+@tecfag\.com\.br$/.test(emailLower);
+                if (validTecfagSet.has(emailLower) || isNumberedSector) {
                     addEmailList(emailLower);
                     continue;
                 }
 
-                // E-mail @tecfag.com.br não existente (ex: adriano@tecfag.com.br, fernando@tecfag.com.br):
-                // resolver pelo nome da pessoa antes do @ ou pelo nome antes de <...>
                 const localPart = emailLower.split('@')[0];
                 const displayBeforeAngle = angleMatch ? part.slice(0, part.indexOf('<')).trim() : '';
-                const corrected = (displayBeforeAngle && resolvePersonNameToTecfagEmail(displayBeforeAngle, cardSellers, allSellers))
-                    || resolvePersonNameToTecfagEmail(localPart, cardSellers, allSellers);
+                const corrected = (displayBeforeAngle && resolvePersonNameToTecfagEmail(displayBeforeAngle, cardSellers, allSellers, project))
+                    || resolvePersonNameToTecfagEmail(localPart, cardSellers, allSellers, project);
 
                 if (corrected) {
                     addEmailList(corrected);
@@ -13441,12 +13490,12 @@ function normalizeCopilotRecipientField(rawField, cardSellers, allSellers) {
                     addEmailList(emailLower);
                 }
             } else {
-                // Domínio externo (cliente / fornecedor / transportadora) -> manter intacto
                 addEmailList(rawEmailMatch.trim());
             }
         } else {
-            // Veio apenas o nome (ex: "Adriano Ordonho" ou "Fernando") sem @
-            const resolvedByName = resolvePersonNameToTecfagEmail(part, cardSellers, allSellers);
+            // Ignora placeholders entre colchetes como "[inserir e-mail do cliente]"
+            if (/\[.*\]/.test(part)) continue;
+            const resolvedByName = resolvePersonNameToTecfagEmail(part, cardSellers, allSellers, project);
             if (resolvedByName) {
                 addEmailList(resolvedByName);
             }
@@ -13456,7 +13505,7 @@ function normalizeCopilotRecipientField(rawField, cardSellers, allSellers) {
     return resolvedEmails.join(', ');
 }
 
-function parseAndNormalizeCopilotEmailSuggestion(fullText, fallbackTo, fallbackSubject, cardSellers, allSellers) {
+function parseAndNormalizeCopilotEmailSuggestion(fullText, fallbackTo, fallbackSubject, cardSellers, allSellers, project) {
     if (!fullText || !fullText.includes('===EMAIL_SUGGESTION_START===')) {
         return { suggestedEmail: null, normalizedText: fullText };
     }
@@ -13467,33 +13516,32 @@ function parseAndNormalizeCopilotEmailSuggestion(fullText, fallbackTo, fallbackS
     const endIdx = fullText.includes(endTag) ? fullText.indexOf(endTag) : fullText.length;
     const emailBlock = fullText.substring(startIdx, endIdx).trim();
 
-    const toMatch = emailBlock.match(/^PARA:\s*(.*)$/im);
-    const ccMatch = emailBlock.match(/^(?:CC|C[ÓO]PIA):\s*(.*)$/im);
-    const subjectMatch = emailBlock.match(/^ASSUNTO:\s*(.*)$/im);
-    const bodyMatch = emailBlock.match(/^CORPO:\s*([\s\S]*)$/im);
+    const toMatch = emailBlock.match(/^\s*\*{0,2}PARA\*{0,2}:\*{0,2}\s*(.*)$/im);
+    const ccMatch = emailBlock.match(/^\s*\*{0,2}(?:CC|C[ÓO]PIA)\*{0,2}:\*{0,2}\s*(.*)$/im);
+    const subjectMatch = emailBlock.match(/^\s*\*{0,2}ASSUNTO\*{0,2}:\*{0,2}\s*(.*)$/im);
+    const bodyMatch = emailBlock.match(/^\s*\*{0,2}CORPO\*{0,2}:\*{0,2}\s*([\s\S]*)$/im);
 
-    const rawTo = toMatch ? toMatch[1].trim() : '';
-    const rawCc = ccMatch ? ccMatch[1].trim() : '';
+    const rawTo = toMatch ? toMatch[1].replace(/\*+$/g, '').trim() : '';
+    const rawCc = ccMatch ? ccMatch[1].replace(/\*+$/g, '').trim() : '';
+    const rawSubj = subjectMatch ? subjectMatch[1].replace(/\*+$/g, '').trim() : '';
 
-    const normalizedTo = normalizeCopilotRecipientField(rawTo, cardSellers, allSellers)
-        || normalizeCopilotRecipientField(fallbackTo, cardSellers, allSellers)
-        || fallbackTo
-        || '';
-    const normalizedCc = normalizeCopilotRecipientField(rawCc, cardSellers, allSellers);
+    const normalizedTo = normalizeCopilotRecipientField(rawTo, cardSellers, allSellers, project)
+        || (fallbackTo ? (normalizeCopilotRecipientField(fallbackTo, cardSellers, allSellers, project) || fallbackTo) : '');
+    const normalizedCc = normalizeCopilotRecipientField(rawCc, cardSellers, allSellers, project);
 
     const suggestedEmail = {
         to: normalizedTo,
         cc: normalizedCc,
-        subject: subjectMatch ? subjectMatch[1].trim() : fallbackSubject,
+        subject: rawSubj || fallbackSubject,
         body: bodyMatch ? bodyMatch[1].trim() : emailBlock
     };
 
     let updatedBlock = emailBlock;
     if (toMatch && normalizedTo) {
-        updatedBlock = updatedBlock.replace(/^PARA:\s*.*$/im, `PARA: ${normalizedTo}`);
+        updatedBlock = updatedBlock.replace(/^\s*\*{0,2}PARA\*{0,2}:\*{0,2}\s*.*$/im, `PARA: ${normalizedTo}`);
     }
     if (ccMatch) {
-        updatedBlock = updatedBlock.replace(/^(?:CC|C[ÓO]PIA):\s*.*$/im, `CC: ${normalizedCc}`);
+        updatedBlock = updatedBlock.replace(/^\s*\*{0,2}(?:CC|C[ÓO]PIA)\*{0,2}:\*{0,2}\s*.*$/im, `CC: ${normalizedCc}`);
     }
     const normalizedText = fullText.substring(0, startIdx) + '\n' + updatedBlock + '\n' + (fullText.includes(endTag) ? fullText.substring(endIdx) : endTag);
 
@@ -13511,22 +13559,24 @@ app.get('/api/projects/:code/communications', authenticateToken, async (req, res
         ]);
 
         if (rows && rows.length > 0 && project) {
-            const { allSellers, cardSellers } = await getCopilotTeamAndSellersContext(project);
+            const { allSellers, cardSellers } = await getCopilotTeamAndSellersContext(project, { includeSupplier: false });
             for (const r of rows) {
                 if (r.metadata) {
                     try {
                         const meta = JSON.parse(r.metadata);
                         if (meta && meta.suggestedEmail) {
                             if (!meta.suggestedEmail.cc && r.message && r.message.includes('===EMAIL_SUGGESTION_START===')) {
-                                const reparsed = parseAndNormalizeCopilotEmailSuggestion(r.message, meta.suggestedEmail.to, meta.suggestedEmail.subject, cardSellers, allSellers);
+                                const reparsed = parseAndNormalizeCopilotEmailSuggestion(r.message, '', meta.suggestedEmail.subject, cardSellers, allSellers, project);
                                 if (reparsed.suggestedEmail && reparsed.suggestedEmail.cc) {
                                     meta.suggestedEmail.cc = reparsed.suggestedEmail.cc;
                                 }
                             }
-                            const fixedTo = normalizeCopilotRecipientField(meta.suggestedEmail.to, cardSellers, allSellers);
-                            const fixedCc = normalizeCopilotRecipientField(meta.suggestedEmail.cc, cardSellers, allSellers);
-                            if (fixedTo) meta.suggestedEmail.to = fixedTo;
-                            if (fixedCc) meta.suggestedEmail.cc = fixedCc;
+                            const fixedTo = normalizeCopilotRecipientField(meta.suggestedEmail.to, cardSellers, allSellers, project);
+                            const fixedCc = normalizeCopilotRecipientField(meta.suggestedEmail.cc, cardSellers, allSellers, project);
+                            meta.suggestedEmail.to = fixedTo;
+                            if (meta.suggestedEmail.cc !== undefined) {
+                                meta.suggestedEmail.cc = fixedCc;
+                            }
                             r.metadata = JSON.stringify(meta);
                         }
                     } catch (e) {}
@@ -13591,7 +13641,7 @@ app.post('/api/projects/:code/copilot-chat', authenticateToken, upload.array('fi
         let machinesList = [];
         try { machinesList = project.machines ? JSON.parse(project.machines) : []; } catch (e) {}
 
-        const { allSellers, activeSellers, cardSellers, supplierInfo } = await getCopilotTeamAndSellersContext(project);
+        const { allSellers, activeSellers, cardSellers, supplierInfo } = await getCopilotTeamAndSellersContext(project, { includeSupplier: true });
         const cardSellersDesc = cardSellers.length > 0
             ? cardSellers.map(s => `${s.name} (${s.email})`).join(', ')
             : 'Nenhum vendedor vinculado diretamente neste card';
@@ -13660,8 +13710,9 @@ ASSUNTO: [Assunto do e-mail incluindo [${project.code}]]
 CORPO:
 [Texto completo do e-mail. Se for para fornecedor estrangeiro/China, redija em INGLÊS formal e polido. Se for para vendedor, equipe Tecfag ou cliente nacional, redija em Português.]
 ===EMAIL_SUGGESTION_END===
-3. REGRA CRÍTICA DE E-MAILS INTERNOS TECFAG: Os vendedores da Tecfag utilizam caixas numeradas (ex: Adriano Ordonho = vendas20@tecfag.com.br, Diana = vendas14@tecfag.com.br) e o Fernando utiliza projetos@grupo.tecfag.com.br. NUNCA invente ou deduza e-mails no formato nome@tecfag.com.br (como adriano@tecfag.com.br ou fernando@tecfag.com.br). Se o usuário pedir para enviar ao "vendedor deste processo", use SEMPRE o e-mail exato listado em "Vendedor(es) Responsável(is) por este Processo / Card". Se pedir cópia para alguém (ex: Fernando), preencha na linha CC com o e-mail oficial do diretório acima.
-4. Se não envolver e-mail, responda diretamente em português de forma concisa e útil.`;
+3. REGRA CRÍTICA DE E-MAILS INTERNOS TECFAG: Os vendedores da Tecfag utilizam caixas numeradas (ex: Adriano Ordonho = vendas20@tecfag.com.br, Diana = vendas14@tecfag.com.br) e o Fernando utiliza projetos@grupo.tecfag.com.br. NUNCA invente ou deduza e-mails no formato nome@tecfag.com.br (como adriano@tecfag.com.br ou fernando@tecfag.com.br). Se o usuário pedir para enviar ao "vendedor deste processo", use SEMPRE o e-mail exato listado em "Vendedor(es) Responsável(is) por este Processo / Card". Se pedir cópia para alguém (ex: Fernando), preencha na linha CC com o e-mail oficial do diretório acima. Se o destinatário for o cliente e não houver e-mail cadastrado, deixe PARA em branco para preenchimento manual.
+4. REGRA DE CONFIDENCIALIDADE COMERCIAL: Quando redigir e-mails destinados ao CLIENTE FINAL (ou minutas que o vendedor encaminhará ao cliente), NUNCA mencione nome de fabricante/fornecedor internacional, número de Invoice/PO internacional ou valores FOB de importação — cite apenas a Tecfag e o código/nome do projeto. Utilize dados de fabricante, Invoice e FOB apenas em comunicações de Comex, agentes de carga ou diretamente com o fornecedor internacional.
+5. Se não envolver e-mail, responda diretamente em português de forma concisa e útil.`;
 
         const contents = [];
         for (const comm of recentComm) {
@@ -13762,17 +13813,14 @@ CORPO:
 
         let suggestedEmail = null;
         if (replyText.includes('===EMAIL_SUGGESTION_START===')) {
-            const defaultToFallback = (supplierInfo && supplierInfo.contact_email)
-                || project.contact_email
-                || (cardSellers[0] && cardSellers[0].email)
-                || '';
             const defaultSubjFallback = `Order Specs Inquiry - ${project.sku || 'Machine'} [${project.code}]`;
             const parsed = parseAndNormalizeCopilotEmailSuggestion(
                 replyText,
-                defaultToFallback,
+                '',
                 defaultSubjFallback,
                 cardSellers,
-                allSellers
+                allSellers,
+                project
             );
             suggestedEmail = parsed.suggestedEmail;
             if (parsed.normalizedText) {
@@ -13885,10 +13933,11 @@ Sua missão:
                     if (aiAnalysis.includes('===EMAIL_SUGGESTION_START===')) {
                         const parsedInbound = parseAndNormalizeCopilotEmailSuggestion(
                             aiAnalysis,
-                            fromSender,
+                            fromSender && fromSender.includes('@') ? fromSender : '',
                             `Re: ${emailSubject}`,
                             cardSellers,
-                            allSellers
+                            allSellers,
+                            project
                         );
                         suggestedEmail = parsedInbound.suggestedEmail;
                         if (parsedInbound.normalizedText) {
@@ -14191,10 +14240,9 @@ app.post('/api/projects/:code/send-email', authenticateToken, upload.fields([
 
         const formattedBodyHtml = formatEmailBodyHtml(body.trim());
 
-        const { allSellers: sendAllSellers, cardSellers: sendCardSellers } = await getCopilotTeamAndSellersContext(project);
-        const finalTo = normalizeCopilotRecipientField(to, sendCardSellers, sendAllSellers) || to.trim();
+        const finalTo = fixEmailSpellingTyposOnly(to) || to.trim();
         const finalCc = cc && cc.trim()
-            ? (normalizeCopilotRecipientField(cc, sendCardSellers, sendAllSellers) || cc.trim())
+            ? (fixEmailSpellingTyposOnly(cc) || cc.trim())
             : undefined;
 
         const mailOptions = {
