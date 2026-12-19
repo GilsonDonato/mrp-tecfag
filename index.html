@@ -5532,10 +5532,16 @@
                                 </span>
                             </div>
 
-                            <!-- Barra de Modelos Rápidos de Comex -->
-                            <div style="display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+                            <!-- Barra de Modelos Rápidos de Comex & Destinatários do Card -->
+                            <div style="display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center;">
                                 <button type="button" class="btn" onclick="populateFreightRfqEmail()" style="background: linear-gradient(135deg, #ec4899, #be185d); color: white; padding: 6px 12px; font-size: 0.74rem; font-weight: 800; border-radius: 5px; display: inline-flex; align-items: center; gap: 6px; border: none; cursor: pointer; box-shadow: 0 2px 6px rgba(236, 72, 153, 0.35);" title="Preencher destinatários da Logsy e Aduana Global e gerar e-mail de cotação de frete marítimo">
                                     🚢 Cotação de Frete (Logsy & Aduana Global)
+                                </button>
+                                <button type="button" id="copilot-btn-fill-seller" class="btn" onclick="populateCopilotCardSellerEmail()" style="display: none; background: rgba(14, 165, 233, 0.16); border: 1px solid rgba(56, 189, 248, 0.45); color: #7dd3fc; padding: 6px 10px; font-size: 0.72rem; font-weight: 800; border-radius: 5px; align-items: center; gap: 5px; cursor: pointer;" title="Preencher campo Para com o(s) vendedor(es) cadastrado(s) neste card">
+                                    👤 Vendedor do Card
+                                </button>
+                                <button type="button" class="btn" onclick="addCopilotCcRecipient('projetos@grupo.tecfag.com.br')" style="background: rgba(168, 85, 247, 0.16); border: 1px solid rgba(192, 132, 252, 0.45); color: #d8b4fe; padding: 6px 10px; font-size: 0.72rem; font-weight: 800; border-radius: 5px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;" title="Adicionar Fernando (projetos@grupo.tecfag.com.br) no campo Cc (Cópia)">
+                                    📐 + Cc Fernando
                                 </button>
                             </div>
 
@@ -15908,6 +15914,10 @@
             const plLabel = document.getElementById('copilot-mail-packing-list-label');
 
             const project = (state.projects && Array.isArray(state.projects)) ? state.projects.find(p => p.code === code) : null;
+            updateCopilotSellerQuickButton(project);
+            if (typeof loadCommercialSellersRegistry === 'function' && (!window.commercialSellersRegistry || window.commercialSellersRegistry.length === 0)) {
+                loadCommercialSellersRegistry().then(() => updateCopilotSellerQuickButton(project)).catch(() => {});
+            }
             
             // ISOLAMENTO ESTRITO POR CARD: Restaura o rascunho específico DESTE projeto ou inicia limpo
             const draft = projectEmailDrafts[code];
@@ -16089,12 +16099,16 @@
                                     if (meta.suggestedEmail) {
                                         const se = meta.suggestedEmail;
                                         cleanMsg = cleanMsg.replace(/===EMAIL_SUGGESTION_START===[\s\S]*?===EMAIL_SUGGESTION_END===/, '').trim();
+                                        const ccRowHtml = se.cc
+                                            ? `<div style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 2px;"><strong>Cc:</strong> ${se.cc}</div>`
+                                            : '';
                                         suggestionBlock = `
                                             <div style="margin-top: 12px; background: rgba(168, 85, 247, 0.12); border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 6px; padding: 12px;">
                                                 <div style="font-size: 0.82rem; font-weight: 800; color: #c084fc; margin-bottom: 4px;">✉️ MINUTA DE E-MAIL SUGERIDA:</div>
                                                 <div style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 2px;"><strong>Para:</strong> ${se.to || '-'}</div>
+                                                ${ccRowHtml}
                                                 <div style="font-size: 0.82rem; color: #cbd5e1; margin-bottom: 8px;"><strong>Assunto:</strong> ${se.subject || '-'}</div>
-                                                <button type="button" class="btn" onclick="applySuggestedEmail('${(se.to || '').replace(/'/g, "\\'")}', '${(se.subject || '').replace(/'/g, "\\'")}', decodeURIComponent('${encodeURIComponent(se.body || '')}'))" style="background: #a855f7; color: white; font-weight: bold; font-size: 0.82rem; padding: 6px 12px; border-radius: 4px; width: 100%; cursor: pointer;">
+                                                <button type="button" class="btn" onclick="applySuggestedEmail(decodeURIComponent('${encodeURIComponent(se.to || '')}'), decodeURIComponent('${encodeURIComponent(se.subject || '')}'), decodeURIComponent('${encodeURIComponent(se.body || '')}'), decodeURIComponent('${encodeURIComponent(se.cc || '')}'))" style="background: #a855f7; color: white; font-weight: bold; font-size: 0.82rem; padding: 6px 12px; border-radius: 4px; width: 100%; cursor: pointer;">
                                                     📨 Usar Este E-mail no Formulário de Disparo ➔
                                                 </button>
                                             </div>
@@ -16304,7 +16318,12 @@
                     const data = await res.json();
                     loadProjectCopilotHub(activeProjectCode);
                     if (data.suggestedEmail) {
-                        applySuggestedEmail(data.suggestedEmail.to, data.suggestedEmail.subject, data.suggestedEmail.body);
+                        applySuggestedEmail(
+                            data.suggestedEmail.to,
+                            data.suggestedEmail.subject,
+                            data.suggestedEmail.body,
+                            data.suggestedEmail.cc
+                        );
                     }
                 } else {
                     const errData = await res.json().catch(() => ({}));
@@ -16322,12 +16341,16 @@
             }
         }
 
-        function applySuggestedEmail(to, subject, body) {
+        function applySuggestedEmail(to, subject, body, cc) {
             const toInput = document.getElementById('copilot-mail-to');
+            const ccInput = document.getElementById('copilot-mail-cc');
             const subjectInput = document.getElementById('copilot-mail-subject');
             const bodyInput = document.getElementById('copilot-mail-body');
 
             if (toInput && to) toInput.value = to;
+            if (ccInput && cc !== undefined && cc !== null && String(cc).trim() !== '') {
+                ccInput.value = String(cc).trim();
+            }
             if (subjectInput && subject) subjectInput.value = subject;
             if (bodyInput && body) {
                 bodyInput.value = body;
@@ -16336,6 +16359,58 @@
                 bodyInput.style.borderColor = '#a855f7';
                 setTimeout(() => { bodyInput.style.borderColor = ''; }, 1500);
             }
+            saveCurrentEmailDraft();
+        }
+
+        function updateCopilotSellerQuickButton(project) {
+            const btn = document.getElementById('copilot-btn-fill-seller');
+            if (!btn) return;
+            if (!project || typeof getResolvedProjectSellersFrontend !== 'function') {
+                btn.style.display = 'none';
+                return;
+            }
+            const sellers = getResolvedProjectSellersFrontend(project).filter(s => s && s.email);
+            if (!sellers || sellers.length === 0) {
+                btn.style.display = 'none';
+                return;
+            }
+            const names = sellers.map(s => (s.name || s.email).split(' ')[0]).join(', ');
+            const emails = sellers.map(s => s.email).join(', ');
+            btn.style.display = 'inline-flex';
+            btn.innerHTML = `👤 Vendedor: ${names}`;
+            btn.title = `Preencher campo Para com: ${sellers.map(s => `${s.name} <${s.email}>`).join(', ')}`;
+            btn.dataset.sellerEmails = emails;
+        }
+
+        function populateCopilotCardSellerEmail() {
+            const btn = document.getElementById('copilot-btn-fill-seller');
+            const toInput = document.getElementById('copilot-mail-to');
+            if (!toInput) return;
+            let emails = btn && btn.dataset.sellerEmails ? btn.dataset.sellerEmails : '';
+            if (!emails && activeProjectCode && state.projects) {
+                const project = state.projects.find(p => p.code === activeProjectCode);
+                if (project && typeof getResolvedProjectSellersFrontend === 'function') {
+                    emails = getResolvedProjectSellersFrontend(project).map(s => s.email).filter(Boolean).join(', ');
+                }
+            }
+            if (!emails) return;
+            toInput.value = emails;
+            toInput.focus();
+            saveCurrentEmailDraft();
+        }
+
+        function addCopilotCcRecipient(emailToAdd) {
+            const ccInput = document.getElementById('copilot-mail-cc');
+            if (!ccInput || !emailToAdd) return;
+            const cleanAdd = String(emailToAdd).trim();
+            const currentList = ccInput.value
+                .split(/[,;]+/)
+                .map(s => s.trim())
+                .filter(Boolean);
+            if (!currentList.some(e => e.toLowerCase() === cleanAdd.toLowerCase())) {
+                currentList.push(cleanAdd);
+            }
+            ccInput.value = currentList.join(', ');
             saveCurrentEmailDraft();
         }
 
