@@ -439,6 +439,93 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
         return `${cleanTitle}${erpSuffix}`;
     }
 
+    /**
+     * Traduz itens individuais de uma Frente Industrial (ordem vinculada em projetos multi-fornecedor)
+     * para Português Comercial 100% seguro ao cliente final:
+     * - Filtra estritamente os itens pertencentes ao project.code (evita cruzar itens de containers compartilhados)
+     * - Nunca exibe nome de fornecedor, número de Invoice/PO ou códigos OEM estrangeiros (ex.: YL-2, ZC-2A, LGYS-4000A, JFP110A)
+     */
+    function buildClientSafeFrontScope(frontOrder, project) {
+        if (!frontOrder || !project) return 'Conjunto de Equipamentos Industriais';
+        const shortCode = project.code ? project.code.replace(/^PRJTEC0+/, 'PRJ') : '';
+        const rawItems = Array.isArray(frontOrder.items) ? frontOrder.items : [];
+
+        let prjItems = rawItems.filter(it => {
+            const ic = String(it.project_code || '').trim();
+            return ic === project.code || (shortCode && ic === shortCode);
+        });
+        if (prjItems.length === 0 && String(frontOrder.project_code || '').trim() === project.code) {
+            prjItems = rawItems;
+        }
+
+        const translateSingleItem = (it) => {
+            const rawSku = String(it.sku || '').trim();
+            const rawDesc = String(it.description || '').trim();
+            const combined = `${rawSku} ${rawDesc}`;
+
+            // Ordem consolidada por projeto (ex.: MP60 + descrição genérica com "- Cliente: ...")
+            if (/cliente\s*:/i.test(rawDesc) && /\bMP60\b/i.test(rawSku)) {
+                return 'Encartuchadora Automática Horizontal e Módulos Integrados de Linha';
+            }
+
+            const rules = [
+                { re: /genius\s*8/i, pt: 'Contadora Eletrônica Modular Genius 8' },
+                { re: /genius\s*2/i, pt: 'Contadora e Envasadora Semiautomática Genius 2' },
+                { re: /exacta\s*320/i, pt: 'Empacotadora Automática Exacta 320' },
+                { re: /semi[-\s]*auto.*counting|counting\s*machine/i, pt: 'Módulo Semiautomático de Contagem' },
+                { re: /metal\s*detector/i, pt: 'Detector de Metais Industrial com Sistema de Rejeito' },
+                { re: /induction\s*seal/i, pt: 'Seladora por Indução Refrigerada' },
+                { re: /capsule\s*polishing\s*and\s*sorting|sorting\s*capsule\s*polish/i, pt: 'Polidora e Selecionadora de Cápsulas' },
+                { re: /capsule\s*polishing/i, pt: 'Polidora Industrial de Cápsulas' },
+                { re: /effervescent.*tube\s*packing/i, pt: 'Embaladora Automática para Tubetes' },
+                { re: /rotary\s*tablet\s*press|tablet\s*press/i, pt: 'Compressora Rotativa Automática' },
+                { re: /de[-\s]*duster/i, pt: 'Desempoeirador Industrial' },
+                { re: /\bmould\b|\bmold\b/i, pt: 'Conjunto de Ferramental Dedicado' },
+                { re: /turn\s*table|unscrambler/i, pt: 'Mesa Acumuladora Rotativa' },
+                { re: /capping\s*machine|capper/i, pt: 'Rosqueadora / Tampadora Automática' },
+                { re: /labeling\s*machine|full\s*labeling|labeler/i, pt: 'Rotuladora Automática Industrial' },
+                { re: /filling\s*machine|liquid\s*filler/i, pt: 'Envasadora Automática Industrial' },
+                { re: /carton(ing|er)|\bMP60\b/i, pt: 'Encartuchadora Automática Horizontal' },
+                { re: /flow\s*pack|horizontal\s*packing/i, pt: 'Embaladora Automática Flow Pack' },
+                { re: /vertical\s*packing|granule\s*packing|powder\s*packing|pouch\s*packing/i, pt: 'Empacotadora Automática Industrial' },
+                { re: /\bmixer\b|mixing\s*machine/i, pt: 'Misturador Industrial' },
+                { re: /palletiz/i, pt: 'Sistema Automático de Paletização' },
+                { re: /shrink|heat\s*tunnel/i, pt: 'Sistema de Termoencolhimento Industrial' },
+                { re: /vacuum/i, pt: 'Sistema Industrial de Selagem a Vácuo' },
+                { re: /chain\s*and\s*rollers|conveyor|\bbelt\b/i, pt: 'Esteira de Transporte e Integração' }
+            ];
+
+            for (const rule of rules) {
+                if (rule.re.test(combined)) return rule.pt;
+            }
+
+            // Se já estiver em português comercial, higienizar removendo "- Cliente: ..." e códigos OEM
+            let cleaned = sanitizeClientFacingText(rawDesc.replace(/-\s*cliente\s*:.*$/i, ''));
+            cleaned = cleaned.replace(/\b[A-Z]{1,4}[-]?\d{1,4}[A-Z0-9-]*\b/g, '').replace(/\s{2,}/g, ' ').trim();
+            if (cleaned.length >= 6 && /[a-záàâãéêíóôõúç]{4,}/i.test(cleaned) && !/\b(machine|automatic|with|bottle|speed|frame)\b/i.test(cleaned)) {
+                return cleaned;
+            }
+            return 'Módulo Industrial Integrado';
+        };
+
+        const aggregated = new Map();
+        prjItems.forEach(it => {
+            const label = translateSingleItem(it);
+            const qty = Math.max(1, parseInt(it.qty_ordered || it.qty, 10) || 1);
+            aggregated.set(label, (aggregated.get(label) || 0) + qty);
+        });
+
+        if (aggregated.size === 0) {
+            return 'Módulos Industriais da Linha';
+        }
+
+        const parts = [];
+        for (const [label, qty] of aggregated.entries()) {
+            parts.push(qty > 1 ? `${label} (${qty} un.)` : label);
+        }
+        return parts.join(' • ');
+    }
+
     function formatBrDate(dateStr) {
         if (!dateStr) return 'A definir';
         const clean = String(dateStr).trim();
@@ -542,7 +629,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                 .concat(ordersByProject[p.code] || [])
                 .concat(shortCode && shortCode !== p.code ? (ordersByProject[shortCode] || []) : []);
 
-            // Deduplicar ordens vinculadas e priorizar ordens reais validadas sobre rascunhos provisórios ("Fornecedor Internacional" / "PI-PRJ...")
+            // Deduplicar ordens vinculadas e identificar Frentes Industriais distintas (projetos Multi-Fornecedor)
             const seenOrd = new Set();
             const isPlaceholderDraftOrder = (o) => {
                 const sName = String(o.supplier_name || '').trim().toLowerCase();
@@ -550,6 +637,9 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                 const isGenSup = !sName || sName === 'fornecedor internacional' || sName === 'a definir';
                 const isFakeInv = /^PI-PRJ|^PO-PRJ/i.test(inv);
                 return (isGenSup && isFakeInv) || (isGenSup && !o.invoice_file_path) || (isFakeInv && !o.invoice_file_path);
+            };
+            const isTrulyEmptyDraftOrder = (o) => {
+                return isPlaceholderDraftOrder(o) && !o.invoice_file_path && !(Number(o.total_fob_value) > 0);
             };
             const stagePriorityRank = {
                 'DOCA_GALPAO': 7,
@@ -567,12 +657,38 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                     return true;
                 })
                 .sort((a, b) => {
+                    const aEmpty = isTrulyEmptyDraftOrder(a) ? 1 : 0;
+                    const bEmpty = isTrulyEmptyDraftOrder(b) ? 1 : 0;
+                    if (aEmpty !== bEmpty) return aEmpty - bEmpty;
+                    const rankDiff = (stagePriorityRank[b.stage] || 0) - (stagePriorityRank[a.stage] || 0);
+                    if (rankDiff !== 0) return rankDiff;
                     const aDraft = isPlaceholderDraftOrder(a) ? 1 : 0;
                     const bDraft = isPlaceholderDraftOrder(b) ? 1 : 0;
-                    if (aDraft !== bDraft) return aDraft - bDraft; // Ordens reais primeiro!
-                    return (stagePriorityRank[b.stage] || 0) - (stagePriorityRank[a.stage] || 0);
+                    if (aDraft !== bDraft) return aDraft - bDraft;
+                    return (b.id || 0) - (a.id || 0);
                 });
-            const primaryOrder = uniqueOrders[0] || null;
+
+            // Filtrar rascunhos vazios órfãos quando já existir ordem real ativa e deduplicar por invoice_number (ex.: BIT26-1014W duplicada)
+            const hasNonEmptyOrder = uniqueOrders.some(o => !isTrulyEmptyDraftOrder(o));
+            const seenInvoiceKeys = new Set();
+            const distinctFronts = uniqueOrders
+                .filter(o => !hasNonEmptyOrder || !isTrulyEmptyDraftOrder(o))
+                .filter(o => {
+                    const invNorm = normalizeStr(o.invoice_number || '');
+                    if (!invNorm) return true;
+                    if (seenInvoiceKeys.has(invNorm)) return false;
+                    seenInvoiceKeys.add(invNorm);
+                    return true;
+                })
+                .map(fo => ({
+                    ...fo,
+                    client_safe_front_scope: buildClientSafeFrontScope(fo, p)
+                }));
+
+            const primaryOrder = distinctFronts[0] || uniqueOrders[0] || null;
+            const bottleneckOrder = distinctFronts.length >= 2
+                ? distinctFronts[distinctFronts.length - 1]
+                : primaryOrder;
 
             // Resolver itens de máquinas da ordem internacional (ex.: KR120R2700-2 - Automatic Robot Loading Machine)
             let resolvedImportItems = [];
@@ -584,11 +700,12 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                 resolvedImportItems = localImportItems;
             }
 
-            const importStage = primaryOrder
-                ? primaryOrder.stage
+            // Regra do Gargalo Industrial: em projetos com múltiplas frentes, a etapa macro do projeto segue a frente menos avançada
+            const importStage = bottleneckOrder
+                ? bottleneckOrder.stage
                 : (p.import_stage || null);
 
-            // Determinar fase efetiva consistente com o MRP (sincronizando leitura com estágio real de importação)
+            // Determinar fase efetiva consistente com o MRP (sincronizando leitura com o gargalo real de importação)
             let effectiveFase = parseInt(p.fase, 10) || 1;
             if (Number(p.is_archived) === 1 && !p.motivoPerda) {
                 effectiveFase = 8;
@@ -601,6 +718,8 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                     effectiveFase = 5;
                 } else if (['EM_FABRICACAO', 'PACKING_LIST_EMBARQUE'].includes(importStage)) {
                     effectiveFase = 4;
+                } else if (importStage === 'PO_EMITIDA') {
+                    effectiveFase = 3;
                 }
             }
 
@@ -632,6 +751,7 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                 import_items_resolved: resolvedImportItems,
                 setup_specs_parsed: setupSpecs,
                 linked_orders: uniqueOrders,
+                distinct_fronts: distinctFronts,
                 primary_order: primaryOrder,
                 effective_import_stage: importStage,
                 board_location: boardLocation,
@@ -659,11 +779,26 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             : '';
         const fase = project.fase || 1;
         const primaryOrder = project.primary_order;
+        const distinctFronts = Array.isArray(project.distinct_fronts) ? project.distinct_fronts : [];
+        const isMultiFront = distinctFronts.length >= 2 && (fase >= 3 && fase <= 5);
+        const hasMixedFrontStages = isMultiFront && new Set(distinctFronts.map(f => f.stage || '')).size > 1;
         const hasLogisticsOrder = (fase >= 3 && fase <= 5) || !!primaryOrder;
 
-        const shortStage = (fase >= 3 && fase <= 5 && project.effective_import_stage && CLIENT_SAFE_STAGE_LABELS[project.effective_import_stage])
-            ? CLIENT_SAFE_STAGE_LABELS[project.effective_import_stage]
-            : (PHASE_SHORT_LABELS[fase] || `Etapa ${fase}`);
+        let shortStage;
+        if (isMultiFront) {
+            const hasShippedFront = distinctFronts.some(f => ['NO_NAVIO', 'NO_PORTO_DESEMBARACO', 'ENTREPOSTADO_EADI', 'DOCA_GALPAO'].includes(f.stage));
+            const hasFabFront = distinctFronts.some(f => ['PO_EMITIDA', 'EM_FABRICACAO', 'PACKING_LIST_EMBARQUE'].includes(f.stage));
+            if (hasShippedFront && hasFabFront) {
+                shortStage = `Fabricação & Embarque Escalonado (${distinctFronts.length} Frentes)`;
+            } else {
+                const baseLbl = CLIENT_SAFE_STAGE_LABELS[project.effective_import_stage] || PHASE_SHORT_LABELS[fase] || `Etapa ${fase}`;
+                shortStage = `${baseLbl} (${distinctFronts.length} Frentes)`;
+            }
+        } else {
+            shortStage = (fase >= 3 && fase <= 5 && project.effective_import_stage && CLIENT_SAFE_STAGE_LABELS[project.effective_import_stage])
+                ? CLIENT_SAFE_STAGE_LABELS[project.effective_import_stage]
+                : (PHASE_SHORT_LABELS[fase] || `Etapa ${fase}`);
+        }
 
         const baseSubject = `📊 Informativo de Andamento — Projeto ${project.code} | ${project.client} (${shortStage})`;
         const subject = testRecipientEmail ? `🧪 [TESTE] ${baseSubject}` : baseSubject;
@@ -744,9 +879,6 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
 
         // Bloco de Status Operacional & Cronograma (100% livre de Fornecedor, PO, Invoice, Navio, Container ou EADI)
         // Leitura 100% Somente-Leitura (SELECT) do avanço fabril e datas sem mutar campos fiscais/logísticos do Comex
-        const ord = primaryOrder || {};
-        const isCourierMode = String(ord.transport_mode || project.import_transport_mode || '').toUpperCase() === 'COURIER';
-
         const addDaysIso = (rawDateStr, daysToAdd) => {
             if (!rawDateStr) return null;
             const clean = String(rawDateStr).trim().split('T')[0];
@@ -757,58 +889,44 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             return dt.toISOString().split('T')[0];
         };
 
-        const etaWarehouseRaw = ord.eta_warehouse_date || project.import_eta_warehouse_date || null;
-        const etaWarehouseFormatted = formatBrDate(etaWarehouseRaw);
-        const hasValidEtaWarehouse = etaWarehouseFormatted && etaWarehouseFormatted !== 'A definir';
-
-        // Cálculo em memória de estimativa conservadora quando eta_warehouse_date não foi fixada manualmente pelo Comex
-        const fabEndRaw = ord.fabrication_end_date || project.import_fabrication_end_date || null;
-        const fabEndFormatted = formatBrDate(fabEndRaw);
-        const hasValidFabEnd = fabEndFormatted && fabEndFormatted !== 'A definir';
-
-        let estimatedWarehouseFormatted = null;
-        if (!hasValidEtaWarehouse) {
-            let projectedIso = null;
-            if (ord.eta_port_date || project.import_eta_port_date) {
-                projectedIso = addDaysIso(ord.eta_port_date || project.import_eta_port_date, isCourierMode ? 4 : 18);
-            } else if (ord.etd_date || project.import_etd_date) {
-                projectedIso = addDaysIso(ord.etd_date || project.import_etd_date, isCourierMode ? 8 : 55);
-            } else if (fabEndRaw) {
-                // Prazo fabril + trânsito internacional + nacionalização + margem de segurança de 10 dias
-                projectedIso = addDaysIso(fabEndRaw, isCourierMode ? 10 : 60);
-            }
-            if (projectedIso) {
-                const fmtProj = formatBrDate(projectedIso);
-                if (fmtProj && fmtProj !== 'A definir') estimatedWarehouseFormatted = fmtProj;
-            }
-        }
-
-        // Sub-etapa de progresso fabril reportada pelo fornecedor (100% higienizada em linguagem Tecfag)
-        const supplierPct = Math.max(0, Math.min(100, parseInt(ord.supplier_progress_pct, 10) || 0));
         const fabProgressLabelsPt = {
             25: '25% concluída — Usinagem de componentes e preparação estrutural',
             50: '50% concluída — Montagem eletromecânica em linha',
             75: '75% concluída — Integração elétrica (60Hz) e testes operacionais',
             100: '100% concluída — Testes fabris finalizados e preparação de embarque'
         };
-        const showFabProgressBar = (project.effective_import_stage === 'EM_FABRICACAO' || fase === 4) && supplierPct > 0;
-        const fabProgressHtml = showFabProgressBar
-            ? `<div style="margin-top: 10px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 11px;">
-                <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: bold; color: #334155; margin-bottom: 5px;">
-                    <span>Progresso da Manufatura Industrial:</span>
-                    <span style="color: ${accentColor};">${escapeHtml(fabProgressLabelsPt[supplierPct] || (supplierPct + '% concluída'))}</span>
-                </div>
-                <div style="width: 100%; background-color: #e2e8f0; height: 7px; border-radius: 4px; overflow: hidden;">
-                    <div style="width: ${supplierPct}%; background-color: ${accentColor}; height: 7px; border-radius: 4px;"></div>
-                </div>
-            </div>`
-            : '';
 
-        const stageKey = (fase >= 3 && fase <= 5 && project.effective_import_stage && CLIENT_SAFE_STAGE_NARRATIVES[project.effective_import_stage])
-            ? project.effective_import_stage
-            : fase;
-        const stageNarrative = CLIENT_SAFE_STAGE_NARRATIVES[stageKey]
-            || 'Projeto em andamento regular sob acompanhamento da equipe de Engenharia e Operações do Grupo Tecfag.';
+        const computeOrderScheduleDetails = (targetOrd, allowProjectFallback = true) => {
+            const o = targetOrd || {};
+            const isCourier = String(o.transport_mode || (allowProjectFallback ? project.import_transport_mode : '') || '').toUpperCase() === 'COURIER';
+            const etaWhRaw = o.eta_warehouse_date || (allowProjectFallback ? project.import_eta_warehouse_date : null) || null;
+            const etaWhFmt = formatBrDate(etaWhRaw);
+            const hasEtaWh = etaWhFmt && etaWhFmt !== 'A definir';
+
+            const fabRaw = o.fabrication_end_date || (allowProjectFallback ? project.import_fabrication_end_date : null) || null;
+            const fabFmt = formatBrDate(fabRaw);
+            const hasFab = fabFmt && fabFmt !== 'A definir';
+
+            let estWhFmt = null;
+            if (!hasEtaWh) {
+                let projIso = null;
+                const etaPort = o.eta_port_date || (allowProjectFallback ? project.import_eta_port_date : null);
+                const etd = o.etd_date || (allowProjectFallback ? project.import_etd_date : null);
+                if (etaPort) {
+                    projIso = addDaysIso(etaPort, isCourier ? 4 : 18);
+                } else if (etd) {
+                    projIso = addDaysIso(etd, isCourier ? 8 : 55);
+                } else if (fabRaw) {
+                    projIso = addDaysIso(fabRaw, isCourier ? 10 : 60);
+                }
+                if (projIso) {
+                    const f = formatBrDate(projIso);
+                    if (f && f !== 'A definir') estWhFmt = f;
+                }
+            }
+            const pct = Math.max(0, Math.min(100, parseInt(o.supplier_progress_pct, 10) || 0));
+            return { hasEtaWh, etaWhFmt, hasFab, fabFmt, estWhFmt, pct };
+        };
 
         const customClientNote = sanitizeClientFacingText(project.client_weekly_note || '');
         const customNoteHtml = customClientNote
@@ -817,44 +935,156 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             </div>`
             : '';
 
-        const fabMilestoneRowHtml = ((project.effective_import_stage === 'EM_FABRICACAO' || fase === 4) && hasValidFabEnd)
-            ? `<div style="margin-top: 6px; font-size: 12.5px; color: #334155;">
-                <strong style="color: #475569;">Previsão de Conclusão da Etapa Fabril:</strong>
-                <span style="font-weight: bold; color: #0f172a; margin-left: 4px;">${escapeHtml(fabEndFormatted)}</span>
-            </div>`
-            : '';
+        let executionBlockHtml = '';
 
-        const scheduleRowHtml = (hasLogisticsOrder || (fase >= 3 && fase <= 6))
-            ? `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #1e293b;">
-                ${fabMilestoneRowHtml}
-                <div style="${fabMilestoneRowHtml ? 'margin-top: 5px;' : ''}">
-                    <strong style="color: #475569;">Previsão de Recebimento no Centro Técnico Tecfag:</strong>
-                    ${hasValidEtaWarehouse
-                        ? `<span style="background-color: #ede9fe; color: #5b21b6; padding: 2px 8px; border-radius: 4px; font-weight: bold; margin-left: 4px;">${escapeHtml(etaWarehouseFormatted)}</span>`
-                        : (estimatedWarehouseFormatted
-                            ? `<span style="background-color: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-weight: bold; margin-left: 4px;">~${escapeHtml(estimatedWarehouseFormatted)} (Estimativa Logística)</span>`
-                            : `<span style="color: #334155; margin-left: 4px;">Cronograma em acompanhamento pela Engenharia &amp; Logística Tecfag</span>`)
-                    }
-                </div>
-            </div>`
-            : '';
+        if (isMultiFront) {
+            const frontStageColors = {
+                'DOCA_GALPAO': '#7c3aed',
+                'ENTREPOSTADO_EADI': '#0891b2',
+                'NO_PORTO_DESEMBARACO': '#0891b2',
+                'NO_NAVIO': '#0891b2',
+                'PACKING_LIST_EMBARQUE': '#d97706',
+                'EM_FABRICACAO': '#d97706',
+                'PO_EMITIDA': '#db2777'
+            };
 
-        const executionBlockHtml = `
-            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid ${accentColor}; border-radius: 6px; padding: 14px; margin-top: 16px;">
-                <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: ${accentColor}; margin-bottom: 6px; letter-spacing: 0.4px;">
-                    ⚙️ Status Atual de Execução & Cronograma
+            const multiNarrative = hasMixedFrontStages
+                ? `Este projeto é composto por ${distinctFronts.length} frentes industriais de fornecimento com embarques escalonados, monitoradas individualmente pela Engenharia & Logística da Tecfag para integração e testes conjuntos no Centro Técnico:`
+                : `Este projeto é composto por ${distinctFronts.length} frentes industriais de fornecimento em andamento simultâneo sob acompanhamento da Engenharia & Logística da Tecfag:`;
+
+            const frontsCardsHtml = distinctFronts.map((fo, idx) => {
+                const frontNum = String(idx + 1).padStart(2, '0');
+                const fStage = fo.stage || 'EM_FABRICACAO';
+                const fStageLabel = CLIENT_SAFE_STAGE_LABELS[fStage] || 'Em Andamento Operacional';
+                const fColor = frontStageColors[fStage] || accentColor;
+                const fScope = fo.client_safe_front_scope || buildClientSafeFrontScope(fo, project);
+                const sched = computeOrderScheduleDetails(fo, false);
+
+                const fProgressHtml = (fStage === 'EM_FABRICACAO' && sched.pct > 0)
+                    ? `<div style="margin-top: 8px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 5px; padding: 7px 9px;">
+                        <div style="font-size: 11.5px; font-weight: bold; color: #334155; margin-bottom: 4px;">
+                            Progresso da Manufatura: <span style="color: ${fColor};">${escapeHtml(fabProgressLabelsPt[sched.pct] || (sched.pct + '% concluída'))}</span>
+                        </div>
+                        <div style="width: 100%; background-color: #e2e8f0; height: 6px; border-radius: 4px; overflow: hidden;">
+                            <div style="width: ${sched.pct}%; background-color: ${fColor}; height: 6px; border-radius: 4px;"></div>
+                        </div>
+                    </div>`
+                    : '';
+
+                const fFabRowHtml = (fStage === 'EM_FABRICACAO' && sched.hasFab)
+                    ? `<div style="margin-top: 6px; font-size: 12px; color: #334155;">
+                        <strong style="color: #475569;">Previsão de Conclusão Fabril:</strong>
+                        <span style="font-weight: bold; color: #0f172a; margin-left: 4px;">${escapeHtml(sched.fabFmt)}</span>
+                    </div>`
+                    : '';
+
+                const fEtaBadgeHtml = sched.hasEtaWh
+                    ? `<span style="background-color: #ede9fe; color: #5b21b6; padding: 2px 7px; border-radius: 4px; font-weight: bold; margin-left: 4px;">${escapeHtml(sched.etaWhFmt)}</span>`
+                    : (sched.estWhFmt
+                        ? `<span style="background-color: #eff6ff; color: #1d4ed8; padding: 2px 7px; border-radius: 4px; font-weight: bold; margin-left: 4px;">~${escapeHtml(sched.estWhFmt)} (Estimativa Logística)</span>`
+                        : `<span style="color: #475569; margin-left: 4px;">Em confirmação de cronograma pela Engenharia &amp; Logística Tecfag</span>`);
+
+                return `
+                    <div style="background-color: #ffffff; border: 1px solid #cbd5e1; border-left: 4px solid ${fColor}; border-radius: 6px; padding: 11px 13px; margin-top: 10px;">
+                        <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
+                            <tr>
+                                <td style="font-size: 12.5px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.3px;">
+                                    Frente Industrial ${frontNum}
+                                </td>
+                                <td align="right">
+                                    <span style="display: inline-block; background-color: ${fColor}; color: #ffffff; font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 4px;">
+                                        ${escapeHtml(fStageLabel)}
+                                    </span>
+                                </td>
+                            </tr>
+                        </table>
+                        <div style="margin-top: 6px; font-size: 12.5px; color: #1e293b; line-height: 1.45;">
+                            <strong style="color: #64748b;">Módulos desta frente:</strong> ${escapeHtml(fScope)}
+                        </div>
+                        ${fProgressHtml}
+                        ${fFabRowHtml}
+                        <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed #e2e8f0; font-size: 12px; color: #1e293b;">
+                            <strong style="color: #475569;">Previsão no Centro Técnico Tecfag:</strong> ${fEtaBadgeHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            executionBlockHtml = `
+                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid ${accentColor}; border-radius: 6px; padding: 14px; margin-top: 16px;">
+                    <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: ${accentColor}; margin-bottom: 6px; letter-spacing: 0.4px;">
+                        ⚙️ Status Atual de Execução & Cronograma Integrado
+                    </div>
+                    <div style="font-size: 13.5px; font-weight: bold; color: #0f172a; margin-bottom: 5px;">
+                        ${escapeHtml(shortStage)}
+                    </div>
+                    <div style="font-size: 13px; color: #334155; line-height: 1.5;">
+                        ${escapeHtml(multiNarrative)}
+                    </div>
+                    ${frontsCardsHtml}
+                    ${customNoteHtml}
                 </div>
-                <div style="font-size: 13.5px; font-weight: bold; color: #0f172a; margin-bottom: 5px;">
-                    ${escapeHtml(shortStage)}
+            `;
+        } else {
+            const sched = computeOrderScheduleDetails(primaryOrder, true);
+            const showFabProgressBar = (project.effective_import_stage === 'EM_FABRICACAO' || fase === 4) && sched.pct > 0;
+            const fabProgressHtml = showFabProgressBar
+                ? `<div style="margin-top: 10px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 11px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: bold; color: #334155; margin-bottom: 5px;">
+                        <span>Progresso da Manufatura Industrial:</span>
+                        <span style="color: ${accentColor};">${escapeHtml(fabProgressLabelsPt[sched.pct] || (sched.pct + '% concluída'))}</span>
+                    </div>
+                    <div style="width: 100%; background-color: #e2e8f0; height: 7px; border-radius: 4px; overflow: hidden;">
+                        <div style="width: ${sched.pct}%; background-color: ${accentColor}; height: 7px; border-radius: 4px;"></div>
+                    </div>
+                </div>`
+                : '';
+
+            const stageKey = (fase >= 3 && fase <= 5 && project.effective_import_stage && CLIENT_SAFE_STAGE_NARRATIVES[project.effective_import_stage])
+                ? project.effective_import_stage
+                : fase;
+            const stageNarrative = CLIENT_SAFE_STAGE_NARRATIVES[stageKey]
+                || 'Projeto em andamento regular sob acompanhamento da equipe de Engenharia e Operações do Grupo Tecfag.';
+
+            const fabMilestoneRowHtml = ((project.effective_import_stage === 'EM_FABRICACAO' || fase === 4) && sched.hasFab)
+                ? `<div style="margin-top: 6px; font-size: 12.5px; color: #334155;">
+                    <strong style="color: #475569;">Previsão de Conclusão da Etapa Fabril:</strong>
+                    <span style="font-weight: bold; color: #0f172a; margin-left: 4px;">${escapeHtml(sched.fabFmt)}</span>
+                </div>`
+                : '';
+
+            const scheduleRowHtml = (hasLogisticsOrder || (fase >= 3 && fase <= 6))
+                ? `<div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #1e293b;">
+                    ${fabMilestoneRowHtml}
+                    <div style="${fabMilestoneRowHtml ? 'margin-top: 5px;' : ''}">
+                        <strong style="color: #475569;">Previsão de Recebimento no Centro Técnico Tecfag:</strong>
+                        ${sched.hasEtaWh
+                            ? `<span style="background-color: #ede9fe; color: #5b21b6; padding: 2px 8px; border-radius: 4px; font-weight: bold; margin-left: 4px;">${escapeHtml(sched.etaWhFmt)}</span>`
+                            : (sched.estWhFmt
+                                ? `<span style="background-color: #eff6ff; color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-weight: bold; margin-left: 4px;">~${escapeHtml(sched.estWhFmt)} (Estimativa Logística)</span>`
+                                : `<span style="color: #334155; margin-left: 4px;">Cronograma em acompanhamento pela Engenharia &amp; Logística Tecfag</span>`)
+                        }
+                    </div>
+                </div>`
+                : '';
+
+            executionBlockHtml = `
+                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid ${accentColor}; border-radius: 6px; padding: 14px; margin-top: 16px;">
+                    <div style="font-size: 12px; font-weight: bold; text-transform: uppercase; color: ${accentColor}; margin-bottom: 6px; letter-spacing: 0.4px;">
+                        ⚙️ Status Atual de Execução & Cronograma
+                    </div>
+                    <div style="font-size: 13.5px; font-weight: bold; color: #0f172a; margin-bottom: 5px;">
+                        ${escapeHtml(shortStage)}
+                    </div>
+                    <div style="font-size: 13px; color: #334155; line-height: 1.5;">
+                        ${escapeHtml(stageNarrative)}
+                    </div>
+                    ${fabProgressHtml}
+                    ${customNoteHtml}
+                    ${scheduleRowHtml}
                 </div>
-                <div style="font-size: 13px; color: #334155; line-height: 1.5;">
-                    ${escapeHtml(stageNarrative)}
-                </div>
-                ${fabProgressHtml}
-                ${customNoteHtml}
-                ${scheduleRowHtml}
-            </div>
-        `;
+            `;
+        }
 
         // Bloco de Entrega / Fase 7 e 8 (apenas NF nacional da própria Tecfag e data de expedição)
         let deliveryBlockHtml = '';
