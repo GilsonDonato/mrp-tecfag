@@ -584,22 +584,30 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                 resolvedImportItems = localImportItems;
             }
 
-            // Determinar fase efetiva consistente com o MRP
+            const importStage = primaryOrder
+                ? primaryOrder.stage
+                : (p.import_stage || null);
+
+            // Determinar fase efetiva consistente com o MRP (sincronizando leitura com estágio real de importação)
             let effectiveFase = parseInt(p.fase, 10) || 1;
             if (Number(p.is_archived) === 1 && !p.motivoPerda) {
                 effectiveFase = 8;
             } else if (p.motivoPerda) {
                 effectiveFase = 8;
+            } else if (effectiveFase >= 3 && effectiveFase <= 5 && importStage) {
+                if (['DOCA_GALPAO', 'DOCA_TECFAG'].includes(importStage)) {
+                    effectiveFase = 6;
+                } else if (['NO_NAVIO', 'NO_PORTO_DESEMBARACO', 'ENTREPOSTADO_EADI'].includes(importStage)) {
+                    effectiveFase = 5;
+                } else if (['EM_FABRICACAO', 'PACKING_LIST_EMBARQUE'].includes(importStage)) {
+                    effectiveFase = 4;
+                }
             }
 
             const resolvedSellers = resolveProjectSellers(p, sellers);
             const boardLocation = (effectiveFase >= 3 && effectiveFase <= 5)
                 ? 'Importações & Estoque (Kanban de Containers)'
                 : (effectiveFase === 8 ? 'Pós-Venda / Entregues (Fase 8)' : 'Controle do Funil de Projetos (Quadro Kanban)');
-
-            const importStage = primaryOrder
-                ? primaryOrder.stage
-                : (p.import_stage || null);
 
             // Detectar pendências ativas do card
             const pendencies = [];
