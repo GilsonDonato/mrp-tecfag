@@ -2241,6 +2241,120 @@ async function autoFixInvoiceBIT26_0404W() {
             await dbRun("UPDATE stock_orders SET total_fob_value = 185820.00 WHERE id = ?", [order.id]);
             console.log('[SUPPLY CHAIN AUTO-FIX] Ordem PO-BIT26-0404W atualizada com sucesso com 40 itens corretos!');
         }
+
+        // Saneamento cirúrgico e idempotente do EADI de PO-BIT26-0404W:
+        // 1) Remove eventual AJUSTE-INVENTARIO fantasma criado por jhenifer em 09/12/2026
+        // 2) Restaura in-place (preservando os IDs) qty_ordered, qty_shipped, qty_eadi_admitted (248 un.) e preços FOB ($185,820.00) conforme Invoice/Packing List BIT26-0404W
+        // 3) Reconcilia as 2 adições de ATB1000 da DUIMP 26BR0002688966-9 (1 un. @ $1,500 na Linha 1 + 2 un. @ $750 na Linha 24 = 84 un. / $49,685.00), resultando no saldo físico exato de 164 un. ($136,135.00)
+        const jheniferGhostClearances = await dbAll(
+            `SELECT id FROM stock_eadi_clearances
+             WHERE order_id = ? AND di_number = 'AJUSTE-INVENTARIO'
+               AND (LOWER(created_by) LIKE '%jhenifer%' OR LOWER(created_by) = 'adm@tecfag.com.br')`,
+            [order.id]
+        );
+        const current0404Items = await dbAll('SELECT * FROM stock_order_items WHERE order_id = ? ORDER BY id ASC', [order.id]);
+        const hasInflatedAdmitted = current0404Items.some(it => (it.qty_eadi_admitted || 0) > (it.qty_ordered || 0));
+        const sum0404Fob = current0404Items.reduce((s, it) => s + ((it.qty_ordered || 0) * (parseFloat(it.unit_price_fob) || 0)), 0);
+        const hasFobMismatch = current0404Items.length === correctItems.length && Math.abs(sum0404Fob - 185820) > 5;
+
+        if (jheniferGhostClearances.length > 0 || hasInflatedAdmitted || hasFobMismatch) {
+            console.log(`[EADI SANITIZE BIT26-0404W] Iniciando saneamento idempotente do saldo de PO-BIT26-0404W (order_id=${order.id})...`);
+
+            // 1. Remover AJUSTE-INVENTARIO fantasma da jhenifer
+            for (const gc of jheniferGhostClearances) {
+                await dbRun('DELETE FROM stock_eadi_clearance_items WHERE clearance_id = ?', [gc.id]);
+                await dbRun('DELETE FROM stock_eadi_clearances WHERE id = ?', [gc.id]);
+            }
+
+            // 2. Restaurar in-place os 39 itens originais preservando seus IDs
+            if (current0404Items.length === correctItems.length) {
+                for (let idx = 0; idx < correctItems.length; idx++) {
+                    const row = current0404Items[idx];
+                    const target = correctItems[idx];
+                    if ((row.sku || '').trim().toUpperCase() === target.sku.trim().toUpperCase()) {
+                        await dbRun(
+                            `UPDATE stock_order_items
+                             SET description = ?,
+                                 qty_ordered = ?,
+                                 qty_shipped = ?,
+                                 qty_eadi_admitted = ?,
+                                 unit_price_fob = ?,
+                                 total_price_fob = ?,
+                                 status = 'SHIPPED'
+                             WHERE id = ?`,
+                            [
+                                target.desc,
+                                target.qty,
+                                target.qty,
+                                target.qty,
+                                target.price,
+                                Math.round(target.qty * target.price * 100) / 100,
+                                row.id
+                            ]
+                        );
+                    }
+                }
+            }
+
+            await dbRun('UPDATE stock_orders SET total_fob_value = 185820.00 WHERE id = ?', [order.id]);
+
+            // 3. Reconciliar as 2 adições de ATB1000 na DUIMP 26BR0002688966-9 (Item 00001: 1 un @ $1500; Item 00010: 2 un @ $750)
+            const duimp0404 = await dbGet(
+                `SELECT id FROM stock_eadi_clearances WHERE order_id = ? AND di_number LIKE '%2688966%' LIMIT 1`,
+                [order.id]
+            );
+            const atbRows = current0404Items.filter(it => (it.sku || '').trim().toUpperCase() === 'ATB1000');
+            if (duimp0404 && atbRows.length === 2) {
+                const atbLine1 = atbRows[0]; // Linha 1 da Invoice: 1 un @ $1,500.00
+                const atbLine24 = atbRows[1]; // Linha 24 da Invoice: 2 un @ $750.00
+
+                const existingAtbCl1 = await dbGet(
+                    'SELECT * FROM stock_eadi_clearance_items WHERE clearance_id = ? AND order_item_id = ?',
+                    [duimp0404.id, atbLine1.id]
+                );
+                const existingAtbCl24 = await dbGet(
+                    'SELECT * FROM stock_eadi_clearance_items WHERE clearance_id = ? AND order_item_id = ?',
+                    [duimp0404.id, atbLine24.id]
+                );
+
+                if (existingAtbCl1) {
+                    await dbRun(
+                        `UPDATE stock_eadi_clearance_items
+                         SET qty_cleared = 1, unit_price_fob = 1500.00, total_price_fob = 1500.00
+                         WHERE id = ?`,
+                        [existingAtbCl1.id]
+                    );
+                } else {
+                    await dbRun(
+                        `INSERT INTO stock_eadi_clearance_items (clearance_id, order_item_id, sku, qty_cleared, unit_price_fob, total_price_fob)
+                         VALUES (?, ?, 'ATB1000', 1, 1500.00, 1500.00)`,
+                        [duimp0404.id, atbLine1.id]
+                    );
+                }
+
+                if (existingAtbCl24) {
+                    await dbRun(
+                        `UPDATE stock_eadi_clearance_items
+                         SET qty_cleared = 2, unit_price_fob = 750.00, total_price_fob = 1500.00
+                         WHERE id = ?`,
+                        [existingAtbCl24.id]
+                    );
+                } else {
+                    await dbRun(
+                        `INSERT INTO stock_eadi_clearance_items (clearance_id, order_item_id, sku, qty_cleared, unit_price_fob, total_price_fob)
+                         VALUES (?, ?, 'ATB1000', 2, 750.00, 1500.00)`,
+                        [duimp0404.id, atbLine24.id]
+                    );
+                }
+            }
+
+            await dbRun(`INSERT INTO logs (timestamp, color, text) VALUES (?, ?, ?)`, [
+                new Date().toISOString(),
+                '#10b981',
+                `<strong>[AUDITORIA EADI]</strong> Saldo do container <strong>PO-BIT26-0404W</strong> reconciliado com Invoice/Packing List oficial (248 un. admitidas / US$ 185.820,00) e DUIMP <strong>26BR0002688966-9</strong> (84 un. nacionalizadas / US$ 49.685,00). Saldo físico real: <strong>164 máquinas (US$ 136.135,00)</strong>.`
+            ]);
+            console.log('[EADI SANITIZE BIT26-0404W] ✅ Saneamento concluído: 248 admitidas, 84 baixadas na DUIMP, 164 de saldo físico real!');
+        }
     } catch (err) {
         console.error('[SUPPLY CHAIN AUTO-FIX ERROR]', err.message);
     }
@@ -15737,8 +15851,22 @@ app.post('/api/supply-chain/orders/:id/eadi-clearance', authenticateToken, restr
     }
 });
 
+// Verifica se o usuário está bloqueado de realizar ajuste manual de saldo físico no EADI (somente baixa via D.I. / DUIMP)
+function isRestrictedFromManualEadiAudit(reqUser) {
+    if (!reqUser) return false;
+    const uname = String(reqUser.username || '').trim().toLowerCase();
+    const uemail = String(reqUser.email || '').trim().toLowerCase();
+    return uname === 'jhenifer' || uname === 'adm@tecfag.com.br' || uname.startsWith('jhenifer') || uemail === 'adm@tecfag.com.br';
+}
+
 // POST /api/supply-chain/orders/:id/eadi-audit - Ajuste rápido de inventário / saldo físico do EADI (Etapa 1)
 app.post('/api/supply-chain/orders/:id/eadi-audit', authenticateToken, restrictToSupplyChain, async (req, res) => {
+    if (isRestrictedFromManualEadiAudit(req.user)) {
+        return res.status(403).json({
+            error: 'Ajuste manual de saldo não permitido para o seu usuário. A baixa de máquinas do EADI é realizada somente através de D.I. / DUIMP.'
+        });
+    }
+
     const orderId = req.params.id;
     const user = req.user ? req.user.username : 'Sistema';
     const {
@@ -15775,6 +15903,7 @@ app.post('/api/supply-chain/orders/:id/eadi-audit', authenticateToken, restrictT
         let totalAdjustedDifference = 0;
         let finalContainerBalance = 0;
         const clearanceItemsToInsert = [];
+        let reversedAnyAjuste = false;
 
         // Atualizar cada item recebido
         for (const it of (items || [])) {
@@ -15804,14 +15933,54 @@ app.post('/api/supply-chain/orders/:id/eadi-audit', authenticateToken, restrictT
                     unit_price_fob: orig.unit_price_fob || 0.0
                 });
             } else if (delta > 0) {
-                // O saldo físico real é MAIOR que o saldo do sistema
-                const newAdmitted = currentCleared + targetBalance;
+                // Antes de inflar qty_eadi_admitted, estornar eventuais baixas manuais (AJUSTE-INVENTARIO) anteriores deste item
+                let remainingToRestore = delta;
+                const manualAdjustRows = await dbAll(
+                    `SELECT ci.id, ci.qty_cleared, ci.unit_price_fob
+                     FROM stock_eadi_clearance_items ci
+                     JOIN stock_eadi_clearances c ON ci.clearance_id = c.id
+                     WHERE c.order_id = ? AND ci.order_item_id = ? AND c.di_number = 'AJUSTE-INVENTARIO'
+                     ORDER BY ci.id DESC`,
+                    [order.id, orig.id]
+                );
+                let restoredFromManual = 0;
+                for (const mRow of manualAdjustRows) {
+                    if (remainingToRestore <= 0) break;
+                    const rowQty = parseInt(mRow.qty_cleared) || 0;
+                    if (rowQty <= remainingToRestore) {
+                        await dbRun('DELETE FROM stock_eadi_clearance_items WHERE id = ?', [mRow.id]);
+                        remainingToRestore -= rowQty;
+                        restoredFromManual += rowQty;
+                        reversedAnyAjuste = true;
+                    } else {
+                        const updatedQty = rowQty - remainingToRestore;
+                        const uFob = parseFloat(mRow.unit_price_fob) || 0;
+                        await dbRun(
+                            'UPDATE stock_eadi_clearance_items SET qty_cleared = ?, total_price_fob = ? WHERE id = ?',
+                            [updatedQty, updatedQty * uFob, mRow.id]
+                        );
+                        restoredFromManual += remainingToRestore;
+                        remainingToRestore = 0;
+                        reversedAnyAjuste = true;
+                    }
+                }
+                const effectiveClearedAfterUndo = Math.max(0, currentCleared - restoredFromManual);
+                const newAdmitted = effectiveClearedAfterUndo + targetBalance;
                 await dbRun('UPDATE stock_order_items SET qty_eadi_admitted = ? WHERE id = ?', [newAdmitted, orig.id]);
             } else {
                 if (!orig.qty_eadi_admitted || orig.qty_eadi_admitted <= 0) {
                     await dbRun('UPDATE stock_order_items SET qty_eadi_admitted = ? WHERE id = ?', [currentAdmitted, orig.id]);
                 }
             }
+        }
+
+        if (reversedAnyAjuste) {
+            await dbRun(
+                `DELETE FROM stock_eadi_clearances
+                 WHERE order_id = ? AND di_number = 'AJUSTE-INVENTARIO'
+                   AND NOT EXISTS (SELECT 1 FROM stock_eadi_clearance_items ci WHERE ci.clearance_id = stock_eadi_clearances.id)`,
+                [order.id]
+            );
         }
 
         // Se houver itens a baixar por ajuste histórico

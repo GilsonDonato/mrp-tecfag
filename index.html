@@ -8826,6 +8826,23 @@
                         </div>
                     </div>
 
+                    <!-- Aviso de Bloqueio de Ajuste Manual (Baixa somente via D.I. / DUIMP) -->
+                    <div id="eadi-audit-jhenifer-lock-banner" style="display: none; margin-bottom: 16px; padding: 14px 16px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(239, 68, 68, 0.15)); border: 1.5px solid #f59e0b; border-radius: 8px; color: #fef3c7; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.18);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                            <div>
+                                <div style="font-size: 0.9rem; font-weight: 800; color: #fbbf24; margin-bottom: 4px;">
+                                    🔒 Ajuste Manual de Saldo Não Permitido
+                                </div>
+                                <div style="font-size: 0.8rem; color: #fde68a; line-height: 1.45;">
+                                    O ajuste manual de quantidades está bloqueado para o seu usuário. <strong>A baixa de máquinas do EADI deve ser realizada somente através de D.I. / DUIMP.</strong>
+                                </div>
+                            </div>
+                            <button type="button" class="btn" onclick="switchFromAuditToDuimpModal()" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; font-weight: 800; padding: 8px 14px; font-size: 0.78rem; border-radius: 6px; white-space: nowrap; border: none; cursor: pointer;">
+                                ⚡ Ir para Baixa via D.I. / DUIMP
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Tabela de Ajuste de Saldos por SKU -->
                     <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: gap; gap: 8px;">
@@ -8833,9 +8850,9 @@
                                 <div style="font-size: 0.78rem; font-weight: 800; color: #4ade80; text-transform: uppercase;">
                                     2. Estoque Físico Real das Máquinas no EADI
                                 </div>
-                                <span style="font-size: 0.7rem; color: var(--text-secondary);">Digite na coluna verde a quantidade que realmente está armazenada hoje no EADI Bauru.</span>
+                                <span id="eadi-audit-subtitle-hint" style="font-size: 0.7rem; color: var(--text-secondary);">Digite na coluna verde a quantidade que realmente está armazenada hoje no EADI Bauru.</span>
                             </div>
-                            <div style="display: flex; gap: 6px;">
+                            <div id="eadi-audit-bulk-actions" style="display: flex; gap: 6px;">
                                 <button type="button" class="btn btn-secondary" onclick="setAllAuditBalancesToZero()" style="padding: 4px 10px; font-size: 0.72rem; border-color: rgba(239, 68, 68, 0.4); color: #ef4444;" title="Zera o saldo de todos os itens se o container já tiver sido totalmente esvaziado no passado">
                                     🧹 Zerar Todos (Container Vazio)
                                 </button>
@@ -8875,7 +8892,7 @@
                     </div>
 
                     <!-- Configurações de Finalização e Justificativa -->
-                    <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
+                    <div id="eadi-audit-finalize-section" style="background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; margin-bottom: 16px;">
                         <div style="font-size: 0.78rem; font-weight: 800; color: #f59e0b; text-transform: uppercase; margin-bottom: 10px;">
                             3. Finalização & Motivo do Ajuste
                         </div>
@@ -8897,7 +8914,7 @@
                         <span style="font-size: 0.72rem; color: #94a3b8;" id="eadi-audit-status-msg"></span>
                         <div style="display: flex; gap: 10px;">
                             <button type="button" class="btn btn-secondary" onclick="closeEadiInventoryAuditModal()">Fechar</button>
-                            <button type="submit" class="btn" style="background: #38bdf8; color: black; font-weight: 800; padding: 10px 24px; font-size: 0.9rem;">
+                            <button type="submit" id="eadi-audit-submit-btn" class="btn" style="background: #38bdf8; color: black; font-weight: 800; padding: 10px 24px; font-size: 0.9rem;">
                                 💾 Salvar Saldo deste Container
                             </button>
                         </div>
@@ -37002,28 +37019,77 @@ function renderKanban() {
                 });
 
                 items.forEach(it => {
-                    let targetInput = null;
+                    const allInputs = Array.from(document.querySelectorAll('.eadi-clear-qty-input'));
+                    const cleanSku = (it.sku || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                    const itemUnitFob = parseFloat(it.unit_price_fob) || 0;
+
+                    // Reunir todas as linhas compatíveis com este SKU (suporta SKUs repetidos na mesma Invoice com preços distintos, ex: ATB1000 / ARLB160A)
+                    let candidates = [];
                     if (it.matched_order_item_id) {
-                        targetInput = document.querySelector(`.eadi-clear-qty-input[data-item-id="${it.matched_order_item_id}"]`);
+                        const byId = document.querySelector(`.eadi-clear-qty-input[data-item-id="${it.matched_order_item_id}"]`);
+                        if (byId) candidates.push(byId);
                     }
-                    if (!targetInput && it.sku) {
-                        const cleanSku = it.sku.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-                        const allInputs = Array.from(document.querySelectorAll('.eadi-clear-qty-input'));
-                        targetInput = allInputs.find(inp => {
+                    if (cleanSku) {
+                        const exactSkuInputs = allInputs.filter(inp => {
                             const inpSku = (inp.dataset.sku || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-                            return inpSku === cleanSku || inpSku.includes(cleanSku) || cleanSku.includes(inpSku);
+                            return inpSku === cleanSku && !candidates.includes(inp);
+                        });
+                        candidates.push(...exactSkuInputs);
+
+                        // Se a linha matched_order_item_id tiver o mesmo SKU de outras linhas, considerar todas do grupo para casar preço unitário e capacidade restante
+                        if (candidates.length === 1 && it.matched_order_item_id) {
+                            const matchedSku = (candidates[0].dataset.sku || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                            allInputs.forEach(inp => {
+                                const inpSku = (inp.dataset.sku || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                                if (matchedSku && inpSku === matchedSku && !candidates.includes(inp)) {
+                                    candidates.push(inp);
+                                }
+                            });
+                        }
+
+                        if (candidates.length === 0) {
+                            const partialInputs = allInputs.filter(inp => {
+                                const inpSku = (inp.dataset.sku || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                                return inpSku && (inpSku.includes(cleanSku) || cleanSku.includes(inpSku));
+                            });
+                            candidates.push(...partialInputs);
+                        }
+                    }
+
+                    // Priorizar linha com mesmo preço FOB unitário (quando informado na DUIMP) e capacidade restante
+                    if (candidates.length > 1 && itemUnitFob > 0) {
+                        candidates.sort((a, b) => {
+                            const aFob = parseFloat(a.dataset.fob) || 0;
+                            const bFob = parseFloat(b.dataset.fob) || 0;
+                            const aPriceMatch = Math.abs(aFob - itemUnitFob) < 1 ? 0 : 1;
+                            const bPriceMatch = Math.abs(bFob - itemUnitFob) < 1 ? 0 : 1;
+                            if (aPriceMatch !== bPriceMatch) return aPriceMatch - bPriceMatch;
+                            return 0;
                         });
                     }
 
-                    if (targetInput) {
-                        const maxVal = parseInt(targetInput.max) || 999;
-                        const qtyToSet = Math.min(parseInt(it.qty_cleared) || 1, maxVal);
-                        targetInput.value = qtyToSet;
-                        targetInput.style.background = 'rgba(74, 222, 128, 0.18)';
-                        targetInput.style.borderColor = '#4ade80';
-                        targetInput.style.boxShadow = '0 0 8px rgba(74, 222, 128, 0.35)';
+                    let remainingToAllocate = Math.max(0, parseInt(it.qty_cleared) || 1);
+                    let allocatedAny = false;
+
+                    for (const inp of candidates) {
+                        if (remainingToAllocate <= 0) break;
+                        const maxVal = parseInt(inp.max) || 0;
+                        const currVal = parseInt(inp.value) || 0;
+                        const freeCap = Math.max(0, maxVal - currVal);
+                        if (freeCap <= 0) continue;
+
+                        const addQty = Math.min(remainingToAllocate, freeCap);
+                        inp.value = currVal + addQty;
+                        inp.style.background = 'rgba(74, 222, 128, 0.18)';
+                        inp.style.borderColor = '#4ade80';
+                        inp.style.boxShadow = '0 0 8px rgba(74, 222, 128, 0.35)';
+                        remainingToAllocate -= addQty;
+                        totalQtyCleared += addQty;
+                        allocatedAny = true;
+                    }
+
+                    if (allocatedAny) {
                         matchedCount++;
-                        totalQtyCleared += qtyToSet;
                     }
                 });
 
@@ -37399,6 +37465,55 @@ function renderKanban() {
 
         let currentAuditOrderId = null;
 
+        function isCurrentUserBlockedFromManualEadiAudit() {
+            try {
+                const raw = localStorage.getItem('tecfag_user');
+                const uObj = raw ? JSON.parse(raw) : {};
+                const uname = String(uObj.username || localStorage.getItem('tecfag_username') || '').trim().toLowerCase();
+                const uemail = String(uObj.email || '').trim().toLowerCase();
+                return uname === 'jhenifer' || uname === 'adm@tecfag.com.br' || uname.startsWith('jhenifer') || uemail === 'adm@tecfag.com.br';
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function applyEadiAuditPermissionLockState() {
+            const locked = isCurrentUserBlockedFromManualEadiAudit();
+            const banner = document.getElementById('eadi-audit-jhenifer-lock-banner');
+            const bulkActions = document.getElementById('eadi-audit-bulk-actions');
+            const finalizeSec = document.getElementById('eadi-audit-finalize-section');
+            const submitBtn = document.getElementById('eadi-audit-submit-btn');
+            const subtitleHint = document.getElementById('eadi-audit-subtitle-hint');
+            const entryInput = document.getElementById('eadi-audit-entry-date');
+            const daInput = document.getElementById('eadi-audit-da-number');
+            const moveCheck = document.getElementById('eadi-audit-move-stage-check');
+
+            if (banner) banner.style.display = locked ? 'block' : 'none';
+            if (bulkActions) bulkActions.style.display = locked ? 'none' : 'flex';
+            if (finalizeSec) finalizeSec.style.display = locked ? 'none' : 'block';
+            if (subtitleHint) {
+                subtitleHint.innerText = locked
+                    ? 'Modo somente consulta — a baixa de saldo no EADI é permitida exclusivamente via D.I. / DUIMP.'
+                    : 'Digite na coluna verde a quantidade que realmente está armazenada hoje no EADI Bauru.';
+            }
+            if (entryInput) entryInput.disabled = locked;
+            if (daInput) daInput.disabled = locked;
+            if (moveCheck) moveCheck.disabled = locked;
+            if (submitBtn) {
+                submitBtn.disabled = locked;
+                submitBtn.style.opacity = locked ? '0.45' : '1';
+                submitBtn.style.cursor = locked ? 'not-allowed' : 'pointer';
+                submitBtn.innerText = locked ? '🔒 Baixa Somente via D.I. / DUIMP' : '💾 Salvar Saldo deste Container';
+            }
+            return locked;
+        }
+
+        function switchFromAuditToDuimpModal() {
+            const targetId = currentAuditOrderId;
+            closeEadiInventoryAuditModal();
+            openEadiClearanceModal(targetId);
+        }
+
         async function openEadiInventoryAuditModal(targetOrderId) {
             const modal = document.getElementById('modal-eadi-inventory-audit');
             if (!modal) return;
@@ -37406,6 +37521,7 @@ function renderKanban() {
             // 1. Abrir imediatamente o modal para resposta tátil instantânea
             modal.style.display = 'flex';
             modal.classList.add('active');
+            applyEadiAuditPermissionLockState();
 
             try {
                 // Se as ordens ainda não foram carregadas na memória, carrega mantendo o modal visível
@@ -37534,6 +37650,8 @@ function renderKanban() {
                 return;
             }
 
+            const isLocked = applyEadiAuditPermissionLockState();
+
             items.forEach(it => {
                 const admitted = it.qty_eadi_admitted > 0 ? it.qty_eadi_admitted : (it.qty_shipped > 0 ? it.qty_shipped : it.qty_ordered);
                 const cleared = it.qty_cleared || 0;
@@ -37559,14 +37677,17 @@ function renderKanban() {
                                data-fob="${it.unit_price_fob || 0}"
                                oninput="recalcAuditRow(${it.id})"
                                class="form-control eadi-audit-qty-input" 
-                               style="width: 85px; text-align: center; padding: 6px; font-weight: 800; font-size: 0.95rem; margin: 0 auto; border-color: #4ade80; color: #4ade80; background: rgba(15,23,42,0.8);">
+                               ${isLocked ? 'disabled readonly' : ''}
+                               style="width: 85px; text-align: center; padding: 6px; font-weight: 800; font-size: 0.95rem; margin: 0 auto; border-color: ${isLocked ? '#64748b' : '#4ade80'}; color: ${isLocked ? '#94a3b8' : '#4ade80'}; background: rgba(15,23,42,0.8); ${isLocked ? 'cursor: not-allowed; opacity: 0.65;' : ''}">
                     </td>
                     <td style="padding: 8px 6px; text-align: center; font-size: 0.72rem;" id="eadi-audit-delta-${it.id}">
-                        <span style="color: #94a3b8;">✓ Sem alteração</span>
+                        <span style="color: #94a3b8;">${isLocked ? '🔒 Somente D.I./DUIMP' : '✓ Sem alteração'}</span>
                     </td>
                     <td style="padding: 8px 6px; text-align: center; white-space: nowrap;">
+                        ${isLocked ? '<span style="font-size: 0.68rem; color: #f59e0b; font-weight: 700;">Bloqueado</span>' : `
                         <button type="button" class="btn btn-secondary" onclick="setAuditItemValue(${it.id}, 0)" style="padding: 2px 6px; font-size: 0.7rem; border-color: rgba(239, 68, 68, 0.4); color: #ef4444;" title="Zerar saldo (já retirado)">0</button>
                         <button type="button" class="btn btn-secondary" onclick="setAuditItemValue(${it.id}, ${admitted})" style="padding: 2px 6px; font-size: 0.7rem;" title="Restaurar para quantidade admitida">Max</button>
+                        `}
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -37577,6 +37698,10 @@ function renderKanban() {
         }
 
         function setAuditItemValue(itemId, val) {
+            if (isCurrentUserBlockedFromManualEadiAudit()) {
+                alert('🔒 Ajuste manual não permitido. A baixa de saldo no EADI é realizada somente através de D.I. / DUIMP.');
+                return;
+            }
             const input = document.getElementById(`eadi-audit-input-${itemId}`);
             if (input) {
                 input.value = Math.max(0, parseInt(val) || 0);
@@ -37623,6 +37748,10 @@ function renderKanban() {
         }
 
         function setAllAuditBalancesToZero() {
+            if (isCurrentUserBlockedFromManualEadiAudit()) {
+                alert('🔒 Ajuste manual não permitido. A baixa de saldo no EADI é realizada somente através de D.I. / DUIMP.');
+                return;
+            }
             if (!confirm('Deseja zerar o saldo de TODAS as máquinas deste container?')) return;
             const inputs = document.querySelectorAll('.eadi-audit-qty-input');
             inputs.forEach(inp => {
@@ -37633,6 +37762,10 @@ function renderKanban() {
         }
 
         function resetAuditBalancesToAdmitted() {
+            if (isCurrentUserBlockedFromManualEadiAudit()) {
+                alert('🔒 Ajuste manual não permitido. A baixa de saldo no EADI é realizada somente através de D.I. / DUIMP.');
+                return;
+            }
             const inputs = document.querySelectorAll('.eadi-audit-qty-input');
             inputs.forEach(inp => {
                 const admitted = parseInt(inp.dataset.admitted) || 0;
@@ -37656,6 +37789,10 @@ function renderKanban() {
 
         async function submitEadiInventoryAudit(event) {
             event.preventDefault();
+            if (isCurrentUserBlockedFromManualEadiAudit()) {
+                alert('🔒 Ajuste manual de saldo não permitido para o seu usuário.\n\nA baixa de máquinas do EADI deve ser realizada somente através de D.I. / DUIMP.');
+                return;
+            }
             const orderId = currentAuditOrderId;
             if (!orderId) {
                 alert('Selecione um container.');
