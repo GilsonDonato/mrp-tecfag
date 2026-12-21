@@ -2632,6 +2632,26 @@ module.exports = function registerFleetModule({
         const streams = strResp && strResp.ok ? ((await strResp.json().catch(() => ({}))).result || []) : [];
         const recentChannelLogs = chLogResp && chLogResp.ok ? ((await chLogResp.json().catch(() => ({}))).result || []) : [];
 
+        let deviceInspection = null;
+        const inspectDevId = req.query.device_id ? String(req.query.device_id).replace(/\D/g, '') : '';
+        if (inspectDevId) {
+            const msgDataParam = encodeURIComponent(JSON.stringify({ count: 25, reverse: true }));
+            const logDataParam = encodeURIComponent(JSON.stringify({ count: 40, reverse: true }));
+            const [qResp, rResp, mResp, lResp] = await Promise.all([
+                fetch(`https://flespi.io/gw/devices/${inspectDevId}/commands-queue`, { headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
+                fetch(`https://flespi.io/gw/devices/${inspectDevId}/commands-result`, { headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
+                fetch(`https://flespi.io/gw/devices/${inspectDevId}/messages?data=${msgDataParam}`, { headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
+                fetch(`https://flespi.io/gw/devices/${inspectDevId}/logs?data=${logDataParam}`, { headers, signal: AbortSignal.timeout(6000) }).catch(() => null)
+            ]);
+            deviceInspection = {
+                device_id: Number(inspectDevId),
+                commandsQueue: qResp && qResp.ok ? ((await qResp.json().catch(() => ({}))).result || []) : [],
+                commandsResult: rResp && rResp.ok ? ((await rResp.json().catch(() => ({}))).result || []) : [],
+                recentMessages: mResp && mResp.ok ? ((await mResp.json().catch(() => ({}))).result || []) : [],
+                recentLogs: lResp && lResp.ok ? ((await lResp.json().catch(() => ({}))).result || []) : []
+            };
+        }
+
         // Se algum Stream apontado p/ nosso webhook estiver desabilitado, reabilitar automaticamente se heal=1
         const healedStreams = [];
         if (req.query.heal === '1') {
@@ -2658,7 +2678,65 @@ module.exports = function registerFleetModule({
             devices,
             streams,
             healedStreams,
-            recentChannelLogs
+            recentChannelLogs,
+            deviceInspection
+        });
+    }));
+
+    // 3E. Envio de comando técnico GPRS Codec 12 ao rastreador Teltonika via Flespi (getdigout / getparam / setparam)
+    router.post('/vehicles/:id/tracker-command', authenticateFleet, requireMasterFleetAdmin, asyncSafe(async (req, res) => {
+        const veh = await fGet('SELECT * FROM fleet_vehicles WHERE id = ? AND active = 1', [req.params.id]);
+        if (!veh) return res.status(404).json({ error: 'Veículo não encontrado.' });
+        if (!veh.tracker_imei) return res.status(400).json({ error: 'Veículo sem IMEI cadastrado.' });
+
+        const cmdText = String((req.body && req.body.text) || '').trim();
+        if (!cmdText) return res.status(400).json({ error: 'Informe o texto do comando Teltonika (ex: getdigout, setparam 50170:1).' });
+
+        const settings = await getSettingsMap();
+        const flespiToken = resolveFlespiToken(settings);
+        if (!flespiToken) return res.status(400).json({ error: 'Token Flespi não configurado.' });
+
+        const devId = await ensureFlespiDeviceForVehicle(veh, flespiToken);
+        const headers = {
+            Authorization: `FlespiToken ${flespiToken}`,
+            'Content-Type': 'application/json'
+        };
+
+        if (req.body && req.body.clear_queue) {
+            await fetch(`https://flespi.io/gw/devices/${devId}/commands-queue`, {
+                method: 'DELETE',
+                headers,
+                signal: AbortSignal.timeout(5000)
+            }).catch(() => {});
+        }
+
+        const useSync = Boolean(req.body && req.body.sync);
+        const endpoint = useSync
+            ? `https://flespi.io/gw/devices/${devId}/commands`
+            : `https://flespi.io/gw/devices/${devId}/commands-queue`;
+
+        const cResp = await fetch(endpoint, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify([
+                Object.assign(
+                    {
+                        name: 'custom',
+                        properties: { text: cmdText }
+                    },
+                    useSync ? { timeout: 10 } : { ttl: Number(req.body && req.body.ttl) || 86400 }
+                )
+            ]),
+            signal: AbortSignal.timeout(useSync ? 12000 : 6000)
+        });
+        const cJson = await cResp.json().catch(() => ({}));
+        res.status(cResp.ok ? 200 : 400).json({
+            success: cResp.ok,
+            plate: veh.plate,
+            flespi_device_id: devId,
+            command: cmdText,
+            mode: useSync ? 'sync' : 'queued',
+            flespi: cJson
         });
     }));
 
