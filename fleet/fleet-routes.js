@@ -5082,8 +5082,10 @@ module.exports = function registerFleetModule({
                 );
             }
         } else if (vehicle_id && date) {
-            const startDay = `${date}T00:00:00`;
-            const endDay = `${date}T23:59:59.999Z`;
+            const brtStart = new Date(`${date}T00:00:00.000-03:00`);
+            const brtEnd = new Date(`${date}T23:59:59.999-03:00`);
+            const startDay = !isNaN(brtStart.getTime()) ? brtStart.toISOString() : `${date}T00:00:00`;
+            const endDay = !isNaN(brtEnd.getTime()) ? brtEnd.toISOString() : `${date}T23:59:59.999Z`;
             points = await fAll(
                 `SELECT * FROM fleet_telemetry_points
                  WHERE vehicle_id = ? AND recorded_at >= ? AND recorded_at <= ?

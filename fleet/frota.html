@@ -451,8 +451,8 @@
             <button type="button" class="tab-btn" id="tab-btn-reservations" onclick="switchTab('reservations', this)">📅 Agenda & Reservas <span id="tab-res-badge"></span></button>
             <button type="button" class="tab-btn" id="tab-btn-finance" onclick="switchTab('finance', this)">💰 Financeiro & Viagens <span id="tab-fin-badge"></span></button>
             <button type="button" class="tab-btn" onclick="switchTab('drivers', this)">🪪 Condutores & CNH (<span id="tab-drv-count">20</span>)</button>
-            <button type="button" class="tab-btn" onclick="switchTab('map', this)">🗺️ Mapa, Velocidade & Trechos</button>
-            <button type="button" class="tab-btn" onclick="switchTab('trips', this)">📸 Vistorias (Antes x Depois)</button>
+            <button type="button" class="tab-btn" id="tab-btn-map" onclick="switchTab('map', this)">🗺️ Mapa, Velocidade & Trechos</button>
+            <button type="button" class="tab-btn" id="tab-btn-trips" onclick="switchTab('trips', this)">📸 Vistorias (Antes x Depois)</button>
             <button type="button" class="tab-btn" onclick="switchTab('fines', this)">🔎 Multas, Revisões & Combustível</button>
             <button type="button" class="tab-btn" onclick="switchTab('qrcodes', this)">🏷️ Adesivos QR Code (Imprimir)</button>
         </div>
@@ -1480,7 +1480,7 @@
                 if (fallbackBtn) fallbackBtn.classList.add('active');
             }
 
-            if (tabId === 'map') {
+            if (tabId === 'map' && !window._skipAutoMapReset) {
                 setTimeout(() => {
                     initMapIfNeeded();
                     leafletMap.invalidateSize();
@@ -1936,59 +1936,87 @@
             }
         }
 
-        async function loadRouteOnMap() {
+        async function loadRouteOnMap(optionalTripId = null) {
             initMapIfNeeded();
             const vehicleId = document.getElementById('map-vehicle-select').value;
             const date = document.getElementById('map-date-input').value;
-            const veh = dashState.vehicles.find(x => String(x.id) === String(vehicleId));
-            const limitKmh = veh ? (veh.speed_limit_kmh || 110) : 110;
+            let veh = dashState.vehicles.find(x => String(x.id) === String(vehicleId));
 
-            const data = await apiFetch(`/api/fleet/telemetry/route?vehicle_id=${vehicleId}&date=${date}`);
+            const qsUrl = optionalTripId
+                ? `/api/fleet/telemetry/route?trip_id=${encodeURIComponent(optionalTripId)}`
+                : `/api/fleet/telemetry/route?vehicle_id=${encodeURIComponent(vehicleId)}&date=${encodeURIComponent(date)}`;
+            const data = await apiFetch(qsUrl);
+            if (optionalTripId && data.matchingTrips && data.matchingTrips[0]) {
+                const mt = data.matchingTrips[0];
+                veh = dashState.vehicles.find(x => String(x.id) === String(mt.vehicle_id)) || veh;
+                if (veh) document.getElementById('map-vehicle-select').value = String(veh.id);
+                if (mt.checkout_at) {
+                    const brDate = new Date(mt.checkout_at).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+                    if (brDate) document.getElementById('map-date-input').value = brDate;
+                }
+            }
+            const limitKmh = veh ? (veh.speed_limit_kmh || 110) : 110;
             mapLayerGroup.clearLayers();
 
             const strip = document.getElementById('route-summary-strip');
             strip.style.display = 'flex';
 
             if (!data.points || data.points.length === 0) {
-                strip.innerHTML = `<span style="color:#fbbf24;">ℹ️ Nenhum ponto de GPS registrado para <strong>${veh ? veh.name : ''}</strong> em ${date.split('-').reverse().join('/')}. Dica: clique em "🧪 Testar Rota Demo" para simular um trecho no mapa!</span>`;
+                strip.innerHTML = `<span style="color:#fbbf24;">ℹ️ Nenhum ponto de GPS registrado para <strong>${veh ? veh.name : ''}</strong> ${optionalTripId ? 'nesta viagem específica' : 'em ' + date.split('-').reverse().join('/')}.</span>`;
                 return;
             }
 
             const coords = data.points.map(p => [p.lat, p.lng]);
             L.polyline(coords, { color: '#0ea5e9', weight: 5, opacity: 0.85 }).addTo(mapLayerGroup);
 
+            const stepEvery = Math.max(1, Math.floor(data.points.length / 60));
             data.points.forEach((p, idx) => {
                 const isFirst = idx === 0;
                 const isLast = idx === data.points.length - 1;
                 const isSpeeding = (p.speed_kmh || 0) > limitKmh;
+                const isSpecial = isFirst || isLast || isSpeeding || (p.source && p.source.includes('MOBILE'));
 
-                if (isFirst || isLast || isSpeeding || p.source.includes('MOBILE')) {
+                if (isSpecial || idx % stepEvery === 0) {
                     const fill = isSpeeding ? '#ef4444' : (isFirst ? '#10b981' : (isLast ? '#f59e0b' : '#38bdf8'));
                     L.circleMarker([p.lat, p.lng], {
-                        radius: isSpeeding ? 9 : 7,
+                        radius: isSpeeding ? 9 : (isSpecial ? 7 : 4.5),
                         color: '#fff',
-                        weight: 2,
+                        weight: isSpecial ? 2 : 1,
                         fillColor: fill,
-                        fillOpacity: 1
+                        fillOpacity: isSpecial ? 1 : 0.85
                     }).bindPopup(`
                         <div style="font-family:Inter,sans-serif;">
-                            <strong>${isSpeeding ? '🚨 EXCESSO DE VELOCIDADE' : (isFirst ? '🟢 Início do Trecho' : (isLast ? '🏁 Último Ponto' : '📍 Registro'))}</strong><br>
+                            <strong>${isSpeeding ? '🚨 EXCESSO DE VELOCIDADE' : (isFirst ? '🟢 Início do Trecho' : (isLast ? '🏁 Fim do Trecho' : '📍 Ponto do Trajeto'))}</strong><br>
                             Horário: <b>${fmtDt(p.recorded_at)}</b><br>
                             Velocidade: <b style="color:${isSpeeding ? '#dc2626' : '#0f172a'};">${Math.round(p.speed_kmh || 0)} km/h</b><br>
+                            Ignição: <b>${Number(p.ignition) === 1 ? 'Ligada' : 'Desligada'}</b><br>
                             Origem: ${p.source}
                         </div>
                     `).addTo(mapLayerGroup);
                 }
             });
 
-            leafletMap.fitBounds(coords, { padding: [40, 40], maxZoom: 15 });
+            leafletMap.fitBounds(coords, { padding: [40, 40], maxZoom: 16 });
 
             const drivers = (data.matchingTrips || []).map(t => `${t.driver_name} (${t.destination})`).join(' • ') || 'Sem check-in vinculado no período';
             strip.innerHTML = `
-                <span>🚗 <strong>${veh ? veh.name : ''} (${veh ? veh.plate : ''})</strong> • Pontos GPS: <strong>${data.summary.pointsCount}</strong></span>
-                <span>⚡ Velocidade Máxima no Dia: <strong style="color:${data.summary.maxSpeedKmh > limitKmh ? '#f87171' : '#34d399'};">${data.summary.maxSpeedKmh} km/h</strong> (Limite: ${limitKmh} km/h)</span>
+                <span>🚗 <strong>${veh ? veh.name : ''} (${veh ? veh.plate : ''})</strong>${optionalTripId ? ` • <span class="badge b-blue">Viagem #${optionalTripId}</span>` : ''} • Pontos GPS: <strong>${data.summary.pointsCount}</strong></span>
+                <span>⚡ Velocidade Máxima: <strong style="color:${data.summary.maxSpeedKmh > limitKmh ? '#f87171' : '#34d399'};">${data.summary.maxSpeedKmh} km/h</strong> (Limite: ${limitKmh} km/h)</span>
                 <span>👤 Condutor(es): <strong>${drivers}</strong></span>
             `;
+        }
+
+        async function viewTripRouteOnMap(tripId) {
+            const cmpModal = document.getElementById('modal-trip-compare');
+            if (cmpModal) cmpModal.style.display = 'none';
+            window._skipAutoMapReset = true;
+            switchTab('map');
+            window._skipAutoMapReset = false;
+            setTimeout(async () => {
+                initMapIfNeeded();
+                leafletMap.invalidateSize();
+                await loadRouteOnMap(tripId);
+            }, 90);
         }
 
         async function simulateRouteDemo() {
@@ -2135,9 +2163,14 @@
                         </td>
                         <td>${dmgBadge}</td>
                         <td>
-                            <button type="button" class="btn btn-primary" style="padding:6px 11px;font-size:0.74rem;" onclick="openTripCompareModal(${t.id})">
-                                📸 Antes x Depois
-                            </button>
+                            <div style="display:flex;flex-direction:column;gap:5px;">
+                                <button type="button" class="btn btn-primary" style="padding:6px 11px;font-size:0.74rem;" onclick="openTripCompareModal(${t.id})">
+                                    📸 Antes x Depois
+                                </button>
+                                <button type="button" class="btn" style="padding:5px 11px;font-size:0.73rem;border-color:rgba(56,189,248,0.45);color:#7dd3fc;" onclick="viewTripRouteOnMap(${t.id})">
+                                    🛣️ Ver Trajeto 4G
+                                </button>
+                            </div>
                         </td>
                     </tr>
                 `;
