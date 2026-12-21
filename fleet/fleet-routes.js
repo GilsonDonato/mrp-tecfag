@@ -1327,6 +1327,27 @@ module.exports = function registerFleetModule({
                 await fRun(`INSERT OR IGNORE INTO fleet_settings (key, value) VALUES (?, ?)`, [k, val]);
             }
 
+            // Garante que a posição "ao vivo" de cada veículo reflita sempre o ponto cronologicamente mais recente
+            // (caso algum pacote antigo de descarga de memória offline tenha chegado fora de ordem)
+            const allVehsForSync = await fAll('SELECT id, last_telemetry_at FROM fleet_vehicles WHERE active = 1');
+            for (const vSync of allVehsForSync) {
+                const newestPt = await fGet(
+                    `SELECT lat, lng, speed_kmh, ignition, recorded_at
+                     FROM fleet_telemetry_points
+                     WHERE vehicle_id = ? AND source LIKE 'TRACKER_%'
+                     ORDER BY recorded_at DESC LIMIT 1`,
+                    [vSync.id]
+                );
+                if (newestPt && (!vSync.last_telemetry_at || newestPt.recorded_at > vSync.last_telemetry_at)) {
+                    await fRun(
+                        `UPDATE fleet_vehicles
+                         SET last_lat = ?, last_lng = ?, last_speed_kmh = ?, last_ignition = ?, last_telemetry_at = ?
+                         WHERE id = ?`,
+                        [newestPt.lat, newestPt.lng, newestPt.speed_kmh, newestPt.ignition, newestPt.recorded_at, vSync.id]
+                    );
+                }
+            }
+
             // Limpeza única e idempotente dos 2 registros de teste iniciais ("teste" — Pirassununga e Juiz de Fora)
             const cleanedFlag = await fGet("SELECT value FROM fleet_settings WHERE key = 'cleanup_gilson_tests_20261215'");
             if (!cleanedFlag) {
@@ -5054,13 +5075,21 @@ module.exports = function registerFleetModule({
             if (!isNaN(d.getTime())) recordedAt = d.toISOString();
         }
 
+        const isOutOfOrderHistorical = Boolean(
+            veh.last_telemetry_at &&
+            (new Date(recordedAt).getTime() < new Date(veh.last_telemetry_at).getTime() - 5000)
+        );
+        const isStaleBufferPacket = (Date.now() - new Date(recordedAt).getTime()) > 20 * 60 * 1000;
+
         if (!hasValidCoords) {
-            const ignHeartbeat = ignRaw === undefined ? veh.last_ignition : (ignRaw ? 1 : 0);
-            await fRun(
-                `UPDATE fleet_vehicles SET last_speed_kmh = 0, last_ignition = ?, last_dout1 = ?, last_telemetry_at = ?, updated_at = ? WHERE id = ?`,
-                [ignHeartbeat, nextDout1, recordedAt, new Date().toISOString(), veh.id]
-            );
-            return { ok: true, heartbeat_only: true, vehicle_id: veh.id, plate: veh.plate };
+            if (!isOutOfOrderHistorical) {
+                const ignHeartbeat = ignRaw === undefined ? veh.last_ignition : (ignRaw ? 1 : 0);
+                await fRun(
+                    `UPDATE fleet_vehicles SET last_speed_kmh = 0, last_ignition = ?, last_dout1 = ?, last_telemetry_at = ?, updated_at = ? WHERE id = ?`,
+                    [ignHeartbeat, nextDout1, recordedAt, new Date().toISOString(), veh.id]
+                );
+            }
+            return { ok: true, heartbeat_only: true, out_of_order: isOutOfOrderHistorical, vehicle_id: veh.id, plate: veh.plate };
         }
 
         // No Traccar position.speed vem em nós (knots); no Flespi/J16 vem em km/h
@@ -5080,7 +5109,7 @@ module.exports = function registerFleetModule({
 
         // Filtro anti-inchaço: se o carro está parado com ignição desligada no mesmo ponto (< 20m) em menos de 30 min, só atualiza o heartbeat!
         let shouldInsertPoint = true;
-        if (speedKmh < 2 && ignition === 0 && veh.last_ignition === 0 && veh.last_lat && veh.last_lng && veh.last_telemetry_at) {
+        if (!isOutOfOrderHistorical && speedKmh < 2 && ignition === 0 && veh.last_ignition === 0 && veh.last_lat && veh.last_lng && veh.last_telemetry_at) {
             const dist = haversineMeters(veh.last_lat, veh.last_lng, lat, lng);
             const ageMs = Date.now() - new Date(veh.last_telemetry_at).getTime();
             if (dist !== null && dist < 20 && ageMs < 30 * 60 * 1000) {
@@ -5088,12 +5117,16 @@ module.exports = function registerFleetModule({
             }
         }
 
-        await fRun(
-            `UPDATE fleet_vehicles SET
-                last_lat = ?, last_lng = ?, last_speed_kmh = ?, last_ignition = ?, last_dout1 = ?, last_telemetry_at = ?, updated_at = ?
-             WHERE id = ?`,
-            [lat, lng, speedKmh, ignition, nextDout1, recordedAt, new Date().toISOString(), veh.id]
-        );
+        // Só atualiza a posição "Ao Vivo" do veículo se o pacote for mais recente que o último recebido
+        // (evita que descarga FIFO de memória offline antiga volte o pino do carro para horas/dias atrás)
+        if (!isOutOfOrderHistorical) {
+            await fRun(
+                `UPDATE fleet_vehicles SET
+                    last_lat = ?, last_lng = ?, last_speed_kmh = ?, last_ignition = ?, last_dout1 = ?, last_telemetry_at = ?, updated_at = ?
+                 WHERE id = ?`,
+                [lat, lng, speedKmh, ignition, nextDout1, recordedAt, new Date().toISOString(), veh.id]
+            );
+        }
 
         if (shouldInsertPoint) {
             await fRun(
@@ -5101,7 +5134,7 @@ module.exports = function registerFleetModule({
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     veh.id,
-                    veh.current_trip_id || null,
+                    (!isOutOfOrderHistorical && !isStaleBufferPacket) ? (veh.current_trip_id || null) : null,
                     recordedAt,
                     lat,
                     lng,
@@ -5112,6 +5145,11 @@ module.exports = function registerFleetModule({
                     speedKmh > (veh.speed_limit_kmh || 110) ? 'SPEEDING' : 'POSITION'
                 ]
             );
+        }
+
+        // Se for pacote antigo de descarga de buffer offline (> 20 min ou fora de ordem), não dispara alertas de estado atual
+        if (isOutOfOrderHistorical || isStaleBufferPacket) {
+            return { ok: true, historical_buffer: true, vehicle_id: veh.id, plate: veh.plate };
         }
 
         // Atualizar velocidade máxima da viagem ativa e gerar alerta de excesso de velocidade
