@@ -7510,6 +7510,7 @@
                             <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-secondary);">Condição de Pagamento (Regra Fornecedor)</label>
                             <select id="sc-order-payment-terms" class="form-control" style="padding: 9px 12px; font-size: 0.85rem;">
                                 <option value="120_DAYS_BL">120 dias direto após embarque/B/L (100%)</option>
+                                <option value="25_25_30_20_BL">25% Sinal Proforma + 25% B/L + 30% (60d B/L) + 20% (90d B/L)</option>
                                 <option value="30_70_90D_BL">30% Sinal Proforma + 70% em 90 dias após B/L</option>
                                 <option value="30_70_BL_COPY">30% Sinal Proforma + 70% contra cópia do B/L</option>
                                 <option value="100_ADVANCE">100% Antecipado na Proforma</option>
@@ -8082,6 +8083,9 @@
                         ⚡ Presets Rápidos de Mercado:
                     </div>
                     <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-secondary" onclick="applyPaymentPreset25_25_30_20()" style="padding: 4px 10px; font-size: 0.74rem; font-weight: 800; border-color: rgba(168, 85, 247, 0.65); color: #d8b4fe; background: rgba(168, 85, 247, 0.16);">
+                            🤝 Brother Projetos: 25% Ent. + 25% B/L + 30% (60d) + 20% (90d)
+                        </button>
                         <button type="button" class="btn btn-secondary" onclick="applyPaymentPreset25_50_25()" style="padding: 4px 10px; font-size: 0.74rem; font-weight: 700; border-color: rgba(52, 211, 153, 0.5); color: #34d399; background: rgba(52, 211, 153, 0.1);">
                             ⭐ 25% Ent. + 50% B/L + 25% (90d B/L)
                         </button>
@@ -8364,9 +8368,10 @@
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
                         <div class="form-group">
-                            <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-secondary);">Condição Padrão de Pagamento</label>
+                            <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-secondary);">Condição Padrão — Estoque</label>
                             <select id="sc-supp-payment-terms" class="form-control" style="padding: 8px; font-size: 0.85rem;">
                                 <option value="120_DAYS_BL">120 dias direto após embarque/B/L (100%)</option>
+                                <option value="25_25_30_20_BL">25% Sinal Proforma + 25% B/L + 30% (60d B/L) + 20% (90d B/L)</option>
                                 <option value="30_70_90D_BL">30% Sinal Proforma + 70% em 90 dias após B/L</option>
                                 <option value="30_70_BL_COPY">30% Sinal Proforma + 70% contra cópia do B/L</option>
                                 <option value="100_ADVANCE">100% Antecipado na Proforma</option>
@@ -8374,6 +8379,20 @@
                             </select>
                         </div>
                         <div class="form-group">
+                            <label style="font-size: 0.72rem; font-weight: 700; color: #d8b4fe;">🎯 Condição Padrão — Projetos</label>
+                            <select id="sc-supp-project-payment-terms" class="form-control" style="padding: 8px; font-size: 0.85rem; border-color: rgba(168, 85, 247, 0.4);">
+                                <option value="">Usar mesma condição de Estoque</option>
+                                <option value="25_25_30_20_BL">25% Sinal Proforma + 25% B/L + 30% (60d B/L) + 20% (90d B/L)</option>
+                                <option value="30_70_90D_BL">30% Sinal Proforma + 70% em 90 dias após B/L</option>
+                                <option value="30_70_BL_COPY">30% Sinal Proforma + 70% contra cópia do B/L</option>
+                                <option value="120_DAYS_BL">120 dias direto após embarque/B/L (100%)</option>
+                                <option value="100_ADVANCE">100% Antecipado na Proforma</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px;">
+                        <div class="form-group" style="margin-bottom: 0;">
                             <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-secondary);">Moeda de Negociação</label>
                             <select id="sc-supp-currency" class="form-control" style="padding: 8px; font-size: 0.85rem;">
                                 <option value="USD" selected>USD ($)</option>
@@ -32737,9 +32756,16 @@ function renderKanban() {
                 const headers = { 'Content-Type': 'application/json' };
                 if (token) headers['Authorization'] = 'Bearer ' + token;
 
+                const ordObj = (supplyChainState.orders || []).find(o => String(o.id) === String(orderId));
+                const suppObj = ordObj ? (supplyChainState.suppliers || []).find(s => String(s.id) === String(ordObj.supplier_id)) : null;
+                const isPrjOrd = Boolean(ordObj && (ordObj.project_code || ordObj.is_project || (Array.isArray(ordObj.items) && ordObj.items.some(it => it && it.project_code))));
+                const defaultAdvancePayload = (isPrjOrd && suppObj && suppObj.project_payment_terms_type === '25_25_30_20_BL')
+                    ? { payment_terms_type: '25_25_30_20_BL', payment_terms_desc: '25% Sinal Proforma + 25% B/L + 30% (60d B/L) + 20% (90d B/L)' }
+                    : { payment_terms_type: '30_70_BL_COPY', payment_terms_desc: '30% Sinal na Proforma e 70% contra cópia do B/L' };
+
                 const payload = isCredit
                     ? { payment_terms_type: '120_DAYS_BL', payment_terms_desc: '100% a Prazo direto sem adiantamento (Produção liberada)' }
-                    : { payment_terms_type: '30_70_BL_COPY', payment_terms_desc: '30% Sinal na Proforma e 70% contra cópia do B/L' };
+                    : defaultAdvancePayload;
 
                 const res = await fetch(`/api/supply-chain/orders/${orderId}`, {
                     method: 'PUT',
@@ -33646,6 +33672,27 @@ function renderKanban() {
             renderSupplyChainKanban();
         }
 
+        function syncNewOrderPaymentTermsWithSupplierAndProjects() {
+            const select = document.getElementById('sc-order-supplier');
+            const termsSelect = document.getElementById('sc-order-payment-terms');
+            if (!select || !termsSelect) return;
+            const supplier = (supplyChainState.suppliers || []).find(s => s.id == select.value);
+            if (!supplier) return;
+
+            const hasProjectItem = Array.from(document.querySelectorAll('#sc-new-items-tbody .sc-input-project'))
+                .some(el => el && el.value && el.value.trim() !== '');
+
+            if (hasProjectItem && supplier.project_payment_terms_type) {
+                termsSelect.value = supplier.project_payment_terms_type;
+            } else if (supplier.payment_terms_type) {
+                termsSelect.value = supplier.payment_terms_type;
+            }
+        }
+
+        function handleOrderProjectSelectionChange() {
+            syncNewOrderPaymentTermsWithSupplierAndProjects();
+        }
+
         function handleOrderSupplierChange() {
             const select = document.getElementById('sc-order-supplier');
             if (!select) return;
@@ -33657,10 +33704,7 @@ function renderKanban() {
             }
             const supplier = (supplyChainState.suppliers || []).find(s => s.id == supplierId);
             if (supplier) {
-                const termsSelect = document.getElementById('sc-order-payment-terms');
-                if (termsSelect && supplier.payment_terms_type) {
-                    termsSelect.value = supplier.payment_terms_type;
-                }
+                syncNewOrderPaymentTermsWithSupplierAndProjects();
                 const currSelect = document.getElementById('sc-order-currency');
                 if (currSelect && supplier.currency) {
                     currSelect.value = supplier.currency;
@@ -33828,7 +33872,7 @@ function renderKanban() {
                     <input type="text" class="form-control sc-input-desc" value="${desc}" placeholder="Descrição técnica" style="padding: 6px 8px; font-size: 0.8rem;">
                 </td>
                 <td style="padding: 6px;">
-                    <select class="form-control sc-input-project" style="padding: 6px 8px; font-size: 0.76rem; background: #0f172a; border-color: rgba(56, 189, 248, 0.3); color: #f8fafc;">
+                    <select class="form-control sc-input-project" onchange="handleOrderProjectSelectionChange()" style="padding: 6px 8px; font-size: 0.76rem; background: #0f172a; border-color: rgba(56, 189, 248, 0.3); color: #f8fafc;">
                         ${projectOptions}
                     </select>
                 </td>
@@ -34852,6 +34896,69 @@ function renderKanban() {
             renderReconfigInstallmentRows();
         }
 
+        function applyPaymentPreset25_25_30_20() {
+            const order = supplyChainState.currentOrder;
+            const totalFob = parseFloat(order?.total_fob_value) || 0;
+            const todayStr = new Date().toISOString().split('T')[0];
+            const existingP1 = Array.isArray(order?.payments) && order.payments[0] ? order.payments[0] : null;
+            const p1Date = (existingP1 && existingP1.status === 'PAID' && existingP1.due_date)
+                ? existingP1.due_date.split('T')[0]
+                : (order?.invoice_date || todayStr);
+
+            let blBaseDate = order?.bl_date || order?.etd_date;
+            if (!blBaseDate) {
+                const baseInv = order?.invoice_date || p1Date;
+                const dEst = new Date(baseInv + 'T12:00:00Z');
+                if (!isNaN(dEst.getTime())) {
+                    dEst.setUTCDate(dEst.getUTCDate() + 30);
+                    blBaseDate = dEst.toISOString().split('T')[0];
+                } else {
+                    blBaseDate = todayStr;
+                }
+            }
+
+            const addUtcDays = (baseStr, days) => {
+                const d = new Date(baseStr + 'T12:00:00Z');
+                if (isNaN(d.getTime())) return '';
+                d.setUTCDate(d.getUTCDate() + days);
+                return d.toISOString().split('T')[0];
+            };
+
+            const p1Amt = Math.round(totalFob * 0.25 * 100) / 100;
+            const p2Amt = Math.round(totalFob * 0.25 * 100) / 100;
+            const p3Amt = Math.round(totalFob * 0.30 * 100) / 100;
+            const p4Amt = Math.round((totalFob - p1Amt - p2Amt - p3Amt) * 100) / 100;
+
+            currentReconfigInstallments = [
+                {
+                    percentage: 25,
+                    amount_currency: p1Amt,
+                    description: '25% Sinal na Proforma / Início Fabricação',
+                    due_date: p1Date
+                },
+                {
+                    percentage: 25,
+                    amount_currency: p2Amt,
+                    description: '25% Saldo contra cópia do B/L',
+                    due_date: blBaseDate
+                },
+                {
+                    percentage: 30,
+                    amount_currency: p3Amt,
+                    description: '30% Saldo - 60 dias após data do B/L',
+                    due_date: addUtcDays(blBaseDate, 60)
+                },
+                {
+                    percentage: 20,
+                    amount_currency: p4Amt,
+                    description: '20% Saldo - 90 dias após data do B/L',
+                    due_date: addUtcDays(blBaseDate, 90)
+                }
+            ];
+
+            renderReconfigInstallmentRows();
+        }
+
         function applyPaymentPreset25_25_50() {
             const order = supplyChainState.currentOrder;
             const totalFob = parseFloat(order?.total_fob_value) || 0;
@@ -35032,7 +35139,9 @@ function renderKanban() {
 
             // Montar termo descritivo legível
             let termsDesc = '';
-            if (installments.length === 3 && installments[0].percentage === 25 && installments[1].percentage === 25 && installments[2].percentage === 50) {
+            if (installments.length === 4 && installments[0].percentage === 25 && installments[1].percentage === 25 && installments[2].percentage === 30 && installments[3].percentage === 20) {
+                termsDesc = '25% Sinal Proforma + 25% B/L + 30% (60d B/L) + 20% (90d B/L)';
+            } else if (installments.length === 3 && installments[0].percentage === 25 && installments[1].percentage === 25 && installments[2].percentage === 50) {
                 termsDesc = '25% Sinal / 25% B/L / 50% (90d B/L)';
             } else if (installments.length === 3 && installments[0].percentage === 25 && installments[1].percentage === 50 && installments[2].percentage === 25) {
                 termsDesc = '25% Sinal / 50% B/L / 25% (90d B/L)';
@@ -36601,6 +36710,7 @@ function renderKanban() {
 
             const termsLabels = {
                 '120_DAYS_BL': '120 dias direto após embarque/B/L (100%)',
+                '25_25_30_20_BL': '25% Sinal + 25% B/L + 30% (60d B/L) + 20% (90d B/L)',
                 '30_70_90D_BL': '30% Sinal + 70% em 90 dias após B/L',
                 '30_70_BL_COPY': '30% Sinal + 70% contra cópia do B/L',
                 '100_ADVANCE': '100% Antecipado na Proforma',
@@ -36620,6 +36730,8 @@ function renderKanban() {
                     gap: 12px;
                 `;
 
+                const hasDistinctProjectTerms = Boolean(s.project_payment_terms_type && s.project_payment_terms_type !== s.payment_terms_type);
+
                 card.innerHTML = `
                     <div>
                         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
@@ -36631,8 +36743,14 @@ function renderKanban() {
                         <div style="font-size: 0.74rem; color: #94a3b8; margin-top: 4px;">📍 ${s.country || 'China'}</div>
 
                         <div style="margin-top: 10px; background: rgba(0,0,0,0.2); padding: 8px; border-radius: 6px;">
-                            <div style="font-size: 0.72rem; color: #f59e0b; font-weight: bold;">Regra de Pagamento:</div>
+                            <div style="font-size: 0.72rem; color: #f59e0b; font-weight: bold;">${hasDistinctProjectTerms ? '📦 Regra Pagamento (Estoque):' : 'Regra de Pagamento:'}</div>
                             <div style="font-size: 0.78rem; color: #f8fafc; margin-top: 2px;">${termsLabels[s.payment_terms_type] || s.payment_terms_type}</div>
+                            ${hasDistinctProjectTerms ? `
+                                <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(168, 85, 247, 0.35);">
+                                    <div style="font-size: 0.72rem; color: #d8b4fe; font-weight: bold;">🎯 Regra Pagamento (Projetos):</div>
+                                    <div style="font-size: 0.78rem; color: #f3e8ff; margin-top: 2px;">${termsLabels[s.project_payment_terms_type] || s.project_payment_terms_type}</div>
+                                </div>
+                            ` : ''}
                         </div>
 
                         <div style="margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.72rem; color: #cbd5e1;">
@@ -36677,6 +36795,7 @@ function renderKanban() {
                 setVal('sc-supp-country', s.country);
                 setVal('sc-supp-currency', s.currency);
                 setVal('sc-supp-payment-terms', s.payment_terms_type);
+                setVal('sc-supp-project-payment-terms', s.project_payment_terms_type || '');
                 setVal('sc-supp-lead-fab', s.lead_time_fabrication_days);
                 setVal('sc-supp-lead-sea', s.lead_time_sea_days);
                 setVal('sc-supp-lead-port', s.lead_time_port_days);
@@ -36690,6 +36809,7 @@ function renderKanban() {
                 setVal('sc-supp-country', 'China');
                 setVal('sc-supp-currency', 'USD');
                 setVal('sc-supp-payment-terms', '120_DAYS_BL');
+                setVal('sc-supp-project-payment-terms', '');
                 setVal('sc-supp-lead-fab', 40);
                 setVal('sc-supp-lead-sea', 35);
                 setVal('sc-supp-lead-port', 15);
@@ -36714,6 +36834,7 @@ function renderKanban() {
                 country: document.getElementById('sc-supp-country')?.value.trim(),
                 currency: document.getElementById('sc-supp-currency')?.value,
                 payment_terms_type: document.getElementById('sc-supp-payment-terms')?.value,
+                project_payment_terms_type: document.getElementById('sc-supp-project-payment-terms')?.value || null,
                 lead_time_fabrication_days: parseInt(document.getElementById('sc-supp-lead-fab')?.value) || 40,
                 lead_time_sea_days: parseInt(document.getElementById('sc-supp-lead-sea')?.value) || 35,
                 lead_time_port_days: parseInt(document.getElementById('sc-supp-lead-port')?.value) || 15,

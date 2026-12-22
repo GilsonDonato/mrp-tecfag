@@ -561,6 +561,8 @@ db.run("UPDATE projects SET import_stage = NULL WHERE (fase IS NULL OR fase <= 2
             lead_time_warehouse_days INTEGER DEFAULT 3,
             payment_terms_type TEXT DEFAULT '120_DAYS_BL',
             payment_terms_desc TEXT,
+            project_payment_terms_type TEXT,
+            project_payment_terms_desc TEXT,
             contact_person TEXT,
             contact_email TEXT,
             contact_phone TEXT,
@@ -568,7 +570,11 @@ db.run("UPDATE projects SET import_stage = NULL WHERE (fase IS NULL OR fase <= 2
             created_at TEXT NOT NULL
         )`, (err) => {
             if (!err) {
-                seedDefaultStockSuppliers();
+                db.run("ALTER TABLE stock_suppliers ADD COLUMN project_payment_terms_type TEXT", () => {
+                    db.run("ALTER TABLE stock_suppliers ADD COLUMN project_payment_terms_desc TEXT", () => {
+                        seedDefaultStockSuppliers();
+                    });
+                });
             }
         });
 
@@ -1334,24 +1340,38 @@ async function resolveOrMaterializeStockOrder(orderId, user = 'Sistema') {
                 finalPo = `${poBase}-${Date.now().toString().slice(-4)}`;
             }
 
+            const rawSuppName = p.import_supplier || p.supplier || 'Fornecedor Internacional';
+            const matchedSupp = await findMatchingStockSupplier(rawSuppName);
+            const effTermsType = matchedSupp
+                ? (matchedSupp.project_payment_terms_type || matchedSupp.payment_terms_type || null)
+                : null;
+            const effTermsDesc = matchedSupp
+                ? ((matchedSupp.project_payment_terms_type ? matchedSupp.project_payment_terms_desc : matchedSupp.payment_terms_desc) || getPaymentTermsDefaultDesc(effTermsType))
+                : null;
+
             const insertRes = await dbRun(
                 `INSERT INTO stock_orders (
-                    po_number, supplier_name, stage, project_code, client_name,
-                    invoice_number, currency, total_fob_value,
+                    po_number, supplier_id, supplier_name, stage, project_code, client_name,
+                    invoice_number, invoice_date, currency, total_fob_value,
+                    payment_terms_type, payment_terms_desc,
                     container_id, vessel_name, bl_number, bl_date,
                     etd_date, eta_port_date, eta_warehouse_date, actual_arrival_date,
                     transport_mode, courier_service, tracking_number,
                     created_by, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     finalPo,
-                    p.import_supplier || p.supplier || 'Fornecedor Internacional',
+                    matchedSupp ? matchedSupp.id : null,
+                    matchedSupp ? matchedSupp.name : rawSuppName,
                     canonStage,
                     p.code,
                     p.client || null,
                     p.import_invoice_number || `PI-${p.code.replace(/^PRJTEC0+/, 'PRJ')}`,
+                    p.import_invoice_date || null,
                     p.import_currency || 'USD',
                     fobVal,
+                    effTermsType,
+                    effTermsDesc,
                     p.import_container_id || null,
                     p.import_vessel_name || null,
                     p.import_bl_number || null,
@@ -1375,6 +1395,10 @@ async function resolveOrMaterializeStockOrder(orderId, user = 'Sistema') {
                     `INSERT INTO stock_order_items (order_id, sku, description, qty_ordered, unit_price_fob, total_price_fob, project_code, client_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
                     [newOrderId, p.sku || 'MAQ-PROJETO', p.project_name || p.sku || 'Equipamento do Projeto', 1, fobVal, fobVal, p.code, p.client || null]
                 );
+            }
+
+            if (fobVal > 0 && effTermsType) {
+                await refreshOrderPaymentDates(newOrderId);
             }
 
             // Garante que o projeto tenha import_stage ativo e flags limpas
@@ -1720,7 +1744,9 @@ function seedDefaultStockSuppliers() {
             lead_time_warehouse_days: 3,
             payment_terms_type: '120_DAYS_BL',
             payment_terms_desc: '100% em 120 dias direto após embarque/B/L',
-            contact_person: 'Michael Zhang',
+            project_payment_terms_type: '25_25_30_20_BL',
+            project_payment_terms_desc: '25% Sinal Proforma + 25% B/L + 30% (60d B/L) + 20% (90d B/L)',
+            contact_person: 'Jacky',
             notes: 'Seladoras de pedal, vácuo e arqueadoras'
         },
         {
@@ -1809,10 +1835,12 @@ function seedDefaultStockSuppliers() {
                 db.run(`INSERT INTO stock_suppliers (
                     name, country, currency, lead_time_fabrication_days, lead_time_sea_days,
                     lead_time_port_days, lead_time_warehouse_days, payment_terms_type, payment_terms_desc,
+                    project_payment_terms_type, project_payment_terms_desc,
                     contact_person, notes, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
                     s.name, s.country, s.currency, s.lead_time_fabrication_days, s.lead_time_sea_days,
                     s.lead_time_port_days, s.lead_time_warehouse_days, s.payment_terms_type, s.payment_terms_desc,
+                    s.project_payment_terms_type || null, s.project_payment_terms_desc || null,
                     s.contact_person, s.notes, new Date().toISOString()
                 ]);
             }
@@ -1824,6 +1852,7 @@ function seedDefaultStockSuppliers() {
     setTimeout(autoFixInvoiceBIT26_0404W, 4000);
     setTimeout(autoHealCustomPaymentInstallments, 4500);
     setTimeout(autoFixInvoiceBIT26_1004W3, 5000);
+    setTimeout(migrateBrotherProjectPaymentTermsV1, 5500);
     setTimeout(autoFixInvoiceBIT26_0606W, 6000);
     setTimeout(autoFixInvoiceBIT26_0616W, 8000);
     setTimeout(autoFixInvoiceHL26CP009098, 10000);
@@ -1995,11 +2024,12 @@ async function autoRelinkOrphanedEadiClearanceItems() {
     }
 }
 
-// Rotina de auto-cura para restaurar ordens com parcelamento customizado 25/25/50 (ex: PRJ052)
+// Rotina de auto-cura para restaurar ordens com parcelamento customizado 25/25/50
 async function autoHealCustomPaymentInstallments() {
     try {
-        const customOrders = await dbAll("SELECT * FROM stock_orders WHERE payment_terms_desc LIKE '%25% / 25% / 50%' OR po_number LIKE '%PRJ052%'");
+        const customOrders = await dbAll("SELECT * FROM stock_orders WHERE payment_terms_type != '25_25_30_20_BL' AND payment_terms_desc LIKE '%25% / 25% / 50%'");
         for (const ord of customOrders) {
+            if (ord.payment_terms_type === '25_25_30_20_BL') continue;
             const pays = await dbAll("SELECT * FROM stock_order_payments WHERE order_id = ? ORDER BY installment_number ASC", [ord.id]);
             if (pays.length === 3 && parseFloat(pays[1].percentage) === 25 && parseFloat(pays[2].percentage) === 50) {
                 const total = parseFloat(ord.total_fob_value) || 8800;
@@ -2019,6 +2049,186 @@ async function autoHealCustomPaymentInstallments() {
         }
     } catch (e) {
         console.error('[AUTO-HEAL PAYMENTS ERROR]', e.message);
+    }
+}
+
+// Configura a condição oficial de projetos da Brother (25% Proforma + 25% B/L + 30% 60d B/L + 20% 90d B/L)
+// mantendo compras de estoque Brother em 120_DAYS_BL, e reajusta de forma única os projetos Brother ativos preservando pagamentos feitos.
+async function migrateBrotherProjectPaymentTermsV1() {
+    try {
+        const brother = await dbGet("SELECT * FROM stock_suppliers WHERE LOWER(name) LIKE '%brother%' ORDER BY id ASC LIMIT 1");
+        if (!brother) return;
+
+        const targetTermsType = '25_25_30_20_BL';
+        const targetTermsDesc = '25% Sinal Proforma + 25% B/L + 30% (60d B/L) + 20% (90d B/L)';
+
+        // 1. Garantir que Brother tenha a regra padrão de PROJETOS preenchida sem alterar a regra de ESTOQUE (120_DAYS_BL)
+        if (!brother.project_payment_terms_type) {
+            await dbRun(
+                `UPDATE stock_suppliers SET project_payment_terms_type = ?, project_payment_terms_desc = ? WHERE id = ?`,
+                [targetTermsType, targetTermsDesc, brother.id]
+            );
+            console.log(`[BROTHER PROJECT TERMS] ✅ Fornecedor "${brother.name}" configurado: Estoque=${brother.payment_terms_type} | Projetos=${targetTermsType}`);
+        }
+
+        // 2. Migração única (travada via system_migrations) para reajustar os cards de PROJETOS da Brother existentes
+        const migrationKey = 'brother_project_terms_25_25_30_20_v1';
+        const alreadyApplied = await dbGet('SELECT name FROM system_migrations WHERE name = ?', [migrationKey]);
+        if (alreadyApplied) return;
+
+        const addDaysUtc = (dateStr, days) => {
+            let d = new Date((dateStr || '2026-11-02') + 'T12:00:00Z');
+            if (isNaN(d.getTime())) d = new Date();
+            d.setUTCDate(d.getUTCDate() + days);
+            return d.toISOString().split('T')[0];
+        };
+
+        const brotherProjectOrders = await dbAll(`
+            SELECT * FROM stock_orders
+            WHERE (supplier_id = ? OR LOWER(supplier_name) LIKE '%brother%')
+              AND project_code IS NOT NULL AND TRIM(project_code) != ''
+              AND stage != 'CANCELADO'
+            ORDER BY id ASC
+        `, [brother.id]);
+
+        const now = new Date().toISOString();
+        let migratedCount = 0;
+
+        for (const ord of brotherProjectOrders) {
+            const existingPays = await dbAll('SELECT * FROM stock_order_payments WHERE order_id = ? ORDER BY installment_number ASC', [ord.id]);
+            const paySum = existingPays.reduce((acc, p) => acc + (parseFloat(p.amount_currency) || 0), 0);
+
+            let effectiveFob = parseFloat(ord.total_fob_value) || 0;
+            let effectiveInvDate = ord.invoice_date;
+            let effectiveInvNum = ord.invoice_number;
+            let effectiveSuppName = ord.supplier_name;
+
+            // Saneamento pontual de PO-PRJTEC000000022 (Proforma Brother BIT26-1024W - MG Corporate - US$ 40.650,00)
+            if (ord.po_number === 'PO-PRJTEC000000022' && effectiveFob < 1000 && Math.abs(paySum - 40650) < 5) {
+                effectiveFob = 40650.00;
+                effectiveInvNum = (!effectiveInvNum || effectiveInvNum.startsWith('PI-PRJ')) ? 'BIT26-1024W' : effectiveInvNum;
+                effectiveInvDate = effectiveInvDate || '2026-10-26';
+                effectiveSuppName = brother.name;
+            } else if ((!effectiveSuppName || effectiveSuppName === 'Fornecedor Internacional') && ord.supplier_id === brother.id) {
+                effectiveSuppName = brother.name;
+            }
+
+            if (!effectiveInvDate && ord.project_code) {
+                const prj = await dbGet('SELECT import_invoice_date, import_total_fob_value FROM projects WHERE code = ?', [ord.project_code]);
+                if (prj && prj.import_invoice_date) {
+                    effectiveInvDate = prj.import_invoice_date;
+                }
+                if (!(effectiveFob > 0) && prj && parseFloat(prj.import_total_fob_value) > 0) {
+                    effectiveFob = parseFloat(prj.import_total_fob_value);
+                }
+            }
+            if (!effectiveInvDate) effectiveInvDate = '2026-11-02';
+            if (!(effectiveFob > 0) && paySum > 0) effectiveFob = paySum;
+
+            // Segurança: nunca sobrescrever se alguma parcela além da #1 já estiver PAGA ou com SWIFT
+            const hasLaterPaid = existingPays.slice(1).some(p => p.status === 'PAID' || !!p.swift_file_path);
+            if (hasLaterPaid) {
+                console.warn(`[BROTHER PROJECT TERMS] Ordem #${ord.id} (${ord.po_number}) possui parcelas #2+ já pagas; pulando redivisão.`);
+                continue;
+            }
+
+            const currency = ord.currency || 'USD';
+            const p1Amt = Math.round(effectiveFob * 0.25 * 100) / 100;
+            const p2Amt = Math.round(effectiveFob * 0.25 * 100) / 100;
+            const p3Amt = Math.round(effectiveFob * 0.30 * 100) / 100;
+            const p4Amt = Math.round((effectiveFob - p1Amt - p2Amt - p3Amt) * 100) / 100;
+
+            const blBase = ord.bl_date || ord.etd_date || ord.fabrication_end_date ||
+                (existingPays[1] && existingPays[1].due_date ? existingPays[1].due_date.split('T')[0] : null) ||
+                addDaysUtc(effectiveInvDate, 30);
+
+            const p2Due = blBase;
+            const p3Due = addDaysUtc(blBase, 60);
+            const p4Due = addDaysUtc(blBase, 90);
+
+            const oldP1 = existingPays[0] || null;
+            if (oldP1) {
+                // Atualiza a Parcela #1 IN-PLACE para preservar integralmente ID, status PAID, data de pagamento, SWIFT, câmbio e notas
+                await dbRun(`
+                    UPDATE stock_order_payments
+                    SET installment_number = 1,
+                        description = '25% Sinal na Proforma / Início Fabricação',
+                        percentage = 25,
+                        amount_currency = ?,
+                        currency = ?
+                    WHERE id = ?
+                `, [p1Amt, currency, oldP1.id]);
+
+                await dbRun('DELETE FROM stock_order_payments WHERE order_id = ? AND id != ?', [ord.id, oldP1.id]);
+            } else {
+                const isPrj30Paid = ord.project_code === 'PRJTEC000000030' || ord.po_number === 'PO-PRJTEC000000030';
+                await dbRun(`
+                    INSERT INTO stock_order_payments (
+                        order_id, installment_number, description, percentage, amount_currency, currency,
+                        due_date, status, payment_date, created_at
+                    ) VALUES (?, 1, '25% Sinal na Proforma / Início Fabricação', 25, ?, ?, ?, ?, ?, ?)
+                `, [
+                    ord.id,
+                    p1Amt,
+                    currency,
+                    effectiveInvDate,
+                    isPrj30Paid ? 'PAID' : 'PENDING',
+                    isPrj30Paid ? '2026-11-03' : null,
+                    now
+                ]);
+            }
+
+            const pendingInstallments = [
+                { num: 2, pct: 25, amt: p2Amt, due: p2Due, desc: '25% Saldo contra cópia do B/L' },
+                { num: 3, pct: 30, amt: p3Amt, due: p3Due, desc: '30% Saldo - 60 dias após data do B/L' },
+                { num: 4, pct: 20, amt: p4Amt, due: p4Due, desc: '20% Saldo - 90 dias após data do B/L' }
+            ];
+            for (const inst of pendingInstallments) {
+                await dbRun(`
+                    INSERT INTO stock_order_payments (
+                        order_id, installment_number, description, percentage, amount_currency, currency,
+                        due_date, status, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)
+                `, [ord.id, inst.num, inst.desc, inst.pct, inst.amt, currency, inst.due, now]);
+            }
+
+            await dbRun(`
+                UPDATE stock_orders
+                SET supplier_id = ?,
+                    supplier_name = ?,
+                    invoice_number = ?,
+                    invoice_date = ?,
+                    total_fob_value = ?,
+                    payment_terms_type = ?,
+                    payment_terms_desc = ?,
+                    updated_at = ?
+                WHERE id = ?
+            `, [
+                brother.id,
+                effectiveSuppName,
+                effectiveInvNum,
+                effectiveInvDate,
+                effectiveFob,
+                targetTermsType,
+                targetTermsDesc,
+                now,
+                ord.id
+            ]);
+
+            migratedCount++;
+            console.log(`[BROTHER PROJECT TERMS] ✅ Ordem #${ord.id} (${ord.po_number} / ${effectiveInvNum}) reajustada para 25/25/30(60d)/20(90d) | FOB: $${effectiveFob}`);
+        }
+
+        await dbRun('INSERT OR IGNORE INTO system_migrations (name, applied_at) VALUES (?, ?)', [migrationKey, now]);
+        if (migratedCount > 0) {
+            await dbRun(`INSERT INTO logs (timestamp, color, text) VALUES (?, ?, ?)`, [
+                now,
+                '#a855f7',
+                `<strong>[ACORDO BROTHER PROJETOS]</strong> ${migratedCount} cards de projetos da <strong>${brother.name}</strong> reajustados para a condição oficial <strong>25% Proforma + 25% B/L + 30% (60d B/L) + 20% (90d B/L)</strong> (preservando sinais já pagos e mantendo containers de estoque em 120d B/L).`
+            ]);
+        }
+    } catch (err) {
+        console.error('[BROTHER PROJECT TERMS MIGRATION ERROR]', err.message);
     }
 }
 
@@ -2567,23 +2777,114 @@ function calculateOrderDates(orderData, supplier) {
     };
 }
 
+function getPaymentTermsDefaultDesc(termsType) {
+    switch (termsType) {
+        case '25_25_30_20_BL':
+            return '25% Sinal Proforma + 25% B/L + 30% (60d B/L) + 20% (90d B/L)';
+        case '120_DAYS_BL':
+            return '100% em 120 dias direto após embarque/B/L';
+        case '30_70_90D_BL':
+            return '30% Sinal na Proforma e 70% em 90 dias após B/L';
+        case '30_70_BL_COPY':
+            return '30% Sinal na Proforma e 70% contra cópia do B/L';
+        case '100_ADVANCE':
+            return '100% Antecipado na Proforma Invoice';
+        default:
+            return '';
+    }
+}
+
+async function findMatchingStockSupplier(rawSupplierName) {
+    if (!rawSupplierName || typeof rawSupplierName !== 'string') return null;
+    const clean = rawSupplierName.trim().toLowerCase();
+    if (!clean || clean === 'fornecedor internacional') return null;
+    const suppliers = await dbAll('SELECT * FROM stock_suppliers');
+    for (const s of (suppliers || [])) {
+        const sName = (s.name || '').trim().toLowerCase();
+        if (sName && (sName === clean || sName.includes(clean) || clean.includes(sName))) {
+            return s;
+        }
+        if (s.aliases) {
+            const aliasTokens = String(s.aliases).split('|').map(a => a.trim().toLowerCase()).filter(a => a.length >= 3);
+            if (aliasTokens.some(alias => clean === alias || (alias.length >= 5 && clean.includes(alias)))) {
+                return s;
+            }
+        }
+    }
+    return null;
+}
+
 function calculatePaymentInstallments(order, supplier) {
-    const paymentTerms = order.payment_terms_type || (supplier ? supplier.payment_terms_type : '120_DAYS_BL');
+    const isProjectOrder = Boolean(
+        order.project_code ||
+        order.is_project ||
+        (Array.isArray(order.items) && order.items.some(it => it && it.project_code))
+    );
+    const defaultSuppTerms = supplier
+        ? ((isProjectOrder && supplier.project_payment_terms_type) ? supplier.project_payment_terms_type : supplier.payment_terms_type)
+        : '120_DAYS_BL';
+    const paymentTerms = order.payment_terms_type || defaultSuppTerms || '120_DAYS_BL';
     const total = parseFloat(order.total_fob_value) || 0;
     const currency = order.currency || 'USD';
     const invoiceDateStr = order.invoice_date || new Date().toISOString().split('T')[0];
     const blDateStr = order.bl_date || order.etd_date || order.fabrication_end_date || invoiceDateStr;
 
     const addDays = (dateStr, days) => {
-        let d = new Date(dateStr);
+        let d = new Date((dateStr || invoiceDateStr).includes('T') ? dateStr : `${dateStr}T12:00:00Z`);
         if (isNaN(d.getTime())) d = new Date();
-        d.setDate(d.getDate() + days);
+        d.setUTCDate(d.getUTCDate() + days);
         return d.toISOString().split('T')[0];
     };
 
     const installments = [];
 
-    if (paymentTerms === '120_DAYS_BL') {
+    if (paymentTerms === '25_25_30_20_BL') {
+        const fabLeadDays = (supplier && parseInt(supplier.lead_time_fabrication_days, 10) > 0)
+            ? parseInt(supplier.lead_time_fabrication_days, 10)
+            : 30;
+        const blBaseForProject = order.bl_date || order.etd_date || order.fabrication_end_date || addDays(invoiceDateStr, fabLeadDays);
+        const p1 = Math.round(total * 0.25 * 100) / 100;
+        const p2 = Math.round(total * 0.25 * 100) / 100;
+        const p3 = Math.round(total * 0.30 * 100) / 100;
+        const p4 = Math.round((total - p1 - p2 - p3) * 100) / 100;
+
+        installments.push({
+            installment_number: 1,
+            description: '25% Sinal na Proforma / Início Fabricação',
+            percentage: 25,
+            amount_currency: p1,
+            currency: currency,
+            due_date: invoiceDateStr,
+            status: 'PENDING'
+        });
+        installments.push({
+            installment_number: 2,
+            description: '25% Saldo contra cópia do B/L',
+            percentage: 25,
+            amount_currency: p2,
+            currency: currency,
+            due_date: blBaseForProject,
+            status: 'PENDING'
+        });
+        installments.push({
+            installment_number: 3,
+            description: '30% Saldo - 60 dias após data do B/L',
+            percentage: 30,
+            amount_currency: p3,
+            currency: currency,
+            due_date: addDays(blBaseForProject, 60),
+            status: 'PENDING'
+        });
+        installments.push({
+            installment_number: 4,
+            description: '20% Saldo - 90 dias após data do B/L',
+            percentage: 20,
+            amount_currency: p4,
+            currency: currency,
+            due_date: addDays(blBaseForProject, 90),
+            status: 'PENDING'
+        });
+    } else if (paymentTerms === '120_DAYS_BL') {
         installments.push({
             installment_number: 1,
             description: '100% Saldo - 120 dias direto após embarque/B/L',
@@ -2668,10 +2969,29 @@ async function refreshOrderPaymentDates(orderId) {
     if (order.payment_terms_type === 'CUSTOM') return;
 
     const existingPayments = await dbAll('SELECT * FROM stock_order_payments WHERE order_id = ? ORDER BY installment_number ASC', [orderId]);
+    const supplier = order.supplier_id ? await dbGet('SELECT * FROM stock_suppliers WHERE id = ?', [order.supplier_id]) : null;
+
+    // Para a condição padrão de projetos Brother (25_25_30_20_BL), quando a data real de B/L ou ETD for preenchida,
+    // atualizar automaticamente apenas os vencimentos das parcelas PENDENTES vinculadas ao B/L (#2 B/L, #3 +60d, #4 +90d), preservando #1 e parcelas PAGAS
+    if (order.payment_terms_type === '25_25_30_20_BL' && existingPayments.length === 4) {
+        if (order.bl_date || order.etd_date) {
+            const expected = calculatePaymentInstallments(order, supplier);
+            for (const exp of expected) {
+                if (exp.installment_number >= 2) {
+                    const current = existingPayments.find(p => p.installment_number === exp.installment_number);
+                    if (current && current.status !== 'PAID' && !current.swift_file_path) {
+                        await dbRun('UPDATE stock_order_payments SET due_date = ? WHERE id = ?', [
+                            exp.due_date, current.id
+                        ]);
+                    }
+                }
+            }
+        }
+        return;
+    }
+
     // Se já existem múltiplas parcelas configuradas (ex: 25/25/50 ou 30/70), preservar integralmente
     if (existingPayments.length > 1) return;
-
-    const supplier = order.supplier_id ? await dbGet('SELECT * FROM stock_suppliers WHERE id = ?', [order.supplier_id]) : null;
     
     if (existingPayments.length === 0) {
         const newPayments = calculatePaymentInstallments(order, supplier);
@@ -2684,13 +3004,26 @@ async function refreshOrderPaymentDates(orderId) {
         }
     } else {
         const expected = calculatePaymentInstallments(order, supplier);
-        for (const exp of expected) {
-            const current = existingPayments.find(p => p.installment_number === exp.installment_number);
-            if (current && current.status !== 'PAID') {
-                // Atualiza APENAS a data de vencimento se aplicável, preservando a integridade de valores e descrições
-                await dbRun('UPDATE stock_order_payments SET due_date = ? WHERE id = ?', [
-                    exp.due_date, current.id
+        const onlyP = existingPayments[0];
+        if (expected.length > 1 && onlyP && onlyP.status !== 'PAID' && !onlyP.swift_file_path) {
+            await dbRun('DELETE FROM stock_order_payments WHERE order_id = ?', [orderId]);
+            const nowIso = new Date().toISOString();
+            for (const p of expected) {
+                await dbRun(`INSERT INTO stock_order_payments (
+                    order_id, installment_number, description, percentage, amount_currency, currency, due_date, status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+                    orderId, p.installment_number, p.description, p.percentage, p.amount_currency, p.currency, p.due_date, p.status, nowIso
                 ]);
+            }
+        } else {
+            for (const exp of expected) {
+                const current = existingPayments.find(p => p.installment_number === exp.installment_number);
+                if (current && current.status !== 'PAID') {
+                    // Atualiza APENAS a data de vencimento se aplicável, preservando a integridade de valores e descrições
+                    await dbRun('UPDATE stock_order_payments SET due_date = ? WHERE id = ?', [
+                        exp.due_date, current.id
+                    ]);
+                }
             }
         }
     }
@@ -11093,7 +11426,8 @@ app.post('/api/supply-chain/suppliers', authenticateToken, restrictToSupplyChain
     const {
         name, country, currency, lead_time_fabrication_days, lead_time_sea_days,
         lead_time_port_days, lead_time_warehouse_days, payment_terms_type,
-        payment_terms_desc, contact_person, contact_email, contact_phone, notes
+        payment_terms_desc, project_payment_terms_type, project_payment_terms_desc,
+        contact_person, contact_email, contact_phone, notes
     } = req.body;
 
     if (!name || name.trim() === '') {
@@ -11101,15 +11435,20 @@ app.post('/api/supply-chain/suppliers', authenticateToken, restrictToSupplyChain
     }
 
     try {
+        const cleanTerms = payment_terms_type || '120_DAYS_BL';
+        const cleanProjTerms = project_payment_terms_type ? project_payment_terms_type.trim() : null;
         const result = await dbRun(`INSERT INTO stock_suppliers (
             name, country, currency, lead_time_fabrication_days, lead_time_sea_days,
             lead_time_port_days, lead_time_warehouse_days, payment_terms_type,
-            payment_terms_desc, contact_person, contact_email, contact_phone, notes, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+            payment_terms_desc, project_payment_terms_type, project_payment_terms_desc,
+            contact_person, contact_email, contact_phone, notes, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
             name.trim(), country || 'China', currency || 'USD',
             parseInt(lead_time_fabrication_days) || 40, parseInt(lead_time_sea_days) || 35,
             parseInt(lead_time_port_days) || 15, parseInt(lead_time_warehouse_days) || 3,
-            payment_terms_type || '120_DAYS_BL', payment_terms_desc || '',
+            cleanTerms, payment_terms_desc || getPaymentTermsDefaultDesc(cleanTerms),
+            cleanProjTerms || null,
+            cleanProjTerms ? (project_payment_terms_desc || getPaymentTermsDefaultDesc(cleanProjTerms)) : null,
             contact_person || '', contact_email || '', contact_phone || '',
             notes || '', new Date().toISOString()
         ]);
@@ -11127,7 +11466,8 @@ app.put('/api/supply-chain/suppliers/:id', authenticateToken, restrictToSupplyCh
     const {
         name, country, currency, lead_time_fabrication_days, lead_time_sea_days,
         lead_time_port_days, lead_time_warehouse_days, payment_terms_type,
-        payment_terms_desc, contact_person, contact_email, contact_phone, notes
+        payment_terms_desc, project_payment_terms_type, project_payment_terms_desc,
+        contact_person, contact_email, contact_phone, notes
     } = req.body;
 
     try {
@@ -11136,19 +11476,38 @@ app.put('/api/supply-chain/suppliers/:id', authenticateToken, restrictToSupplyCh
             return res.status(404).json({ error: 'Fornecedor não encontrado.' });
         }
 
+        const nextTerms = payment_terms_type || existing.payment_terms_type;
+        const nextTermsDesc = payment_terms_desc !== undefined
+            ? payment_terms_desc
+            : (payment_terms_type && payment_terms_type !== existing.payment_terms_type
+                ? getPaymentTermsDefaultDesc(payment_terms_type)
+                : existing.payment_terms_desc);
+
+        const nextProjTerms = project_payment_terms_type !== undefined
+            ? (project_payment_terms_type ? project_payment_terms_type.trim() : null)
+            : existing.project_payment_terms_type;
+        const nextProjTermsDesc = project_payment_terms_desc !== undefined
+            ? project_payment_terms_desc
+            : (project_payment_terms_type !== undefined
+                ? (nextProjTerms ? getPaymentTermsDefaultDesc(nextProjTerms) : null)
+                : existing.project_payment_terms_desc);
+
         await dbRun(`UPDATE stock_suppliers SET 
             name = ?, country = ?, currency = ?, lead_time_fabrication_days = ?,
             lead_time_sea_days = ?, lead_time_port_days = ?, lead_time_warehouse_days = ?,
-            payment_terms_type = ?, payment_terms_desc = ?, contact_person = ?,
-            contact_email = ?, contact_phone = ?, notes = ?
+            payment_terms_type = ?, payment_terms_desc = ?,
+            project_payment_terms_type = ?, project_payment_terms_desc = ?,
+            contact_person = ?, contact_email = ?, contact_phone = ?, notes = ?
             WHERE id = ?`, [
             name || existing.name, country || existing.country, currency || existing.currency,
             lead_time_fabrication_days !== undefined ? parseInt(lead_time_fabrication_days) : existing.lead_time_fabrication_days,
             lead_time_sea_days !== undefined ? parseInt(lead_time_sea_days) : existing.lead_time_sea_days,
             lead_time_port_days !== undefined ? parseInt(lead_time_port_days) : existing.lead_time_port_days,
             lead_time_warehouse_days !== undefined ? parseInt(lead_time_warehouse_days) : existing.lead_time_warehouse_days,
-            payment_terms_type || existing.payment_terms_type,
-            payment_terms_desc !== undefined ? payment_terms_desc : existing.payment_terms_desc,
+            nextTerms,
+            nextTermsDesc,
+            nextProjTerms,
+            nextProjTermsDesc,
             contact_person !== undefined ? contact_person : existing.contact_person,
             contact_email !== undefined ? contact_email : existing.contact_email,
             contact_phone !== undefined ? contact_phone : existing.contact_phone,
@@ -11750,16 +12109,23 @@ Responda APENAS o JSON puro. Não utilize blocos markdown (\`\`\`json).
 
     let matchedSupplier = null;
     if (aiResult && aiResult.supplier_name) {
-        matchedSupplier = (suppliers || []).find(s => 
-            s.name.toLowerCase().includes(aiResult.supplier_name.toLowerCase()) ||
-            aiResult.supplier_name.toLowerCase().includes(s.name.toLowerCase())
-        );
+        matchedSupplier = (suppliers || []).find(s => {
+            const sLower = (s.name || '').toLowerCase();
+            const aiLower = aiResult.supplier_name.toLowerCase();
+            if (sLower.includes(aiLower) || aiLower.includes(sLower)) return true;
+            if (s.aliases) {
+                const aliasTokens = String(s.aliases).split('|').map(a => a.trim().toLowerCase()).filter(a => a.length >= 3);
+                if (aliasTokens.some(al => aiLower === al || (al.length >= 5 && aiLower.includes(al)))) return true;
+            }
+            return false;
+        });
     }
 
     if (matchedSupplier && aiResult) {
         aiResult.supplier_id = matchedSupplier.id;
         aiResult.supplier_name = matchedSupplier.name;
         aiResult.payment_terms_type = matchedSupplier.payment_terms_type;
+        aiResult.project_payment_terms_type = matchedSupplier.project_payment_terms_type || null;
     }
 
     // Blindagem de Total FOB e normalização monetária estrita dos itens extraídos
@@ -11828,15 +12194,15 @@ function parseInstallmentsFromPaymentTerms(termsDesc, totalFob, currency = 'USD'
         let desc = `${item.pct}% Pagamento Conforme Invoice`;
         let due = blBase;
 
-        const daysAfterMatch = clause.match(/(\d+)\s*days?\s*(?:after|from)?\s*(?:b\/?l|ship|on\s*board|date|delivery)?/i);
+        const daysAfterMatch = clause.match(/(\d+)\s*(?:days?|dias?|d\b)\s*(?:after|from|ap[oó]s)?\s*(?:b\/?l|bill\s*of\s*lading|ship|embarque|on\s*board|date|delivery)?/i);
         if (daysAfterMatch && parseInt(daysAfterMatch[1], 10) > 0) {
             const days = parseInt(daysAfterMatch[1], 10);
             desc = `${item.pct}% Saldo - ${days} dias após data do B/L`;
             due = addDaysUtc(blBase, days);
-        } else if (/against\s*(?:copy\s*of\s*)?b\/?l|copy\s*of\s*b\/?l|before\s*(?:shipment|delivery)|prior\s*to\s*shipment|telex/i.test(clause)) {
+        } else if (/against\s*(?:copy\s*of\s*)?(?:b\/?l|bill\s*of\s*lading)|copy\s*of\s*b\/?l|bill\s*of\s*lading|before\s*(?:shipment|delivery)|prior\s*to\s*shipment|telex|\bb\/?l\b|contra\s*(?:c[oó]pia\s*do\s*)?b\/?l|embarque/i.test(clause)) {
             desc = `${item.pct}% Saldo contra cópia do B/L`;
             due = blBase;
-        } else if (/advance|deposit|down\s*payment|proforma|sign|order|\bpi\b/i.test(clause) || (idx === 0 && matches.length > 1)) {
+        } else if (/advance|deposit|down\s*payment|proforma|sinal|entrada|sign|order|\bpi\b/i.test(clause) || (idx === 0 && matches.length > 1)) {
             desc = `${item.pct}% Sinal na Proforma / Início Fabricação`;
             due = invDate;
         }
@@ -11912,7 +12278,15 @@ async function syncOrderPaymentsAfterInvoiceExtraction(orderId, totalFob, paymen
             `, [orderId, inst.installment_number, inst.description, inst.percentage, inst.amount_currency, currency, inst.due_date, now]);
         }
         if (parsedFromTerms.length > 1) {
-            await dbRun("UPDATE stock_orders SET payment_terms_type = 'CUSTOM' WHERE id = ?", [orderId]);
+            const is25_25_30_20 = parsedFromTerms.length === 4 &&
+                parsedFromTerms[0].percentage === 25 &&
+                parsedFromTerms[1].percentage === 25 &&
+                parsedFromTerms[2].percentage === 30 &&
+                parsedFromTerms[3].percentage === 20;
+            await dbRun('UPDATE stock_orders SET payment_terms_type = ? WHERE id = ?', [
+                is25_25_30_20 ? '25_25_30_20_BL' : 'CUSTOM',
+                orderId
+            ]);
         }
         return;
     }
@@ -11945,20 +12319,23 @@ async function applyExtractedInvoiceToOrder(orderId, aiResult, user = 'Sistema')
     const updates = [];
     const params = [];
 
+    let resolvedSupp = null;
     const supplierName = (aiResult.supplier_name || '').trim();
     if (supplierName) {
-        updates.push('supplier_name = ?');
-        params.push(supplierName);
-
         try {
-            let supp = await dbGet('SELECT id, name FROM stock_suppliers WHERE LOWER(name) = LOWER(?)', [supplierName]);
-            if (!supp) {
+            resolvedSupp = await findMatchingStockSupplier(supplierName);
+            if (!resolvedSupp) {
                 const resSupp = await dbRun('INSERT INTO stock_suppliers (name, currency, created_at) VALUES (?, ?, ?)', [supplierName, aiResult.currency || 'USD', now]);
                 aiResult.supplier_id = resSupp.lastID;
             } else {
-                aiResult.supplier_id = supp.id;
+                aiResult.supplier_id = resolvedSupp.id;
             }
         } catch (sErr) {}
+
+        updates.push('supplier_name = ?');
+        params.push(resolvedSupp ? resolvedSupp.name : supplierName);
+    } else if (order.supplier_id) {
+        resolvedSupp = await dbGet('SELECT * FROM stock_suppliers WHERE id = ?', [order.supplier_id]);
     }
 
     if (aiResult.supplier_id) {
@@ -11988,7 +12365,18 @@ async function applyExtractedInvoiceToOrder(orderId, aiResult, user = 'Sistema')
         params.push(totalFob);
     }
 
-    if (aiResult.payment_terms_desc) {
+    // Se a ordem for de PROJETO e o fornecedor possuir acordo oficial de projetos (ex: Brother 25/25/30/20),
+    // respeitar a condição oficial do acordo de projetos em vez de rodapé legado da Proforma
+    const enforceSupplierProjectTerms = Boolean(order.project_code && resolvedSupp && resolvedSupp.project_payment_terms_type);
+    if (enforceSupplierProjectTerms) {
+        const officialType = resolvedSupp.project_payment_terms_type;
+        const officialDesc = resolvedSupp.project_payment_terms_desc || getPaymentTermsDefaultDesc(officialType);
+        updates.push('payment_terms_type = ?');
+        params.push(officialType);
+        updates.push('payment_terms_desc = ?');
+        params.push(officialDesc);
+        aiResult.payment_terms_desc = officialDesc;
+    } else if (aiResult.payment_terms_desc) {
         updates.push('payment_terms_desc = ?');
         params.push(aiResult.payment_terms_desc);
     }
@@ -14483,14 +14871,25 @@ app.post('/api/projects/:code/transfer-to-import', authenticateToken, async (req
         }
 
         if (!order) {
+            const matchedSupp = await findMatchingStockSupplier(finalSupplier);
+            const resolvedSuppName = matchedSupp ? matchedSupp.name : finalSupplier;
+            const effTermsType = matchedSupp
+                ? (matchedSupp.project_payment_terms_type || matchedSupp.payment_terms_type || null)
+                : null;
+            const effTermsDesc = matchedSupp
+                ? ((matchedSupp.project_payment_terms_type ? matchedSupp.project_payment_terms_desc : matchedSupp.payment_terms_desc) || getPaymentTermsDefaultDesc(effTermsType))
+                : null;
+
             const result = await dbRun(`
                 INSERT INTO stock_orders (
-                    po_number, project_code, client_name, supplier_name, invoice_number, 
-                    currency, total_fob_value, stage, created_by, created_at, updated_at, notes, customs_regime
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PO_EMITIDA', ?, ?, ?, ?, 'EADI_BAURU')
+                    po_number, project_code, client_name, supplier_id, supplier_name, invoice_number, invoice_date,
+                    currency, total_fob_value, payment_terms_type, payment_terms_desc,
+                    stage, created_by, created_at, updated_at, notes, customs_regime
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PO_EMITIDA', ?, ?, ?, ?, 'EADI_BAURU')
             `, [
-                poNumber, code, project.client, finalSupplier, finalInvoiceNum,
-                finalCurrency, totalVal, user, now, now, notes || ('Importação referente ao projeto ' + code)
+                poNumber, code, project.client, matchedSupp ? matchedSupp.id : null, resolvedSuppName, finalInvoiceNum, finalInvoiceDate,
+                finalCurrency, totalVal, effTermsType, effTermsDesc,
+                user, now, now, notes || ('Importação referente ao projeto ' + code)
             ]);
 
             const orderId = result.lastID;
@@ -14502,8 +14901,8 @@ app.post('/api/projects/:code/transfer-to-import', authenticateToken, async (req
                     const itTotal = parseFloat(it.total_price_fob) || (itQty * itUnit);
                     await dbRun(`
                         INSERT INTO stock_order_items (
-                            order_id, sku, description, ncm, qty_ordered, qty_shipped, unit_price_fob, total_price_fob, status, created_at
-                        ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, 'PENDING', ?)
+                            order_id, sku, description, ncm, qty_ordered, qty_shipped, unit_price_fob, total_price_fob, status, created_at, project_code, client_name
+                        ) VALUES (?, ?, ?, ?, ?, 0, ?, ?, 'PENDING', ?, ?, ?)
                     `, [
                         orderId,
                         it.sku || project.sku || project.code,
@@ -14512,18 +14911,24 @@ app.post('/api/projects/:code/transfer-to-import', authenticateToken, async (req
                         itQty,
                         itUnit,
                         itTotal,
-                        now
+                        now,
+                        code,
+                        project.client || null
                     ]);
                 }
             } else {
                 await dbRun(`
                     INSERT INTO stock_order_items (
-                        order_id, sku, description, qty_ordered, qty_shipped, unit_price_fob, total_price_fob, status, created_at
-                    ) VALUES (?, ?, ?, 1, 0, ?, ?, 'PENDING', ?)
+                        order_id, sku, description, qty_ordered, qty_shipped, unit_price_fob, total_price_fob, status, created_at, project_code, client_name
+                    ) VALUES (?, ?, ?, 1, 0, ?, ?, 'PENDING', ?, ?, ?)
                 `, [
                     orderId, project.sku || project.code, (project.project_name || project.sku || 'Máquina') + ' (' + project.client + ')',
-                    totalVal, totalVal, now
+                    totalVal, totalVal, now, code, project.client || null
                 ]);
+            }
+
+            if (totalVal > 0 && effTermsType) {
+                await refreshOrderPaymentDates(orderId);
             }
         }
 
@@ -15007,6 +15412,24 @@ app.post('/api/supply-chain/orders', authenticateToken, restrictToSupplyChain, s
             }
         }
 
+        const hasProjectInNewOrder = Boolean(req.body.project_code || parsedItems.some(it => it && it.project_code));
+        let resolvedNewTermsType = payment_terms_type || (supplier ? supplier.payment_terms_type : '120_DAYS_BL');
+        if (hasProjectInNewOrder && supplier && supplier.project_payment_terms_type) {
+            if (!payment_terms_type || payment_terms_type === supplier.payment_terms_type) {
+                resolvedNewTermsType = supplier.project_payment_terms_type;
+            }
+        }
+        let resolvedNewTermsDesc = payment_terms_desc || '';
+        if (!resolvedNewTermsDesc) {
+            if (supplier && resolvedNewTermsType === supplier.project_payment_terms_type && supplier.project_payment_terms_desc) {
+                resolvedNewTermsDesc = supplier.project_payment_terms_desc;
+            } else if (supplier && resolvedNewTermsType === supplier.payment_terms_type && supplier.payment_terms_desc) {
+                resolvedNewTermsDesc = supplier.payment_terms_desc;
+            } else {
+                resolvedNewTermsDesc = getPaymentTermsDefaultDesc(resolvedNewTermsType);
+            }
+        }
+
         const runResult = await dbRun(`INSERT INTO stock_orders (
             po_number, supplier_id, supplier_name, invoice_number, invoice_date, currency,
             total_fob_value, stage, fabrication_start_date, fabrication_end_date, container_id,
@@ -15023,8 +15446,8 @@ app.post('/api/supply-chain/orders', authenticateToken, restrictToSupplyChain, s
             container_id || null, vessel_name || null, bl_number || null, bl_date || null,
             origin_port || 'Ningbo, China', destination_port || 'Santos (SP)',
             calculatedDates.etd_date, calculatedDates.eta_port_date, calculatedDates.eta_warehouse_date,
-            payment_terms_type || (supplier ? supplier.payment_terms_type : '120_DAYS_BL'),
-            payment_terms_desc || (supplier ? supplier.payment_terms_desc : ''),
+            resolvedNewTermsType,
+            resolvedNewTermsDesc,
             invoiceFilePath, packingListFilePath, blFilePath, notes || '',
             transport_mode || 'MARITIMO', courier_service || null, tracking_number || null,
             new Date().toISOString(), user, new Date().toISOString(), new Date().toISOString()
@@ -15149,6 +15572,13 @@ app.put('/api/supply-chain/orders/:id', authenticateToken, restrictToSupplyChain
             stageEntry = new Date().toISOString();
         }
 
+        const resolvedUpdateTermsType = payment_terms_type || existing.payment_terms_type;
+        const resolvedUpdateTermsDesc = payment_terms_desc !== undefined
+            ? payment_terms_desc
+            : (payment_terms_type && payment_terms_type !== existing.payment_terms_type
+                ? (getPaymentTermsDefaultDesc(payment_terms_type) || existing.payment_terms_desc)
+                : existing.payment_terms_desc);
+
         await dbRun(`UPDATE stock_orders SET 
             po_number = ?, supplier_id = ?, supplier_name = ?, invoice_number = ?,
             invoice_date = ?, currency = ?, stage = ?, fabrication_start_date = ?,
@@ -15180,8 +15610,8 @@ app.put('/api/supply-chain/orders/:id', authenticateToken, restrictToSupplyChain
             eta_port_date || existing.eta_port_date,
             eta_warehouse_date || existing.eta_warehouse_date,
             actualArrival,
-            payment_terms_type || existing.payment_terms_type,
-            payment_terms_desc !== undefined ? payment_terms_desc : existing.payment_terms_desc,
+            resolvedUpdateTermsType,
+            resolvedUpdateTermsDesc,
             invoiceFilePath, packingListFilePath, blFilePath,
             notes !== undefined ? notes : existing.notes,
             customs_regime !== undefined ? customs_regime : existing.customs_regime,
@@ -17076,7 +17506,7 @@ app.post('/api/supply-chain/orders/:id/reconfigure-payments', authenticateToken,
         const currency = order.currency || 'USD';
         const now = new Date().toISOString();
 
-        // 1. Atualizar a descrição e o tipo da condição na ordem (para evitar recálculos automáticos)
+        // 1. Atualizar a descrição e o tipo da condição na ordem (para evitar recálculos automáticos indesejados, mantendo 25_25_30_20_BL rastreável)
         let termsType = 'CUSTOM';
         if (installments.length === 1 && installments[0].percentage >= 99) {
             const descLower = (installments[0].description || '').toLowerCase();
@@ -17085,6 +17515,14 @@ app.post('/api/supply-chain/orders/:id/reconfigure-payments', authenticateToken,
             } else {
                 termsType = '120_DAYS_BL';
             }
+        } else if (
+            installments.length === 4 &&
+            parseFloat(installments[0].percentage) === 25 &&
+            parseFloat(installments[1].percentage) === 25 &&
+            parseFloat(installments[2].percentage) === 30 &&
+            parseFloat(installments[3].percentage) === 20
+        ) {
+            termsType = '25_25_30_20_BL';
         }
         await dbRun('UPDATE stock_orders SET payment_terms_desc = ?, payment_terms_type = ?, updated_at = ? WHERE id = ?', [
             payment_terms_desc ? payment_terms_desc.trim() : 'Personalizado',
@@ -17109,17 +17547,18 @@ app.post('/api/supply-chain/orders/:id/reconfigure-payments', authenticateToken,
             
             // Preservar dados de liquidação se essa parcela correspondente já estava paga
             const oldMatch = currentPayments[instNum - 1];
-            const isOldPaid = oldMatch && oldMatch.status === 'PAID';
-            const status = inst.status || (isOldPaid ? 'PAID' : 'PENDING');
+            const isOldPaid = oldMatch && (oldMatch.status === 'PAID' || !!oldMatch.swift_file_path);
+            const status = inst.status || (isOldPaid ? oldMatch.status : 'PENDING');
             const swiftPath = inst.swift_file_path || (isOldPaid ? oldMatch.swift_file_path : null);
             const paymentDate = inst.payment_date || (isOldPaid ? oldMatch.payment_date : null);
             const exRate = inst.exchange_rate_brl || (isOldPaid ? oldMatch.exchange_rate_brl : null);
             const amtBrl = inst.amount_brl || (isOldPaid ? oldMatch.amount_brl : null);
+            const payNotes = inst.notes !== undefined ? inst.notes : (isOldPaid ? oldMatch.notes : null);
 
             await dbRun(`INSERT INTO stock_order_payments (
-                order_id, installment_number, description, percentage, amount_currency, currency, due_date, status, payment_date, swift_file_path, exchange_rate_brl, amount_brl, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
-                order.id, instNum, desc, pct, amt, currency, dueDate, status, paymentDate, swiftPath, exRate, amtBrl, now
+                order_id, installment_number, description, percentage, amount_currency, currency, due_date, status, payment_date, swift_file_path, exchange_rate_brl, amount_brl, notes, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+                order.id, instNum, desc, pct, amt, currency, dueDate, status, paymentDate, swiftPath, exRate, amtBrl, payNotes, now
             ]);
             instNum++;
         }
