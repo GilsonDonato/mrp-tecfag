@@ -1537,7 +1537,7 @@ module.exports = function registerFleetModule({
             };
 
             // Limpar fila anterior pendente para garantir que apenas o estado mais recente seja executado
-            await fetch(`https://flespi.io/gw/devices/${devId}/commands-queue`, {
+            await fetch(`https://flespi.io/gw/devices/${devId}/commands-queue/all`, {
                 method: 'DELETE',
                 headers,
                 signal: AbortSignal.timeout(5000)
@@ -2638,7 +2638,7 @@ module.exports = function registerFleetModule({
             const msgDataParam = encodeURIComponent(JSON.stringify({ count: 25, reverse: true }));
             const logDataParam = encodeURIComponent(JSON.stringify({ count: 40, reverse: true }));
             const [qResp, rResp, mResp, lResp] = await Promise.all([
-                fetch(`https://flespi.io/gw/devices/${inspectDevId}/commands-queue`, { headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
+                fetch(`https://flespi.io/gw/devices/${inspectDevId}/commands-queue/all`, { headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
                 fetch(`https://flespi.io/gw/devices/${inspectDevId}/commands-result`, { headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
                 fetch(`https://flespi.io/gw/devices/${inspectDevId}/messages?data=${msgDataParam}`, { headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
                 fetch(`https://flespi.io/gw/devices/${inspectDevId}/logs?data=${logDataParam}`, { headers, signal: AbortSignal.timeout(6000) }).catch(() => null)
@@ -2703,7 +2703,7 @@ module.exports = function registerFleetModule({
         };
 
         if (req.body && req.body.clear_queue) {
-            await fetch(`https://flespi.io/gw/devices/${devId}/commands-queue`, {
+            await fetch(`https://flespi.io/gw/devices/${devId}/commands-queue/all`, {
                 method: 'DELETE',
                 headers,
                 signal: AbortSignal.timeout(5000)
