@@ -19284,6 +19284,21 @@ try {
     console.error('[SUPPLIER UPDATES MODULE INIT ERROR] Falha isolada no módulo de follow-up de fornecedores (MRP segue 100% ativo):', supplierUpdatesInitErr);
 }
 
+// ==========================================
+// MÓDULO ISOLADO DE AGENDA PESSOAL & GESTÃO MRP (/agenda, /api/agenda/*)
+// ==========================================
+try {
+    const registerAgendaModule = require('./agenda/agenda-routes');
+    registerAgendaModule({
+        app,
+        mrpDb: db,
+        authenticateToken,
+        DB_DIR
+    });
+} catch (agendaInitErr) {
+    console.error('[AGENDA MODULE INIT ERROR] Falha isolada no módulo de agenda (MRP segue 100% ativo):', agendaInitErr);
+}
+
 app.get(['/manual-mrp', '/manual'], (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.sendFile(path.join(__dirname, 'manual_mrp_tecfag.html'));
