@@ -744,8 +744,8 @@
 
                     <div class="form-grid-3">
                         <div>
-                            <label class="field-label">Data *</label>
-                            <input type="date" id="ev-start-date" class="input" style="width:100%;" required>
+                            <label class="field-label">Data de Início *</label>
+                            <input type="date" id="ev-start-date" class="input" style="width:100%;" required onchange="handleStartDateChanged()">
                         </div>
                         <div>
                             <label class="field-label">Início (opcional)</label>
@@ -771,16 +771,17 @@
                             <label class="field-label">Repetição (Recorrência)</label>
                             <select id="ev-recurrence" class="input" style="width:100%;" onchange="toggleRecurrenceUntil()">
                                 <option value="NONE">Não se repete</option>
-                                <option value="DAILY">Todos os dias</option>
-                                <option value="WEEKDAYS">Dias úteis (Seg a Sex)</option>
+                                <option value="MONTHLY">Todo mês (dia fixo • ex: contas)</option>
                                 <option value="WEEKLY">Toda semana</option>
                                 <option value="BIWEEKLY">A cada 15 dias</option>
-                                <option value="MONTHLY">Todo mês</option>
+                                <option value="WEEKDAYS">Dias úteis (Seg a Sex)</option>
+                                <option value="DAILY">Todos os dias</option>
+                                <option value="YEARLY">Todo ano (aniversário / anual)</option>
                             </select>
                         </div>
                         <div id="ev-rec-until-wrap" style="display:none;">
                             <label class="field-label">Repetir até (opcional)</label>
-                            <input type="date" id="ev-recurrence-until" class="input" style="width:100%;">
+                            <input type="date" id="ev-recurrence-until" class="input" style="width:100%;" onchange="updateRecurrencePreview()">
                         </div>
                         <div>
                             <label class="field-label">Alerta na Tela / E-mail</label>
@@ -792,6 +793,26 @@
                             </select>
                         </div>
                     </div>
+
+                    <!-- Opções específicas de Dia Fixo do Mês (ex: Todo dia 15 - Unimed / Contas) -->
+                    <div id="ev-monthly-options-wrap" style="display:none;background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.35);border-radius:9px;padding:11px;">
+                        <div class="form-grid-2">
+                            <div>
+                                <label class="field-label" style="color:#7dd3fc;">📅 Todo dia do mês (1 a 31)</label>
+                                <input type="number" id="ev-recurrence-day" min="1" max="31" class="input" style="width:100%;font-weight:800;" placeholder="Ex: 15" oninput="handleMonthlyDayInputChanged()">
+                            </div>
+                            <div>
+                                <label class="field-label" style="color:#7dd3fc;">🏦 Se cair em Sábado ou Domingo</label>
+                                <select id="ev-weekend-shift" class="input" style="width:100%;" onchange="updateRecurrencePreview()">
+                                    <option value="NONE">Manter no próprio dia exato</option>
+                                    <option value="NEXT_BUSINESS_DAY">Jogar p/ Segunda-feira (próx. dia útil)</option>
+                                    <option value="PREV_BUSINESS_DAY">Antecipar p/ Sexta-feira (dia útil anterior)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="ev-recurrence-preview" style="display:none;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.32);border-radius:8px;padding:9px 12px;font-size:0.76rem;color:#a7f3d0;line-height:1.45;"></div>
 
                     <!-- Vínculo Opcional com MRP -->
                     <div style="background:rgba(15,23,42,0.65);border:1px solid var(--border);border-radius:9px;padding:11px;">
@@ -1654,9 +1675,110 @@
             const st = document.getElementById('ev-start-time').value;
             if (st) document.getElementById('ev-all-day').checked = false;
         }
+        function computeNextDateForDayOfMonth(dayNum) {
+            const base = new Date((state.today || todayIsoLocal()) + 'T12:00:00Z');
+            let y = base.getUTCFullYear();
+            let m = base.getUTCMonth();
+            const curDom = base.getUTCDate();
+            if (dayNum < curDom) {
+                m++;
+                if (m > 11) { m = 0; y++; }
+            }
+            const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+            const finalD = Math.min(dayNum, lastDay);
+            return new Date(Date.UTC(y, m, finalD, 12, 0, 0)).toISOString().split('T')[0];
+        }
+
+        function handleStartDateChanged() {
+            const rec = document.getElementById('ev-recurrence').value;
+            const sd = document.getElementById('ev-start-date').value;
+            if (rec === 'MONTHLY' && sd) {
+                const dom = parseInt(sd.split('-')[2], 10);
+                if (dom >= 1 && dom <= 31) {
+                    document.getElementById('ev-recurrence-day').value = dom;
+                }
+            }
+            updateRecurrencePreview();
+        }
+
+        function handleMonthlyDayInputChanged() {
+            const dayVal = parseInt(document.getElementById('ev-recurrence-day').value, 10);
+            if (!dayVal || dayVal < 1 || dayVal > 31) {
+                updateRecurrencePreview();
+                return;
+            }
+            const isEditing = Boolean(document.getElementById('ev-id').value);
+            if (!isEditing) {
+                document.getElementById('ev-start-date').value = computeNextDateForDayOfMonth(dayVal);
+            }
+            updateRecurrencePreview();
+        }
+
+        function updateRecurrencePreview() {
+            const rec = document.getElementById('ev-recurrence').value;
+            const box = document.getElementById('ev-recurrence-preview');
+            if (!box) return;
+            if (rec === 'NONE') {
+                box.style.display = 'none';
+                return;
+            }
+            const sd = document.getElementById('ev-start-date').value || state.today;
+            const until = document.getElementById('ev-recurrence-until').value;
+            const untilTxt = until ? `até ${formatBrDate(until)}` : 'sem prazo para encerrar (contínuo)';
+
+            if (rec === 'MONTHLY') {
+                const dom = Math.min(31, Math.max(1, parseInt(document.getElementById('ev-recurrence-day').value, 10) || parseInt((sd || '').split('-')[2], 10) || 15));
+                const wShift = document.getElementById('ev-weekend-shift').value || 'NONE';
+                const baseObj = new Date(sd + 'T12:00:00Z');
+                let y = baseObj.getUTCFullYear();
+                let m = baseObj.getUTCMonth();
+                const nextDates = [];
+                for (let k = 0; k < 6 && nextDates.length < 4; k++) {
+                    const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+                    const dObj = new Date(Date.UTC(y, m, Math.min(dom, lastDay), 12, 0, 0));
+                    const dow = dObj.getUTCDay();
+                    if (wShift === 'NEXT_BUSINESS_DAY') {
+                        if (dow === 6) dObj.setUTCDate(dObj.getUTCDate() + 2);
+                        else if (dow === 0) dObj.setUTCDate(dObj.getUTCDate() + 1);
+                    } else if (wShift === 'PREV_BUSINESS_DAY') {
+                        if (dow === 6) dObj.setUTCDate(dObj.getUTCDate() - 1);
+                        else if (dow === 0) dObj.setUTCDate(dObj.getUTCDate() - 2);
+                    }
+                    const iso = dObj.toISOString().split('T')[0];
+                    if (iso >= sd && (!until || iso <= until)) {
+                        nextDates.push(formatBrDate(iso));
+                    }
+                    m++;
+                    if (m > 11) { m = 0; y++; }
+                }
+                box.style.display = 'block';
+                box.innerHTML = `🔁 <strong>Repetição Mensal Ativa:</strong> Todo dia <strong>${dom}</strong> de cada mês (${untilTxt}).<br>📅 <strong>Próximos vencimentos:</strong> ${nextDates.join(' • ') || '-'}<br>✅ <em>Quando você marcar um mês como concluído, os próximos meses continuam agendados automaticamente.</em>`;
+            } else {
+                const labels = {
+                    DAILY: 'Todos os dias',
+                    WEEKDAYS: 'Todos os dias úteis (Segunda a Sexta)',
+                    WEEKLY: 'Toda semana no mesmo dia da semana',
+                    BIWEEKLY: 'A cada 15 dias',
+                    YEARLY: 'Todo ano nesta mesma data'
+                };
+                box.style.display = 'block';
+                box.innerHTML = `🔁 <strong>${labels[rec] || rec}</strong> a partir de <strong>${formatBrDate(sd)}</strong> (${untilTxt}).`;
+            }
+        }
+
         function toggleRecurrenceUntil() {
             const rec = document.getElementById('ev-recurrence').value;
             document.getElementById('ev-rec-until-wrap').style.display = rec === 'NONE' ? 'none' : 'block';
+            const monthlyWrap = document.getElementById('ev-monthly-options-wrap');
+            if (monthlyWrap) {
+                monthlyWrap.style.display = rec === 'MONTHLY' ? 'block' : 'none';
+                if (rec === 'MONTHLY' && !document.getElementById('ev-recurrence-day').value) {
+                    const sd = document.getElementById('ev-start-date').value || state.today;
+                    const dom = parseInt(sd.split('-')[2], 10) || 15;
+                    document.getElementById('ev-recurrence-day').value = dom;
+                }
+            }
+            updateRecurrencePreview();
         }
 
         function populateLinkEntityOptions(selectedCode = '') {
@@ -1721,6 +1843,8 @@
                 document.getElementById('ev-email-reminder').checked = Boolean(ev.email_reminder);
                 document.getElementById('ev-recurrence').value = ev.recurrence || 'NONE';
                 document.getElementById('ev-recurrence-until').value = ev.recurrence_until || '';
+                document.getElementById('ev-recurrence-day').value = ev.recurrence_day || (ev.start_date ? parseInt(ev.start_date.split('-')[2], 10) : '');
+                document.getElementById('ev-weekend-shift').value = ev.weekend_shift || 'NONE';
                 document.getElementById('ev-reminder-min').value = String(ev.reminder_minutes ?? 15);
                 document.getElementById('ev-link-type').value = ev.linked_entity_type || '';
                 populateLinkEntityOptions(ev.linked_entity_code || '');
@@ -1745,6 +1869,8 @@
                 document.getElementById('ev-email-reminder').checked = false;
                 document.getElementById('ev-recurrence').value = 'NONE';
                 document.getElementById('ev-recurrence-until').value = '';
+                document.getElementById('ev-recurrence-day').value = '';
+                document.getElementById('ev-weekend-shift').value = 'NONE';
                 document.getElementById('ev-reminder-min').value = '15';
                 document.getElementById('ev-link-type').value = '';
                 populateLinkEntityOptions('');
@@ -1776,6 +1902,8 @@
                 : null;
 
             const allDay = document.getElementById('ev-all-day').checked || !document.getElementById('ev-start-time').value;
+            const recVal = document.getElementById('ev-recurrence').value;
+            const recDayRaw = parseInt(document.getElementById('ev-recurrence-day').value, 10);
             const payload = {
                 title: document.getElementById('ev-title').value.trim(),
                 event_type: document.getElementById('ev-type').value,
@@ -1786,8 +1914,10 @@
                 end_time: allDay ? null : document.getElementById('ev-end-time').value,
                 all_day: allDay,
                 email_reminder: document.getElementById('ev-email-reminder').checked,
-                recurrence: document.getElementById('ev-recurrence').value,
+                recurrence: recVal,
                 recurrence_until: document.getElementById('ev-recurrence-until').value || null,
+                recurrence_day: recVal === 'MONTHLY' && recDayRaw >= 1 && recDayRaw <= 31 ? recDayRaw : null,
+                weekend_shift: recVal === 'MONTHLY' ? (document.getElementById('ev-weekend-shift').value || 'NONE') : 'NONE',
                 reminder_minutes: parseInt(document.getElementById('ev-reminder-min').value, 10) || 0,
                 linked_entity_type: linkCode ? linkType : null,
                 linked_entity_code: linkCode,

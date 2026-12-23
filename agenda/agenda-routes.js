@@ -106,6 +106,8 @@ module.exports = function registerAgendaModule({
 
             agendaDb.run(`CREATE INDEX IF NOT EXISTS idx_agenda_owner_date ON agenda_events(owner_username, start_date)`);
             agendaDb.run(`CREATE INDEX IF NOT EXISTS idx_agenda_owner_status ON agenda_events(owner_username, status)`);
+            agendaDb.run(`ALTER TABLE agenda_events ADD COLUMN recurrence_day INTEGER`, () => {});
+            agendaDb.run(`ALTER TABLE agenda_events ADD COLUMN weekend_shift TEXT DEFAULT 'NONE'`, () => {});
 
             agendaDb.run(`CREATE TABLE IF NOT EXISTS agenda_user_settings (
                 owner_username TEXT PRIMARY KEY,
@@ -241,6 +243,8 @@ module.exports = function registerAgendaModule({
                 all_day: Boolean(ev.all_day || !ev.start_time),
                 recurrence: rec,
                 recurrence_until: ev.recurrence_until || null,
+                recurrence_day: ev.recurrence_day ? parseInt(ev.recurrence_day, 10) : null,
+                weekend_shift: ev.weekend_shift || 'NONE',
                 status: isOccDone ? 'DONE' : ev.status,
                 checklist,
                 reminder_minutes: ev.reminder_minutes !== null && ev.reminder_minutes !== undefined ? ev.reminder_minutes : 15,
@@ -268,6 +272,48 @@ module.exports = function registerAgendaModule({
         const startObj = new Date(`${start}T12:00:00Z`);
         const startDow = startObj.getUTCDay();
         const startDom = startObj.getUTCDate();
+        const startMonth = startObj.getUTCMonth();
+
+        if (rec === 'MONTHLY') {
+            const desiredDom = Math.min(31, Math.max(1, parseInt(ev.recurrence_day, 10) || startDom));
+            const wShift = String(ev.weekend_shift || 'NONE').toUpperCase();
+            const rStartObj = new Date(`${start < rangeStart ? rangeStart : start}T12:00:00Z`);
+            const rEndObj = new Date(`${until}T12:00:00Z`);
+
+            let y = rStartObj.getUTCFullYear();
+            let m = rStartObj.getUTCMonth() - 1;
+            if (m < 0) { m = 11; y--; }
+
+            let safetyM = 0;
+            while (safetyM < 60) {
+                safetyM++;
+                const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+                const dayInMonth = Math.min(desiredDom, lastDay);
+                const occObj = new Date(Date.UTC(y, m, dayInMonth, 12, 0, 0));
+                const dow = occObj.getUTCDay();
+
+                if (wShift === 'NEXT_BUSINESS_DAY') {
+                    if (dow === 6) occObj.setUTCDate(occObj.getUTCDate() + 2);
+                    else if (dow === 0) occObj.setUTCDate(occObj.getUTCDate() + 1);
+                } else if (wShift === 'PREV_BUSINESS_DAY') {
+                    if (dow === 6) occObj.setUTCDate(occObj.getUTCDate() - 1);
+                    else if (dow === 0) occObj.setUTCDate(occObj.getUTCDate() - 2);
+                }
+
+                const occIso = occObj.toISOString().split('T')[0];
+                if (occIso >= start && occIso <= until && occIso >= rangeStart && occIso <= rangeEnd) {
+                    if (!results.some(x => x.date === occIso)) {
+                        results.push(makeItem(occIso, true));
+                    }
+                }
+                if (y > rEndObj.getUTCFullYear() || (y === rEndObj.getUTCFullYear() && m > rEndObj.getUTCMonth())) {
+                    break;
+                }
+                m++;
+                if (m > 11) { m = 0; y++; }
+            }
+            return results;
+        }
 
         let cursor = start < rangeStart ? rangeStart : start;
         let safety = 0;
@@ -286,10 +332,11 @@ module.exports = function registerAgendaModule({
             } else if (rec === 'BIWEEKLY') {
                 const diffDays = Math.round((curObj - startObj) / 86400000);
                 matches = diffDays >= 0 && diffDays % 14 === 0;
-            } else if (rec === 'MONTHLY') {
-                const lastDayOfMonth = new Date(Date.UTC(curObj.getUTCFullYear(), curObj.getUTCMonth() + 1, 0)).getUTCDate();
-                const targetDom = Math.min(startDom, lastDayOfMonth);
-                matches = curObj.getUTCDate() === targetDom;
+            } else if (rec === 'YEARLY') {
+                if (curObj.getUTCMonth() === startMonth) {
+                    const lastDayOfMonth = new Date(Date.UTC(curObj.getUTCFullYear(), startMonth + 1, 0)).getUTCDate();
+                    matches = curObj.getUTCDate() === Math.min(startDom, lastDayOfMonth);
+                }
             }
 
             if (matches) {
@@ -662,10 +709,17 @@ module.exports = function registerAgendaModule({
 
         const todayOccurrences = [];
         const overdueOccurrences = [];
+        const lookbackStart = addDaysIso(todayStr, -90);
+        const yesterdayStr = addDaysIso(todayStr, -1);
         for (const ev of rawEvents) {
             if (ev.recurrence && ev.recurrence !== 'NONE') {
                 const occsToday = expandPersonalEventOccurrences(ev, todayStr, todayStr).filter(o => o.status !== 'DONE');
                 todayOccurrences.push(...occsToday);
+                if (ev.status !== 'DONE' && ev.start_date <= yesterdayStr) {
+                    const pastWinStart = ev.start_date > lookbackStart ? ev.start_date : lookbackStart;
+                    const pastOccs = expandPersonalEventOccurrences(ev, pastWinStart, yesterdayStr).filter(o => o.status !== 'DONE');
+                    overdueOccurrences.push(...pastOccs);
+                }
             } else if (ev.status !== 'DONE') {
                 if (ev.start_date === todayStr) {
                     todayOccurrences.push(...expandPersonalEventOccurrences(ev, todayStr, todayStr));
@@ -837,6 +891,8 @@ module.exports = function registerAgendaModule({
 
             let todayCount = 0;
             let overdueCount = 0;
+            const lookbackStart = addDaysIso(todayStr, -90);
+            const yesterdayStr = addDaysIso(todayStr, -1);
 
             for (const ev of rows) {
                 const rec = String(ev.recurrence || 'NONE').toUpperCase();
@@ -846,6 +902,11 @@ module.exports = function registerAgendaModule({
                 } else {
                     const todayOcc = expandPersonalEventOccurrences(ev, todayStr, todayStr);
                     if (todayOcc.some(o => o.status !== 'DONE')) todayCount++;
+                    if (ev.start_date <= yesterdayStr) {
+                        const pastWinStart = ev.start_date > lookbackStart ? ev.start_date : lookbackStart;
+                        const pastOccs = expandPersonalEventOccurrences(ev, pastWinStart, yesterdayStr).filter(o => o.status !== 'DONE');
+                        overdueCount += pastOccs.length;
+                    }
                 }
             }
 
@@ -968,15 +1029,23 @@ module.exports = function registerAgendaModule({
 
             const personalExpanded = [];
             const overduePersonal = [];
+            const lookbackStart = addDaysIso(todayStr, -90);
+            const yesterdayStr = addDaysIso(todayStr, -1);
 
             for (const ev of personalRows) {
                 const occs = expandPersonalEventOccurrences(ev, rangeStart, rangeEnd);
                 personalExpanded.push(...occs);
 
-                // Incluir sempre pendências atrasadas não concluídas anteriores à janela para nunca ficarem esquecidas!
-                if ((ev.recurrence || 'NONE') === 'NONE' && ev.status === 'PENDING' && ev.start_date < todayStr) {
-                    const ov = expandPersonalEventOccurrences(ev, ev.start_date, ev.start_date);
-                    if (ov.length) overduePersonal.push(ov[0]);
+                // Incluir sempre pendências atrasadas não concluídas anteriores à janela (inclusive contas recorrentes mensais não pagas!)
+                if ((ev.recurrence || 'NONE') === 'NONE') {
+                    if (ev.status === 'PENDING' && ev.start_date < todayStr) {
+                        const ov = expandPersonalEventOccurrences(ev, ev.start_date, ev.start_date);
+                        if (ov.length) overduePersonal.push(ov[0]);
+                    }
+                } else if (ev.status === 'PENDING' && ev.start_date <= yesterdayStr) {
+                    const pastWinStart = ev.start_date > lookbackStart ? ev.start_date : lookbackStart;
+                    const pastOccs = expandPersonalEventOccurrences(ev, pastWinStart, yesterdayStr).filter(o => o.status !== 'DONE');
+                    overduePersonal.push(...pastOccs);
                 }
             }
 
@@ -1021,9 +1090,13 @@ module.exports = function registerAgendaModule({
             const validPriorities = ['NORMAL', 'ALTA', 'URGENTE'];
             const priority = validPriorities.includes(b.priority) ? b.priority : 'NORMAL';
 
-            const validRec = ['NONE', 'DAILY', 'WEEKDAYS', 'WEEKLY', 'BIWEEKLY', 'MONTHLY'];
+            const validRec = ['NONE', 'DAILY', 'WEEKDAYS', 'WEEKLY', 'BIWEEKLY', 'MONTHLY', 'YEARLY'];
             const recurrence = validRec.includes(b.recurrence) ? b.recurrence : 'NONE';
             const recurrenceUntil = isValidDateStr(b.recurrence_until) ? b.recurrence_until.trim() : null;
+            const recDayParsed = parseInt(b.recurrence_day, 10);
+            const recurrenceDay = (recurrence === 'MONTHLY' && recDayParsed >= 1 && recDayParsed <= 31) ? recDayParsed : null;
+            const validShifts = ['NONE', 'NEXT_BUSINESS_DAY', 'PREV_BUSINESS_DAY'];
+            const weekendShift = validShifts.includes(b.weekend_shift) ? b.weekend_shift : 'NONE';
 
             const checklist = Array.isArray(b.checklist) ? b.checklist.map(it => ({
                 text: String(it.text || '').trim(),
@@ -1035,11 +1108,12 @@ module.exports = function registerAgendaModule({
                 INSERT INTO agenda_events (
                     owner_username, title, description, event_type, priority, color,
                     start_date, start_time, end_date, end_time, all_day,
-                    recurrence, recurrence_until, completed_dates_json, checklist_json,
+                    recurrence, recurrence_until, recurrence_day, weekend_shift,
+                    completed_dates_json, checklist_json,
                     status, reminder_minutes, email_reminder,
                     linked_entity_type, linked_entity_code, linked_entity_label,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?)
             `, [
                 owner,
                 title,
@@ -1054,6 +1128,8 @@ module.exports = function registerAgendaModule({
                 allDay,
                 recurrence,
                 recurrenceUntil,
+                recurrenceDay,
+                weekendShift,
                 JSON.stringify(checklist),
                 b.reminder_minutes !== undefined ? parseInt(b.reminder_minutes, 10) || 0 : 15,
                 b.email_reminder ? 1 : 0,
@@ -1090,6 +1166,14 @@ module.exports = function registerAgendaModule({
             const endTime = allDayBool ? null : (b.end_time !== undefined ? normalizeTimeStr(b.end_time) : existing.end_time);
             const finalAllDay = (!startTime || allDayBool) ? 1 : 0;
 
+            const nextRec = b.recurrence || existing.recurrence || 'NONE';
+            const recDayParsed = b.recurrence_day !== undefined ? parseInt(b.recurrence_day, 10) : existing.recurrence_day;
+            const nextRecDay = (nextRec === 'MONTHLY' && recDayParsed >= 1 && recDayParsed <= 31) ? recDayParsed : null;
+            const validShifts = ['NONE', 'NEXT_BUSINESS_DAY', 'PREV_BUSINESS_DAY'];
+            const nextShift = b.weekend_shift !== undefined
+                ? (validShifts.includes(b.weekend_shift) ? b.weekend_shift : 'NONE')
+                : (existing.weekend_shift || 'NONE');
+
             const checklist = Array.isArray(b.checklist)
                 ? JSON.stringify(b.checklist.map(it => ({ text: String(it.text || '').trim(), done: Boolean(it.done) })).filter(it => it.text))
                 : existing.checklist_json;
@@ -1109,6 +1193,8 @@ module.exports = function registerAgendaModule({
                     all_day = ?,
                     recurrence = ?,
                     recurrence_until = ?,
+                    recurrence_day = ?,
+                    weekend_shift = ?,
                     checklist_json = ?,
                     status = ?,
                     reminder_minutes = ?,
@@ -1129,8 +1215,10 @@ module.exports = function registerAgendaModule({
                 endDate,
                 endTime,
                 finalAllDay,
-                b.recurrence || existing.recurrence,
+                nextRec,
                 b.recurrence_until !== undefined ? (isValidDateStr(b.recurrence_until) ? b.recurrence_until : null) : existing.recurrence_until,
+                nextRecDay,
+                nextShift,
                 checklist,
                 b.status || existing.status,
                 b.reminder_minutes !== undefined ? (parseInt(b.reminder_minutes, 10) || 0) : existing.reminder_minutes,
