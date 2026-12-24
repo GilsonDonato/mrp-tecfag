@@ -1284,12 +1284,31 @@ module.exports = function registerSupplierUpdatesModule({ app, mrpDb, authentica
 
         try {
             const hasLogo = fs.existsSync(HEADER_LOGO_PATH);
+            const rawSmtpAddr = extractCleanEmails(process.env.SMTP_USER || process.env.EMAIL_FROM || '')[0] || process.env.SMTP_USER;
+            const supplierFromHeader = /^gilson@tecfag\.com\.br$/i.test(String(rawSmtpAddr || '').trim())
+                ? `"Gilson Jose Donato - Grupo Tecfag" <${rawSmtpAddr}>`
+                : (process.env.EMAIL_FROM || `"Grupo Tecfag - Supply Chain" <${rawSmtpAddr}>`);
+            const plainTextFallback = [
+                `Dear ${sup.contact_person || sup.name},`,
+                '',
+                'This is an official production follow-up message from Grupo Tecfag (Brazil).',
+                invoicesSummary ? `Active Orders / Invoices: ${invoicesSummary}` : '',
+                `Official Supplier Portal Link: ${sup.portal_url || ''}`,
+                '',
+                'Best regards,',
+                'Gilson Jose Donato & Fernando Mendes',
+                'Grupo Tecfag - Supply Chain & Engineering'
+            ].filter(Boolean).join('\n');
+
+            // Sem cabeçalho Reply-To divergente: From e destinatário de resposta ficam 100% idênticos,
+            // evitando falsos positivos de anti-phishing/BEC em provedores corporativos chineses (ex.: 263.net / Exmail).
+            // Fernando e Gilson permanecem garantidos em CC obrigatório (payload.ccStr).
             await activeTransporter.sendMail({
-                from: process.env.EMAIL_FROM || `"Grupo Tecfag • Supply Chain" <${process.env.SMTP_USER}>`,
-                replyTo: 'gilson@tecfag.com.br, projetos@grupo.tecfag.com.br',
+                from: supplierFromHeader,
                 to: payload.toStr,
                 cc: payload.ccStr || undefined,
                 subject: payload.subject,
+                text: plainTextFallback,
                 html: payload.html,
                 attachments: hasLogo ? [{
                     filename: 'logo_tecfag.png',
