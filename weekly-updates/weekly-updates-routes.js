@@ -903,7 +903,12 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
             const etaWhFmt = formatBrDate(etaWhRaw);
             const hasEtaWh = etaWhFmt && etaWhFmt !== 'A definir';
 
-            const fabRaw = o.fabrication_end_date || (allowProjectFallback ? project.import_fabrication_end_date : null) || null;
+            const pct = Math.max(0, Math.min(100, parseInt(o.supplier_progress_pct, 10) || 0));
+            const rawFabCandidate = o.fabrication_end_date || (allowProjectFallback ? project.import_fabrication_end_date : null) || null;
+            const rawFabIso = rawFabCandidate ? String(rawFabCandidate).trim().split('T')[0] : null;
+            // Se a ordem ainda está em fabricação (< 100%) e a data fabril gravada já ficou no passado, não exibir data vencida ao vendedor
+            const isExpiredUnfinishedFabDate = rawFabIso && /^\d{4}-\d{2}-\d{2}$/.test(rawFabIso) && rawFabIso < brNow.dateKey && pct < 100;
+            const fabRaw = isExpiredUnfinishedFabDate ? null : rawFabCandidate;
             const fabFmt = formatBrDate(fabRaw);
             const hasFab = fabFmt && fabFmt !== 'A definir';
 
@@ -924,7 +929,6 @@ module.exports = function registerWeeklyUpdatesModule({ app, mrpDb, authenticate
                     if (f && f !== 'A definir') estWhFmt = f;
                 }
             }
-            const pct = Math.max(0, Math.min(100, parseInt(o.supplier_progress_pct, 10) || 0));
             return { hasEtaWh, etaWhFmt, hasFab, fabFmt, estWhFmt, pct };
         };
 
