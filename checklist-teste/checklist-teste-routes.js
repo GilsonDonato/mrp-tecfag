@@ -502,6 +502,14 @@ module.exports = function registerOrderChecklistTestModule({
                 danfe_total_brl REAL DEFAULT 0,
                 danfe_audit_json TEXT DEFAULT '{}',
                 danfe_mismatch_justification TEXT DEFAULT '',
+                proposal_filename TEXT DEFAULT '',
+                proposal_original_name TEXT DEFAULT '',
+                proposal_extracted_json TEXT DEFAULT '{}',
+                sales_order_filename TEXT DEFAULT '',
+                sales_order_original_name TEXT DEFAULT '',
+                sales_order_extracted_json TEXT DEFAULT '{}',
+                mirror_audit_json TEXT DEFAULT '{}',
+                mirror_override_justification TEXT DEFAULT '',
                 completed_at TEXT DEFAULT '',
                 is_demo INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
@@ -516,6 +524,14 @@ module.exports = function registerOrderChecklistTestModule({
                 `ALTER TABLE checklist_test_orders ADD COLUMN danfe_total_brl REAL DEFAULT 0`,
                 `ALTER TABLE checklist_test_orders ADD COLUMN danfe_audit_json TEXT DEFAULT '{}'`,
                 `ALTER TABLE checklist_test_orders ADD COLUMN danfe_mismatch_justification TEXT DEFAULT ''`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN proposal_filename TEXT DEFAULT ''`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN proposal_original_name TEXT DEFAULT ''`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN proposal_extracted_json TEXT DEFAULT '{}'`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN sales_order_filename TEXT DEFAULT ''`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN sales_order_original_name TEXT DEFAULT ''`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN sales_order_extracted_json TEXT DEFAULT '{}'`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN mirror_audit_json TEXT DEFAULT '{}'`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN mirror_override_justification TEXT DEFAULT ''`,
                 `ALTER TABLE checklist_test_orders ADD COLUMN completed_at TEXT DEFAULT ''`
             ];
             for (const sql of alterCols) {
@@ -1164,6 +1180,477 @@ module.exports = function registerOrderChecklistTestModule({
         };
     }
 
+    // ==========================================
+    // MOTOR DE LEITURA DE PROPOSTA ASSINADA & COMPARADOR ESPELHO (PROPOSTA × PEDIDO DO NEXT)
+    // ==========================================
+    function parseBrlNumber(val) {
+        if (typeof val === 'number') return val;
+        const s = String(val || '').trim();
+        if (!s) return 0;
+        if (s.includes(',') && s.includes('.')) {
+            return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+        }
+        if (s.includes(',')) {
+            return parseFloat(s.replace(',', '.')) || 0;
+        }
+        return parseFloat(s) || 0;
+    }
+
+    function parseCommercialDocDeterministic(rawText, docKind) {
+        const text = String(rawText || '');
+        const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+        // Número da Proposta ou do Pedido
+        let doc_number = '';
+        if (docKind === 'PROPOSAL') {
+            const pm = text.match(/PROPOSTA(?:\s+COMERCIAL)?(?:\s+N[º°o.]?)?\s*[:#-]?\s*(\d{4,10})/i)
+                || text.match(/OR[ÇC]AMENTO(?:\s+N[º°o.]?)?\s*[:#-]?\s*(\d{4,10})/i);
+            if (pm) doc_number = pm[1].padStart(6, '0');
+        } else {
+            const om = text.match(/PEDIDO(?:\s+DE\s+VENDA)?(?:\s+N[º°o.]?)?\s*[:#-]?\s*(\d{4,10})/i);
+            if (om) doc_number = om[1].padStart(6, '0');
+        }
+
+        // Cliente & CNPJ/CPF (ignorando linhas da própria Tecfag)
+        let client_cnpj = '';
+        for (const line of lines) {
+            if (/TECFAG|EMITENTE|FORNECEDOR\s*:\s*TECFAG/i.test(line)) continue;
+            const m = line.match(/\b(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2})\b/);
+            if (m) {
+                client_cnpj = formatCnpjCpf(m[1]);
+                break;
+            }
+        }
+
+        let client_name = '';
+        const clientMatch = text.match(/(?:CLIENTE|RAZ[ÃA]O\s+SOCIAL|DESTINAT[ÁA]RIO|EMPRESA)\s*[:.-]\s*([^\n\r]{3,90})/i);
+        if (clientMatch) {
+            client_name = clientMatch[1].replace(/\s+CNPJ.*$/i, '').trim();
+        }
+
+        // Valor Total R$
+        let total_value_brl = 0;
+        const totalRegex = /(?:VALOR\s+TOTAL|TOTAL\s+GERAL|TOTAL\s+DO\s+PEDIDO|TOTAL\s+DA\s+PROPOSTA|TOTAL\s+L[ÍI]QUIDO)[^0-9R$\n]{0,30}(?:R\$\s*)?([\d.]+,\d{2})/gi;
+        let tm;
+        while ((tm = totalRegex.exec(text)) !== null) {
+            const v = parseBrlNumber(tm[1]);
+            if (v > total_value_brl) total_value_brl = v;
+        }
+        if (!total_value_brl) {
+            const anyBrl = text.match(/R\$\s*([\d.]+,\d{2})/g) || [];
+            for (const b of anyBrl) {
+                const v = parseBrlNumber(b.replace(/R\$\s*/i, ''));
+                if (v > total_value_brl) total_value_brl = v;
+            }
+        }
+
+        // Condição de Pagamento
+        let payment_condition = '';
+        const condMatch = text.match(/(?:CONDI[ÇC][ÃA]O\s+DE\s+PAGAMENTO|PARCELAMENTO|PRAZO\s+DE\s+PAGAMENTO|VENCIMENTOS?)\s*[:.-]\s*([^\n\r]{3,120})/i);
+        if (condMatch) {
+            payment_condition = condMatch[1].trim();
+        } else {
+            const inlineCond = text.match(/\b(\d{1,3}%\s*(?:de\s*)?(?:sinal|entrada)[^\n\r]{0,75}|\d{2}\/\d{2}(?:\/\d{2,3})+\s*(?:dias|ddl)?|\d+\s*x\s*(?:de\s*)?[^\n\r]{0,50}|[àa]\s*vista)\b/i);
+            if (inlineCond) payment_condition = inlineCond[1].trim();
+        }
+
+        // Forma de Pagamento
+        let payment_method = '';
+        const formMatch = text.match(/FORMA\s+DE\s+PAGAMENTO\s*[:.-]\s*([^\n\r]{2,80})/i);
+        if (formMatch) {
+            payment_method = formMatch[1].trim();
+        } else {
+            const methods = [];
+            if (/\bPIX\b/i.test(text)) methods.push('PIX');
+            if (/\bBOLETO\b/i.test(text)) methods.push('Boleto');
+            if (/\bCART[ÃA]O\b/i.test(text)) methods.push('Cartão');
+            if (/\b(?:TED|TRANSFER[ÊE]NCIA|DEP[ÓO]SITO)\b/i.test(text)) methods.push('Transferência');
+            if (/\b(?:FINAME|BNDES|LEASING|FINANCIAMENTO)\b/i.test(text)) methods.push('Financiamento');
+            payment_method = methods.join(' + ');
+        }
+
+        // Frete (CIF vs FOB)
+        let freight_type = '';
+        const frMatch = text.match(/FRETE\s*[:.-]?\s*([^\n\r]{2,60})/i);
+        if (frMatch) {
+            if (/\bCIF\b|EMITENTE|INCLUSO|TECFAG/i.test(frMatch[1])) freight_type = 'CIF';
+            else if (/\bFOB\b|DESTINAT|CLIENTE|RETIRA/i.test(frMatch[1])) freight_type = 'FOB';
+        }
+        if (!freight_type) {
+            if (/\bFRETE\s+CIF\b|\(CIF\)/i.test(text)) freight_type = 'CIF';
+            else if (/\bFRETE\s+FOB\b|\(FOB\)/i.test(text)) freight_type = 'FOB';
+        }
+
+        // Indício de Assinatura (para Proposta)
+        const has_signature = /(?:ASSINADO\s+DIGITALMENTE|DOCUSIGN|CLICKSIGN|AUTENTIQUE|D4SIGN|ICP-BRASIL|ASSINATURA\s+DO\s+CLIENTE|ACEITE\s+CONFIRMADO|DE\s+ACORDO)/i.test(text);
+
+        // Itens / SKUs do catálogo
+        const catalog = getCatalogProducts();
+        const skuList = [...new Set((text.toUpperCase().match(/\bPA(?:MQ|AC|PC)[A-Z0-9]{4,10}\b/g) || []))];
+        const items = skuList.map((sku) => {
+            const catProd = catalog.find((p) => String(p.sku || '').toUpperCase() === sku);
+            const qtyMatch = text.match(new RegExp(`(\\d+)\\s*(?:UN|X|PC|PÇ)?\\s*[-–:]?\\s*${sku}`, 'i'))
+                || text.match(new RegExp(`${sku}[^\\n\\r]{0,60}?\\b(\\d+)\\s*(?:UN|PC)\\b`, 'i'));
+            return {
+                sku,
+                description: catProd ? catProd.name : sku,
+                qty: qtyMatch ? (parseInt(qtyMatch[1], 10) || 1) : 1,
+                unit_price: 0,
+                total_price: 0
+            };
+        });
+
+        return {
+            source: 'DETERMINISTIC',
+            doc_kind: docKind,
+            doc_number,
+            client_name,
+            client_cnpj,
+            client_contact: '',
+            seller_name: '',
+            total_value_brl,
+            payment_condition,
+            payment_method,
+            freight_type,
+            freight_value_brl: 0,
+            has_signature,
+            signature_details: has_signature ? 'Assinatura/aceite textual identificado no documento' : '',
+            items
+        };
+    }
+
+    async function extractCommercialDocWithGemini(buffer, rawTextHint, docKind) {
+        const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+        if (!apiKey) return null;
+        try {
+            const modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+            const label = docKind === 'PROPOSAL' ? 'Proposta Comercial da Tecfag (assinada/aprovada pelo cliente)' : 'Pedido de Venda do ERP Next da Tecfag';
+            const prompt = `Analise este documento comercial (${label}) e extraia um JSON ESTRITO com os campos abaixo. Atenção: NÃO coloque os dados da própria Tecfag como cliente — extraia os dados do CLIENTE COMPRADOR:
+{
+  "doc_number": "número da proposta ou pedido (ex: 0025890 ou 0088871)",
+  "client_name": "Razão Social ou Nome do Cliente Comprador",
+  "client_cnpj": "CNPJ ou CPF do Cliente formatado",
+  "client_contact": "Nome e telefone/e-mail do contato no cliente (se constar)",
+  "seller_name": "Nome do vendedor/consultor Tecfag (se constar)",
+  "total_value_brl": 0.00,
+  "discount_brl": 0.00,
+  "payment_condition": "resumo fiel da condição/parcelas/prazos de pagamento (ex: 30% entrada + 30/60/90 dias)",
+  "payment_method": "forma de pagamento (ex: PIX, Boleto, Cartão, Transferência)",
+  "freight_type": "CIF ou FOB (ou vazio se não informado)",
+  "freight_value_brl": 0.00,
+  "has_signature": true,
+  "signature_details": "descreva se há assinatura manuscrita, rubrica, carimbo ou certificado digital (Clicksign/DocuSign/Gov.br/etc), ou 'Sem assinatura visível'",
+  "items": [
+    { "sku": "código SKU ex: PAMQLQAU003", "description": "nome da máquina/item", "qty": 1, "unit_price": 0.00, "total_price": 0.00 }
+  ]
+}`;
+            const parts = [{ text: prompt }];
+            const isPdf = buffer && buffer.slice(0, 5).toString('utf8') === '%PDF-';
+            if (isPdf && buffer.length < 9 * 1024 * 1024) {
+                parts.push({
+                    inlineData: {
+                        mimeType: 'application/pdf',
+                        data: buffer.toString('base64')
+                    }
+                });
+            } else {
+                parts.push({ text: `Conteúdo do documento:\n${String(rawTextHint || buffer.toString('utf8')).slice(0, 22000)}` });
+            }
+
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts }],
+                    generationConfig: { responseMimeType: 'application/json' }
+                })
+            });
+            if (!resp.ok) return null;
+            const data = await resp.json();
+            const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawJson) return null;
+            return JSON.parse(rawJson.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim());
+        } catch (err) {
+            console.error('[CHECKLIST DOC AI] Falha opcional Gemini:', err.message);
+            return null;
+        }
+    }
+
+    async function extractCommercialDocData(buffer, originalName, docKind) {
+        let rawText = '';
+        const isPdf = buffer && buffer.slice(0, 5).toString('utf8') === '%PDF-';
+        if (isPdf && pdfParse) {
+            try {
+                const parsed = await pdfParse(buffer);
+                rawText = (parsed && parsed.text) ? parsed.text : '';
+            } catch (e) {}
+        }
+        if (!rawText && !isPdf) {
+            rawText = buffer.toString('utf8');
+        }
+
+        const det = parseCommercialDocDeterministic(rawText, docKind);
+        const ai = await extractCommercialDocWithGemini(buffer, rawText, docKind);
+        if (!ai) return det;
+
+        return {
+            source: 'HYBRID_AI',
+            doc_kind: docKind,
+            doc_number: String(ai.doc_number || det.doc_number || '').trim(),
+            client_name: String(ai.client_name || det.client_name || '').trim(),
+            client_cnpj: formatCnpjCpf(ai.client_cnpj || det.client_cnpj),
+            client_contact: String(ai.client_contact || det.client_contact || '').trim(),
+            seller_name: String(ai.seller_name || det.seller_name || '').trim(),
+            total_value_brl: parseBrlNumber(ai.total_value_brl) || det.total_value_brl || 0,
+            discount_brl: parseBrlNumber(ai.discount_brl) || 0,
+            payment_condition: String(ai.payment_condition || det.payment_condition || '').trim(),
+            payment_method: String(ai.payment_method || det.payment_method || '').trim(),
+            freight_type: String(ai.freight_type || det.freight_type || '').toUpperCase().trim(),
+            freight_value_brl: parseBrlNumber(ai.freight_value_brl) || 0,
+            has_signature: ai.has_signature !== undefined ? !!ai.has_signature : det.has_signature,
+            signature_details: String(ai.signature_details || det.signature_details || '').trim(),
+            items: (Array.isArray(ai.items) && ai.items.length > 0) ? ai.items : det.items
+        };
+    }
+
+    function normalizeTermsTokens(str) {
+        return String(str || '')
+            .toLowerCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9/%]+/g, ' ')
+            .trim();
+    }
+
+    async function compareWithGeminiDualPdf(proposalBuffer, salesOrderBuffer) {
+        const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+        if (!apiKey || !proposalBuffer || !salesOrderBuffer) return null;
+        const isPropPdf = proposalBuffer.slice(0, 5).toString('utf8') === '%PDF-';
+        const isOrdPdf = salesOrderBuffer.slice(0, 5).toString('utf8') === '%PDF-';
+        if (!isPropPdf || !isOrdPdf) return null;
+        if (proposalBuffer.length + salesOrderBuffer.length > 14 * 1024 * 1024) return null;
+
+        try {
+            const modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+            const prompt = `Você é Auditor Financeiro de Faturamento da Tecfag. Compare rigorosamente o DOCUMENTO 1 (Proposta Comercial Assinada pelo Cliente) com o DOCUMENTO 2 (Pedido de Venda gerado no ERP Next).
+O Pedido de Venda DEVE ser um espelho fiel da Proposta Comercial. Observe que datas de vencimento no Pedido que correspondam exatamente aos prazos em dias da Proposta (ex: 30/60/90 dias) são compatíveis ('OK'), mas quantidade de parcelas diferente, prazos diferentes (ex: 30/60/90 vs 28/56), valores diferentes, forma de pagamento diferente (ex: PIX vs Boleto) ou frete diferente (CIF vs FOB) são 'DIVERGENT'.
+Retorne ESTRITAMENTE este JSON:
+{
+  "rows": [
+    { "key": "assinatura", "proposal_value": "...", "order_value": "Ref. Proposta", "status": "OK ou WARN", "note": "..." },
+    { "key": "cliente_cnpj", "proposal_value": "...", "order_value": "...", "status": "OK ou DIVERGENT", "note": "..." },
+    { "key": "itens_skus", "proposal_value": "...", "order_value": "...", "status": "OK ou DIVERGENT", "note": "..." },
+    { "key": "valor_total", "proposal_value": "...", "order_value": "...", "status": "OK ou DIVERGENT", "note": "..." },
+    { "key": "condicao_pagamento", "proposal_value": "...", "order_value": "...", "status": "OK ou DIVERGENT", "note": "..." },
+    { "key": "forma_pagamento", "proposal_value": "...", "order_value": "...", "status": "OK ou DIVERGENT", "note": "..." },
+    { "key": "frete", "proposal_value": "...", "order_value": "...", "status": "OK ou DIVERGENT", "note": "..." }
+  ]
+}`;
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [
+                            { text: prompt },
+                            { text: 'DOCUMENTO 1 — PROPOSTA COMERCIAL ASSINADA:' },
+                            { inlineData: { mimeType: 'application/pdf', data: proposalBuffer.toString('base64') } },
+                            { text: 'DOCUMENTO 2 — PEDIDO DE VENDA DO NEXT:' },
+                            { inlineData: { mimeType: 'application/pdf', data: salesOrderBuffer.toString('base64') } }
+                        ]
+                    }],
+                    generationConfig: { responseMimeType: 'application/json' }
+                })
+            });
+            if (!resp.ok) return null;
+            const data = await resp.json();
+            const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawJson) return null;
+            return JSON.parse(rawJson.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim());
+        } catch (err) {
+            return null;
+        }
+    }
+
+    async function compareProposalVsSalesOrder({ order, proposalData, salesOrderData, proposalBuffer, salesOrderBuffer }) {
+        // Se não existe proposta extraída ainda, usa os dados comerciais preenchidos no próprio card como baseline
+        const prop = proposalData || {
+            doc_number: order.proposta_next || '',
+            client_name: order.client_name || '',
+            client_cnpj: order.client_cnpj || '',
+            total_value_brl: Number(order.order_value_brl) || 0,
+            payment_condition: order.payment_terms || '',
+            payment_method: order.payment_terms || '',
+            freight_type: '',
+            has_signature: !!order.has_proposal_file,
+            signature_details: order.has_proposal_file ? 'Arquivo de proposta anexado' : 'Proposta PDF ainda não anexada (comparando com dados do card)',
+            items: [{ sku: order.machine_sku || '', description: order.machine_name || '', qty: order.machine_qty || 1 }]
+        };
+        const ord = salesOrderData || {};
+
+        const ROW_LABELS = {
+            assinatura: '1. Assinatura / Aceite na Proposta',
+            cliente_cnpj: '2. Cliente & CNPJ / CPF',
+            itens_skus: '3. Equipamentos, SKUs & Quantidade',
+            valor_total: '4. Preço, Descontos & Valor Total',
+            condicao_pagamento: '5. Condição de Pagamento / Parcelas',
+            forma_pagamento: '6. Forma de Pagamento',
+            frete: '7. Frete (CIF / FOB)'
+        };
+
+        // Comparação determinística precisa (base matemática e textual)
+        const propCnpj = digitsOnly(prop.client_cnpj || order.client_cnpj);
+        const ordCnpj = digitsOnly(ord.client_cnpj);
+        let cnpjStatus = 'OK';
+        if (!propCnpj || !ordCnpj) cnpjStatus = 'WARN';
+        else if (propCnpj !== ordCnpj) cnpjStatus = 'DIVERGENT';
+
+        const propVal = Number(prop.total_value_brl) || Number(order.order_value_brl) || 0;
+        const ordVal = Number(ord.total_value_brl) || 0;
+        let valStatus = 'OK';
+        if (!propVal || !ordVal) valStatus = 'WARN';
+        else if (Math.abs(propVal - ordVal) > 0.05) valStatus = 'DIVERGENT';
+
+        const fmtVal = (v) => v ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Não identificado';
+
+        const propItemsSummary = (Array.isArray(prop.items) && prop.items.length > 0)
+            ? prop.items.map((i) => `${i.qty || 1}x ${i.sku ? '[' + i.sku + '] ' : ''}${i.description || ''}`).join(' + ')
+            : `${order.machine_qty || 1}x ${order.machine_sku ? '[' + order.machine_sku + '] ' : ''}${order.machine_name || ''}`;
+        const ordItemsSummary = (Array.isArray(ord.items) && ord.items.length > 0)
+            ? ord.items.map((i) => `${i.qty || 1}x ${i.sku ? '[' + i.sku + '] ' : ''}${i.description || ''}`).join(' + ')
+            : 'Itens não lidos automaticamente';
+
+        let itemStatus = 'WARN';
+        if (Array.isArray(ord.items) && ord.items.length > 0) {
+            const propSkus = (Array.isArray(prop.items) ? prop.items : []).map((i) => String(i.sku || '').toUpperCase()).filter(Boolean);
+            if (!propSkus.length && order.machine_sku) propSkus.push(String(order.machine_sku).toUpperCase());
+            const ordSkus = ord.items.map((i) => String(i.sku || '').toUpperCase()).filter(Boolean);
+            const propQty = (Array.isArray(prop.items) && prop.items.length) ? prop.items.reduce((a, b) => a + (Number(b.qty) || 1), 0) : (Number(order.machine_qty) || 1);
+            const ordQty = ord.items.reduce((a, b) => a + (Number(b.qty) || 1), 0);
+
+            if (propSkus.length > 0 && ordSkus.length > 0) {
+                const allSkusMatch = propSkus.every((s) => ordSkus.includes(s)) && ordSkus.every((s) => propSkus.includes(s));
+                itemStatus = (allSkusMatch && propQty === ordQty) ? 'OK' : 'DIVERGENT';
+            } else {
+                itemStatus = (propQty === ordQty) ? 'OK' : 'DIVERGENT';
+            }
+        }
+
+        const pCond = String(prop.payment_condition || order.payment_terms || '').trim();
+        const oCond = String(ord.payment_condition || '').trim();
+        let condStatus = 'WARN';
+        if (pCond && oCond) {
+            condStatus = (normalizeTermsTokens(pCond) === normalizeTermsTokens(oCond)) ? 'OK' : 'DIVERGENT';
+        }
+
+        const pMeth = String(prop.payment_method || '').trim();
+        const oMeth = String(ord.payment_method || '').trim();
+        let methStatus = 'WARN';
+        if (pMeth && oMeth) {
+            methStatus = (normalizeTermsTokens(pMeth) === normalizeTermsTokens(oMeth)) ? 'OK' : 'DIVERGENT';
+        } else if (!pMeth && !oMeth && condStatus === 'OK') {
+            methStatus = 'OK';
+        }
+
+        const pFreight = String(prop.freight_type || '').toUpperCase().trim();
+        const oFreight = String(ord.freight_type || '').toUpperCase().trim();
+        let freightStatus = 'WARN';
+        if (pFreight && oFreight) {
+            freightStatus = (pFreight === oFreight) ? 'OK' : 'DIVERGENT';
+        } else if (!pFreight && !oFreight) {
+            freightStatus = 'OK';
+        }
+
+        let rows = [
+            {
+                key: 'assinatura',
+                label: ROW_LABELS.assinatura,
+                proposal_value: prop.has_signature ? `✅ ${prop.signature_details || 'Assinatura identificada'}` : '⚠️ Sem assinatura detectada automaticamente (conferir PDF)',
+                order_value: ord.doc_number ? `Pedido Next Nº ${ord.doc_number}` : 'Pedido de Venda anexado',
+                status: prop.has_signature ? 'OK' : 'WARN'
+            },
+            {
+                key: 'cliente_cnpj',
+                label: ROW_LABELS.cliente_cnpj,
+                proposal_value: [prop.client_cnpj || order.client_cnpj, prop.client_name || order.client_name].filter(Boolean).join(' — ') || 'Não informado',
+                order_value: [ord.client_cnpj, ord.client_name].filter(Boolean).join(' — ') || 'Não identificado',
+                status: cnpjStatus
+            },
+            {
+                key: 'itens_skus',
+                label: ROW_LABELS.itens_skus,
+                proposal_value: propItemsSummary,
+                order_value: ordItemsSummary,
+                status: itemStatus
+            },
+            {
+                key: 'valor_total',
+                label: ROW_LABELS.valor_total,
+                proposal_value: fmtVal(propVal),
+                order_value: fmtVal(ordVal),
+                status: valStatus
+            },
+            {
+                key: 'condicao_pagamento',
+                label: ROW_LABELS.condicao_pagamento,
+                proposal_value: pCond || 'Não informada na proposta',
+                order_value: oCond || 'Não identificada no pedido',
+                status: condStatus
+            },
+            {
+                key: 'forma_pagamento',
+                label: ROW_LABELS.forma_pagamento,
+                proposal_value: pMeth || (pCond || 'Conforme condição'),
+                order_value: oMeth || (oCond || 'Conforme condição'),
+                status: methStatus
+            },
+            {
+                key: 'frete',
+                label: ROW_LABELS.frete,
+                proposal_value: pFreight || 'Não especificado',
+                order_value: oFreight || 'Não especificado',
+                status: freightStatus
+            }
+        ];
+
+        // Se ambos forem PDFs reais e o Gemini estiver ativo, refina semântica de parcelas/vencimentos/frete/assinatura mantendo travas matemáticas de CNPJ e Valor
+        const dualAi = await compareWithGeminiDualPdf(proposalBuffer, salesOrderBuffer);
+        if (dualAi && Array.isArray(dualAi.rows)) {
+            rows = rows.map((baseRow) => {
+                const aiRow = dualAi.rows.find((r) => r.key === baseRow.key);
+                if (!aiRow) return baseRow;
+                // Para CNPJ e Valor Total, se a matemática determinística já provou DIVERGENT ou OK, respeitamos a matemática
+                let finalStatus = aiRow.status === 'DIVERGENT' ? 'DIVERGENT' : (aiRow.status === 'OK' ? 'OK' : 'WARN');
+                if (baseRow.key === 'cliente_cnpj' && propCnpj && ordCnpj) finalStatus = cnpjStatus;
+                if (baseRow.key === 'valor_total' && propVal && ordVal) finalStatus = valStatus;
+                return {
+                    key: baseRow.key,
+                    label: baseRow.label,
+                    proposal_value: String(aiRow.proposal_value || baseRow.proposal_value),
+                    order_value: String(aiRow.order_value || baseRow.order_value),
+                    status: finalStatus,
+                    note: String(aiRow.note || '')
+                };
+            });
+        }
+
+        const divergentRows = rows.filter((r) => r.status === 'DIVERGENT');
+        const overall_status = divergentRows.length > 0 ? 'DIVERGENT' : 'MIRROR_OK';
+        const divergence_summary = divergentRows.map((r) =>
+            `${r.label.replace(/^\d+\.\s*/, '')}: [Proposta: ${r.proposal_value}] × [Pedido Next: ${r.order_value}]`
+        ).join(' | ');
+
+        return {
+            audited_at: new Date().toISOString(),
+            has_proposal_pdf: !!order.has_proposal_file,
+            overall_status,
+            divergent_count: divergentRows.length,
+            divergence_summary,
+            rows
+        };
+    }
+
     // Controle de acesso do ambiente piloto
     function isSuperAdminUser(user) {
         if (!user) return false;
@@ -1209,12 +1696,27 @@ module.exports = function registerOrderChecklistTestModule({
         let checklist = {};
         let timeline = [];
         let danfe_audit = null;
+        let proposal_extracted = null;
+        let sales_order_extracted = null;
+        let mirror_audit = null;
         try { checklist = JSON.parse(row.checklist_json || '{}'); } catch (e) { checklist = {}; }
         try { timeline = JSON.parse(row.timeline_json || '[]'); } catch (e) { timeline = []; }
         try {
             const parsedAudit = JSON.parse(row.danfe_audit_json || '{}');
             if (parsedAudit && parsedAudit.audited_at) danfe_audit = parsedAudit;
         } catch (e) { danfe_audit = null; }
+        try {
+            const pe = JSON.parse(row.proposal_extracted_json || '{}');
+            if (pe && (pe.doc_number || pe.client_cnpj || pe.total_value_brl || pe.source)) proposal_extracted = pe;
+        } catch (e) { proposal_extracted = null; }
+        try {
+            const so = JSON.parse(row.sales_order_extracted_json || '{}');
+            if (so && (so.doc_number || so.client_cnpj || so.total_value_brl || so.source)) sales_order_extracted = so;
+        } catch (e) { sales_order_extracted = null; }
+        try {
+            const ma = JSON.parse(row.mirror_audit_json || '{}');
+            if (ma && ma.audited_at) mirror_audit = ma;
+        } catch (e) { mirror_audit = null; }
 
         const health = evaluateChecklistHealth(row.checklist_profile, checklist);
         return {
@@ -1222,6 +1724,11 @@ module.exports = function registerOrderChecklistTestModule({
             checklist,
             timeline,
             danfe_audit,
+            proposal_extracted,
+            sales_order_extracted,
+            mirror_audit,
+            has_proposal_file: !!String(row.proposal_filename || '').trim(),
+            has_sales_order_file: !!String(row.sales_order_filename || '').trim(),
             has_danfe_file: !!String(row.danfe_filename || '').trim(),
             checklist_health: health
         };
@@ -1335,6 +1842,68 @@ module.exports = function registerOrderChecklistTestModule({
         res.json({ items: matches });
     });
 
+    // LEITURA INSTANTÂNEA DA PROPOSTA ASSINADA NO MODAL "NOVA VENDA" (ZERO DIGITAÇÃO PRO VENDEDOR)
+    app.post('/api/order-checklist-test/parse-proposal-intake', authenticateToken, requirePilotAccess, danfeUpload.single('proposal_file'), async (req, res) => {
+        try {
+            if (!req.file || !req.file.buffer) {
+                return res.status(400).json({ error: 'Anexe o arquivo PDF da Proposta Comercial Assinada.' });
+            }
+            const origName = String(req.file.originalname || 'proposta_assinada.pdf');
+            const ext = path.extname(origName).toLowerCase() || '.pdf';
+            const stagedFilename = `intake_proposal_${Date.now()}_${Math.floor(Math.random() * 9999)}${ext}`;
+            fs.writeFileSync(path.join(DANFE_DIR, stagedFilename), req.file.buffer);
+
+            const extracted = await extractCommercialDocData(req.file.buffer, origName, 'PROPOSAL');
+
+            // Tenta identificar a máquina principal no catálogo oficial
+            const catalog = getCatalogProducts();
+            let matchedProduct = null;
+            if (Array.isArray(extracted.items) && extracted.items.length > 0) {
+                const firstItem = extracted.items[0];
+                const skuUp = String(firstItem.sku || '').toUpperCase().trim();
+                if (skuUp) {
+                    matchedProduct = catalog.find((p) => String(p.sku || '').toUpperCase() === skuUp) || null;
+                }
+                if (!matchedProduct && firstItem.description) {
+                    const descCompact = String(firstItem.description).toUpperCase().replace(/[^A-Z0-9]/g, '');
+                    matchedProduct = catalog.find((p) => {
+                        const pCode = String(p.vendorCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+                        return pCode.length >= 4 && descCompact.includes(pCode);
+                    }) || null;
+                }
+            }
+
+            const firstIt = (Array.isArray(extracted.items) && extracted.items[0]) || {};
+            const finalSku = (matchedProduct && matchedProduct.sku) || firstIt.sku || '';
+            const finalMachineName = (matchedProduct && matchedProduct.name) || firstIt.description || '';
+            const profileInfo = detectProfileFromProduct(finalSku, finalMachineName, matchedProduct ? matchedProduct.group : '');
+
+            res.json({
+                ok: true,
+                staged_proposal_filename: stagedFilename,
+                proposal_original_name: origName,
+                extracted,
+                suggested: {
+                    proposta_next: extracted.doc_number || '',
+                    client_name: extracted.client_name || '',
+                    client_cnpj: extracted.client_cnpj || '',
+                    client_contact: extracted.client_contact || '',
+                    seller_name: extracted.seller_name || '',
+                    order_value_brl: extracted.total_value_brl || 0,
+                    payment_terms: [extracted.payment_condition, extracted.payment_method, extracted.freight_type ? 'Frete ' + extracted.freight_type : ''].filter(Boolean).join(' • '),
+                    machine_sku: finalSku,
+                    machine_name: finalMachineName,
+                    machine_qty: Number(firstIt.qty) || 1,
+                    checklist_profile: profileInfo.profileId,
+                    isSparePart: profileInfo.isSparePart
+                }
+            });
+        } catch (err) {
+            console.error('[CHECKLIST TESTE] Erro em parse-proposal-intake:', err);
+            res.status(500).json({ error: 'Erro ao ler Proposta Comercial.' });
+        }
+    });
+
     app.post('/api/order-checklist-test/orders', authenticateToken, requirePilotAccess, async (req, res) => {
         try {
             const b = req.body || {};
@@ -1351,13 +1920,27 @@ module.exports = function registerOrderChecklistTestModule({
             const checklistObj = (b.checklist && typeof b.checklist === 'object') ? b.checklist : {};
             const actorName = String(b.actor_label || req.user.username || 'Admin').trim();
 
+            let propFilename = '';
+            let propOrigName = '';
+            let propExtractedJson = '{}';
+            if (b.staged_proposal_filename) {
+                const candidate = path.basename(String(b.staged_proposal_filename));
+                if (fs.existsSync(path.join(DANFE_DIR, candidate))) {
+                    propFilename = candidate;
+                    propOrigName = String(b.proposal_original_name || 'Proposta_Assinada.pdf').trim();
+                    if (b.proposal_extracted && typeof b.proposal_extracted === 'object') {
+                        propExtractedJson = JSON.stringify(b.proposal_extracted);
+                    }
+                }
+            }
+
             const timeline = [
                 {
                     at: nowIso,
                     actor: actorName,
                     role: String(b.simulated_role || 'Comercial'),
                     type: 'CREATED',
-                    text: `Card ${cardCode} criado na Etapa 1 (${machineName}${b.machine_sku ? ' • ' + b.machine_sku : ''}).`
+                    text: `Card ${cardCode} criado na Etapa 1 (${machineName}${b.machine_sku ? ' • ' + b.machine_sku : ''})${propFilename ? ' com Proposta Comercial Assinada anexada (' + propOrigName + ')' : ''}.`
                 }
             ];
 
@@ -1366,9 +1949,10 @@ module.exports = function registerOrderChecklistTestModule({
                 client_contact_name, client_contact_phone, client_city_uf,
                 seller_name, seller_email, order_value_brl, payment_terms,
                 machine_sku, machine_name, machine_qty, checklist_profile, checklist_json, checklist_notes,
+                proposal_filename, proposal_original_name, proposal_extracted_json,
                 requires_workshop_sat, stage, is_completed, is_blocked,
                 timeline_json, is_demo, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, ?, 0, ?, ?)`, [
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, ?, 0, ?, ?)`, [
                 cardCode,
                 String(b.erp_order_number || '').trim(),
                 String(b.proposta_next || '').trim(),
@@ -1387,6 +1971,9 @@ module.exports = function registerOrderChecklistTestModule({
                 profileId,
                 JSON.stringify(checklistObj),
                 String(b.checklist_notes || '').trim(),
+                propFilename,
+                propOrigName,
+                propExtractedJson,
                 b.requires_workshop_sat ? 1 : 0,
                 JSON.stringify(timeline),
                 nowIso,
@@ -1461,6 +2048,7 @@ module.exports = function registerOrderChecklistTestModule({
                 startup_tech_name = ?,
                 posvenda_notes = ?,
                 danfe_mismatch_justification = ?,
+                mirror_override_justification = ?,
                 timeline_json = ?,
                 updated_at = ?
             WHERE id = ?`, [
@@ -1497,6 +2085,7 @@ module.exports = function registerOrderChecklistTestModule({
                 b.startup_tech_name !== undefined ? String(b.startup_tech_name).trim() : existing.startup_tech_name,
                 b.posvenda_notes !== undefined ? String(b.posvenda_notes).trim() : existing.posvenda_notes,
                 b.danfe_mismatch_justification !== undefined ? String(b.danfe_mismatch_justification).trim() : (existing.danfe_mismatch_justification || ''),
+                b.mirror_override_justification !== undefined ? String(b.mirror_override_justification).trim() : (existing.mirror_override_justification || ''),
                 JSON.stringify(timeline),
                 nowIso,
                 id
@@ -1578,6 +2167,14 @@ module.exports = function registerOrderChecklistTestModule({
             }
             // TRAVA ETAPA 3 -> ETAPA 4 (Financeiro -> Estoque)
             else if (order.stage === 3) {
+                if (order.mirror_audit && order.mirror_audit.overall_status === 'DIVERGENT') {
+                    const mJust = String(order.mirror_override_justification || '').trim();
+                    if (mJust.length < 6) {
+                        return res.status(400).json({
+                            error: 'ESPELHO PROPOSTA × PEDIDO REPROVADO: Há divergência entre a Proposta Comercial Assinada e o Pedido de Venda do Next. Clique em "🚨 Travar & Devolver Divergência" para correção do Pedido ou registre justificativa formal aprovada.'
+                        });
+                    }
+                }
                 if (!String(order.nf_number || '').trim()) {
                     return res.status(400).json({
                         error: 'Anexe a DANFE (PDF/XML) ou informe o Número da Nota Fiscal emitida antes de liberar para separação no Estoque.'
@@ -1836,6 +2433,271 @@ module.exports = function registerOrderChecklistTestModule({
         }
     });
 
+    // UPLOAD DA PROPOSTA COMERCIAL ASSINADA (ETAPA 1 VENDEDOR — OU SUBSTITUIÇÃO)
+    app.post('/api/order-checklist-test/orders/:id/upload-proposal', authenticateToken, requirePilotAccess, danfeUpload.single('proposal_file'), async (req, res) => {
+        try {
+            const id = parseInt(req.params.id, 10);
+            const raw = await dbGet(`SELECT * FROM checklist_test_orders WHERE id = ?`, [id]);
+            if (!raw) return res.status(404).json({ error: 'Card não encontrado.' });
+            if (!req.file || !req.file.buffer) {
+                return res.status(400).json({ error: 'Selecione o PDF da Proposta Comercial Assinada pelo cliente.' });
+            }
+
+            const origName = String(req.file.originalname || 'proposta_assinada.pdf');
+            const ext = path.extname(origName).toLowerCase() || '.pdf';
+            const safeCode = String(raw.card_code || `order_${id}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+            const storedFilename = `${safeCode}_proposal_${Date.now()}${ext}`;
+            if (raw.proposal_filename) {
+                const oldP = path.join(DANFE_DIR, path.basename(raw.proposal_filename));
+                if (fs.existsSync(oldP)) { try { fs.unlinkSync(oldP); } catch (e) {} }
+            }
+            fs.writeFileSync(path.join(DANFE_DIR, storedFilename), req.file.buffer);
+
+            const extracted = await extractCommercialDocData(req.file.buffer, origName, 'PROPOSAL');
+            const nowIso = new Date().toISOString();
+            const actor = String((req.body && req.body.actor_label) || req.user.username || 'Comercial');
+            const simRole = String((req.body && req.body.simulated_role) || 'Comercial');
+
+            const hydrated = hydrateOrderRow({ ...raw, proposal_filename: storedFilename });
+            let mirrorAuditJson = raw.mirror_audit_json || '{}';
+
+            // Se já houver Pedido do Next anexado na Etapa 3, recalcula o comparativo espelho na hora!
+            if (raw.sales_order_filename) {
+                const soPath = path.join(DANFE_DIR, path.basename(raw.sales_order_filename));
+                const soBuf = fs.existsSync(soPath) ? fs.readFileSync(soPath) : null;
+                let soData = null;
+                try { soData = JSON.parse(raw.sales_order_extracted_json || '{}'); } catch (e) {}
+                const mirror = await compareProposalVsSalesOrder({
+                    order: hydrated,
+                    proposalData: extracted,
+                    salesOrderData: soData,
+                    proposalBuffer: req.file.buffer,
+                    salesOrderBuffer: soBuf
+                });
+                mirrorAuditJson = JSON.stringify(mirror);
+            }
+
+            const timeline = Array.isArray(hydrated.timeline) ? hydrated.timeline : [];
+            timeline.push({
+                at: nowIso,
+                actor,
+                role: simRole,
+                type: 'UPDATED',
+                text: `📄 PROPOSTA COMERCIAL ASSINADA ANEXADA (${origName})${extracted.doc_number ? ' • Proposta Nº ' + extracted.doc_number : ''}${extracted.total_value_brl ? ' • Total R$ ' + extracted.total_value_brl.toFixed(2) : ''}.`
+            });
+
+            const autoTerms = [extracted.payment_condition, extracted.payment_method, extracted.freight_type ? 'Frete ' + extracted.freight_type : ''].filter(Boolean).join(' • ');
+            await dbRun(`UPDATE checklist_test_orders SET
+                proposta_next = COALESCE(NULLIF(proposta_next, ''), ?),
+                client_cnpj = COALESCE(NULLIF(client_cnpj, ''), ?),
+                order_value_brl = CASE WHEN order_value_brl > 0 THEN order_value_brl ELSE ? END,
+                payment_terms = COALESCE(NULLIF(payment_terms, ''), ?),
+                proposal_filename = ?,
+                proposal_original_name = ?,
+                proposal_extracted_json = ?,
+                mirror_audit_json = ?,
+                timeline_json = ?,
+                updated_at = ?
+            WHERE id = ?`, [
+                extracted.doc_number || '',
+                extracted.client_cnpj || '',
+                Number(extracted.total_value_brl) || 0,
+                autoTerms,
+                storedFilename,
+                origName,
+                JSON.stringify(extracted),
+                mirrorAuditJson,
+                JSON.stringify(timeline),
+                nowIso,
+                id
+            ]);
+
+            const updated = await dbGet(`SELECT * FROM checklist_test_orders WHERE id = ?`, [id]);
+            res.json({ ok: true, extracted, order: hydrateOrderRow(updated) });
+        } catch (err) {
+            console.error('[CHECKLIST TESTE] Erro em upload-proposal:', err);
+            res.status(500).json({ error: 'Erro ao processar Proposta Comercial.' });
+        }
+    });
+
+    // UPLOAD DO PEDIDO DE VENDA DO NEXT NA ETAPA 3 (FERNANDA) + COMPARAÇÃO ESPELHO AUTOMÁTICA
+    app.post('/api/order-checklist-test/orders/:id/upload-sales-order', authenticateToken, requirePilotAccess, danfeUpload.single('sales_order_file'), async (req, res) => {
+        try {
+            const id = parseInt(req.params.id, 10);
+            const raw = await dbGet(`SELECT * FROM checklist_test_orders WHERE id = ?`, [id]);
+            if (!raw) return res.status(404).json({ error: 'Card não encontrado.' });
+            if (!req.file || !req.file.buffer) {
+                return res.status(400).json({ error: 'Selecione o PDF do Pedido de Venda salvo do Next.' });
+            }
+
+            const origName = String(req.file.originalname || 'pedido_next.pdf');
+            const ext = path.extname(origName).toLowerCase() || '.pdf';
+            const safeCode = String(raw.card_code || `order_${id}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+            const storedFilename = `${safeCode}_sales_order_${Date.now()}${ext}`;
+            if (raw.sales_order_filename) {
+                const oldS = path.join(DANFE_DIR, path.basename(raw.sales_order_filename));
+                if (fs.existsSync(oldS)) { try { fs.unlinkSync(oldS); } catch (e) {} }
+            }
+            fs.writeFileSync(path.join(DANFE_DIR, storedFilename), req.file.buffer);
+
+            const salesOrderData = await extractCommercialDocData(req.file.buffer, origName, 'SALES_ORDER');
+            const hydrated = hydrateOrderRow(raw);
+
+            let propBuf = null;
+            if (raw.proposal_filename) {
+                const pPath = path.join(DANFE_DIR, path.basename(raw.proposal_filename));
+                if (fs.existsSync(pPath)) propBuf = fs.readFileSync(pPath);
+            }
+
+            const mirror = await compareProposalVsSalesOrder({
+                order: hydrated,
+                proposalData: hydrated.proposal_extracted,
+                salesOrderData,
+                proposalBuffer: propBuf,
+                salesOrderBuffer: req.file.buffer
+            });
+
+            const nowIso = new Date().toISOString();
+            const actor = String((req.body && req.body.actor_label) || req.user.username || 'Fernanda');
+            const simRole = String((req.body && req.body.simulated_role) || 'Financeiro');
+
+            const timeline = Array.isArray(hydrated.timeline) ? hydrated.timeline : [];
+            timeline.push({
+                at: nowIso,
+                actor,
+                role: simRole,
+                type: mirror.overall_status === 'DIVERGENT' ? 'RETURNED' : 'APPROVED',
+                text: mirror.overall_status === 'DIVERGENT'
+                    ? `📑 PEDIDO DO NEXT ANEXADO (${origName}) — 🔴 DIVERGÊNCIA DETECTADA NO ESPELHO C/ A PROPOSTA: ${mirror.divergence_summary}`
+                    : `📑 PEDIDO DO NEXT ANEXADO (${origName}) — 🟢 100% ESPELHO CONFIRMADO COM A PROPOSTA COMERCIAL!`
+            });
+
+            await dbRun(`UPDATE checklist_test_orders SET
+                erp_order_number = COALESCE(NULLIF(erp_order_number, ''), ?),
+                sales_order_filename = ?,
+                sales_order_original_name = ?,
+                sales_order_extracted_json = ?,
+                mirror_audit_json = ?,
+                mirror_override_justification = '',
+                timeline_json = ?,
+                updated_at = ?
+            WHERE id = ?`, [
+                salesOrderData.doc_number || '',
+                storedFilename,
+                origName,
+                JSON.stringify(salesOrderData),
+                JSON.stringify(mirror),
+                JSON.stringify(timeline),
+                nowIso,
+                id
+            ]);
+
+            const updated = await dbGet(`SELECT * FROM checklist_test_orders WHERE id = ?`, [id]);
+            res.json({
+                ok: true,
+                sales_order_extracted: salesOrderData,
+                mirror_audit: mirror,
+                order: hydrateOrderRow(updated)
+            });
+        } catch (err) {
+            console.error('[CHECKLIST TESTE] Erro em upload-sales-order:', err);
+            res.status(500).json({ error: 'Erro ao comparar Pedido de Venda do Next com a Proposta.' });
+        }
+    });
+
+    // BOTÃO DE 1 CLIQUE DA FERNANDA: TRAVAR E DEVOLVER DIVERGÊNCIA PROPOSTA × PEDIDO DO NEXT
+    app.post('/api/order-checklist-test/orders/:id/report-mirror-divergence', authenticateToken, requirePilotAccess, async (req, res) => {
+        try {
+            const id = parseInt(req.params.id, 10);
+            const raw = await dbGet(`SELECT * FROM checklist_test_orders WHERE id = ?`, [id]);
+            if (!raw) return res.status(404).json({ error: 'Card não encontrado.' });
+
+            const order = hydrateOrderRow(raw);
+            const b = req.body || {};
+            const extraNote = String(b.extra_note || '').trim();
+            const autoSummary = (order.mirror_audit && order.mirror_audit.divergence_summary)
+                ? order.mirror_audit.divergence_summary
+                : 'Pedido de Venda do Next divergente da Proposta Comercial assinada pelo cliente.';
+            const fullReason = `DIVERGÊNCIA PROPOSTA × PEDIDO NEXT: ${autoSummary}${extraNote ? ' • Obs Financeiro: ' + extraNote : ''}`;
+            const actionOwner = `Back Office (Rafaela) + Comercial (${order.seller_name || 'Vendedor'})`;
+
+            const actor = String(b.actor_label || req.user.username || 'Fernanda');
+            const simRole = String(b.simulated_role || 'Financeiro');
+            const nowIso = new Date().toISOString();
+
+            const timeline = Array.isArray(order.timeline) ? order.timeline : [];
+            timeline.push({
+                at: nowIso,
+                actor,
+                role: simRole,
+                type: 'BLOCKED',
+                category: '📄 Divergência Proposta Assinada × Pedido de Venda',
+                text: `🚨 DEVOLVIDO P/ CORREÇÃO DO PEDIDO NO NEXT (Etapa 2): ${fullReason}`
+            });
+
+            await dbRun(`UPDATE checklist_test_orders SET
+                stage = 2,
+                is_blocked = 1,
+                block_category = 'DOC_COMERCIAL',
+                block_reason = ?,
+                block_action_owner = ?,
+                blocked_by = ?,
+                blocked_at = ?,
+                timeline_json = ?,
+                updated_at = ?
+            WHERE id = ?`, [
+                fullReason,
+                actionOwner,
+                `${actor} (${simRole})`,
+                nowIso,
+                JSON.stringify(timeline),
+                nowIso,
+                id
+            ]);
+
+            const updated = await dbGet(`SELECT * FROM checklist_test_orders WHERE id = ?`, [id]);
+            res.json({ ok: true, order: hydrateOrderRow(updated) });
+        } catch (err) {
+            res.status(500).json({ error: 'Erro ao reportar divergência Proposta x Pedido.' });
+        }
+    });
+
+    // VISUALIZADOR UNIFICADO DE DOCUMENTOS ANEXADOS (PROPOSTA, PEDIDO NEXT, DANFE)
+    app.get('/api/order-checklist-test/orders/:id/doc/:docType', authenticateToken, requirePilotAccess, async (req, res) => {
+        try {
+            const id = parseInt(req.params.id, 10);
+            const docType = String(req.params.docType || '').toLowerCase();
+            const raw = await dbGet(`SELECT * FROM checklist_test_orders WHERE id = ?`, [id]);
+            if (!raw) return res.status(404).send('Pedido não encontrado.');
+
+            let fname = '';
+            let orig = '';
+            if (docType === 'proposal') {
+                fname = raw.proposal_filename;
+                orig = raw.proposal_original_name;
+            } else if (docType === 'sales-order') {
+                fname = raw.sales_order_filename;
+                orig = raw.sales_order_original_name;
+            } else {
+                fname = raw.danfe_filename;
+                orig = raw.danfe_original_name;
+            }
+
+            if (!fname) return res.status(404).send('Documento não anexado neste pedido.');
+            const filePath = path.join(DANFE_DIR, path.basename(fname));
+            if (!fs.existsSync(filePath)) return res.status(404).send('Arquivo não encontrado no disco.');
+
+            const lower = filePath.toLowerCase();
+            const mime = lower.endsWith('.xml') ? 'application/xml; charset=utf-8'
+                : (lower.endsWith('.pdf') ? 'application/pdf' : 'text/plain; charset=utf-8');
+            res.setHeader('Content-Type', mime);
+            res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(orig || fname)}"`);
+            res.sendFile(filePath);
+        } catch (err) {
+            res.status(500).send('Erro ao abrir documento.');
+        }
+    });
+
     // UPLOAD & LEITURA AUTOMÁTICA DE DANFE (PDF / XML) NA ETAPA 3 COM AUDITORIA CRUZADA
     app.post('/api/order-checklist-test/orders/:id/upload-danfe', authenticateToken, requirePilotAccess, danfeUpload.single('danfe_file'), async (req, res) => {
         try {
@@ -1956,10 +2818,12 @@ module.exports = function registerOrderChecklistTestModule({
     app.delete('/api/order-checklist-test/orders/:id', authenticateToken, requirePilotAccess, async (req, res) => {
         try {
             const id = parseInt(req.params.id, 10);
-            const raw = await dbGet(`SELECT danfe_filename FROM checklist_test_orders WHERE id = ?`, [id]);
-            if (raw && raw.danfe_filename) {
-                const fp = path.join(DANFE_DIR, path.basename(raw.danfe_filename));
-                if (fs.existsSync(fp)) { try { fs.unlinkSync(fp); } catch (e) {} }
+            const raw = await dbGet(`SELECT danfe_filename, proposal_filename, sales_order_filename FROM checklist_test_orders WHERE id = ?`, [id]);
+            if (raw) {
+                [raw.danfe_filename, raw.proposal_filename, raw.sales_order_filename].filter(Boolean).forEach((fn) => {
+                    const fp = path.join(DANFE_DIR, path.basename(fn));
+                    if (fs.existsSync(fp)) { try { fs.unlinkSync(fp); } catch (e) {} }
+                });
             }
             await dbRun(`DELETE FROM checklist_test_orders WHERE id = ?`, [id]);
             res.json({ ok: true });
@@ -1972,10 +2836,12 @@ module.exports = function registerOrderChecklistTestModule({
         try {
             const mode = String((req.body && req.body.mode) || 'SEED_DEMO').toUpperCase();
             if (mode === 'CLEAR_ALL') {
-                const filesRows = await dbAll(`SELECT danfe_filename FROM checklist_test_orders WHERE danfe_filename != ''`);
+                const filesRows = await dbAll(`SELECT danfe_filename, proposal_filename, sales_order_filename FROM checklist_test_orders`);
                 for (const r of filesRows) {
-                    const fp = path.join(DANFE_DIR, path.basename(r.danfe_filename));
-                    if (fs.existsSync(fp)) { try { fs.unlinkSync(fp); } catch (e) {} }
+                    [r.danfe_filename, r.proposal_filename, r.sales_order_filename].filter(Boolean).forEach((fn) => {
+                        const fp = path.join(DANFE_DIR, path.basename(fn));
+                        if (fs.existsSync(fp)) { try { fs.unlinkSync(fp); } catch (e) {} }
+                    });
                 }
                 await dbRun(`DELETE FROM checklist_test_orders`);
             } else {

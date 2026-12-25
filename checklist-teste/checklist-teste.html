@@ -777,6 +777,24 @@
                 <button class="btn btn-sm" onclick="closeModal('modal-new-order')">✕</button>
             </div>
             <div class="modal-body">
+                <!-- UPLOAD DA PROPOSTA ASSINADA LOGO NA ABERTURA DO CARD (AUTO-PREENCHIMENTO IA) -->
+                <input type="file" id="new-proposal-file-input" accept=".pdf,application/pdf" style="display: none;" onchange="handleIntakeProposalFile(this.files[0])">
+                <div id="new-proposal-dropzone"
+                     onclick="document.getElementById('new-proposal-file-input').click()"
+                     ondragover="event.preventDefault(); this.style.borderColor='#38bdf8'; this.style.background='rgba(14,165,233,0.16)';"
+                     ondragleave="this.style.borderColor='rgba(56,189,248,0.45)'; this.style.background='rgba(14,165,233,0.07)';"
+                     ondrop="event.preventDefault(); this.style.borderColor='rgba(56,189,248,0.45)'; this.style.background='rgba(14,165,233,0.07)'; if(event.dataTransfer.files[0]) handleIntakeProposalFile(event.dataTransfer.files[0]);"
+                     style="border: 2px dashed rgba(56, 189, 248, 0.45); background: rgba(14, 165, 233, 0.07); border-radius: 10px; padding: 12px 14px; text-align: center; cursor: pointer; margin-bottom: 13px; transition: all 0.15s;">
+                    <div id="new-proposal-dropzone-text">
+                        <div style="font-size: 0.82rem; font-weight: 900; color: #7dd3fc;">
+                            📄 Vendedor: Arraste aqui o PDF da Proposta Comercial Assinada (ou clique)
+                        </div>
+                        <div style="font-size: 0.7rem; color: #cbd5e1; margin-top: 3px;">
+                            ✨ Zero digitação: a IA já preenche Cliente, CNPJ, Proposta, Valor, Pagamento e Máquina automaticamente e guarda a proposta p/ a Fernanda comparar na Etapa 3!
+                        </div>
+                    </div>
+                </div>
+
                 <div class="field" style="position: relative; margin-bottom: 12px;">
                     <label>🔎 Buscar Máquina / SKU no Catálogo Oficial do MRP (6.380 itens)*</label>
                     <input type="text" id="new-sku-search" class="input" placeholder="Digite ex: DGF500, BF650, FRD1000, ARLB, FUSION, TEFLON..." autocomplete="off" oninput="handleSkuSearchInput(this.value)">
@@ -815,20 +833,27 @@
                     </div>
                 </div>
 
-                <div class="form-grid-3">
+                <div class="form-grid-2">
                     <div class="field">
                         <label>Nº Proposta Next</label>
                         <input type="text" id="new-proposta-next" class="input" placeholder="Ex: 0026040">
                     </div>
                     <div class="field">
-                        <label>Nº Pedido ERP</label>
+                        <label>Nº Pedido ERP (se já houver)</label>
                         <input type="text" id="new-erp-order" class="input" placeholder="Ex: 0089310">
                     </div>
+                </div>
+                <div class="form-grid-2">
                     <div class="field">
-                        <label>Valor do Pedido (R$)</label>
+                        <label>Valor Total na Proposta (R$)</label>
                         <input type="number" step="0.01" id="new-order-value" class="input" placeholder="Ex: 14500.00">
                     </div>
-                </div>
+
+                        <div class="field">
+                            <label>Condição / Forma de Pagamento</label>
+                            <input type="text" id="new-payment-terms" class="input" placeholder="Ex: 30% PIX + 30/60/90d Boleto • Frete CIF">
+                        </div>
+                    </div>
 
                 <div class="form-grid-2">
                     <div class="field">
@@ -924,12 +949,16 @@
                             <div id="det-prior-summary-content" style="font-size: 0.76rem; color: #e2e8f0; line-height: 1.5;"></div>
                         </div>
 
-                        <!-- ETAPAS 1 & 2: DADOS COMERCIAIS & EQUIPAMENTO -->
+                        <!-- ETAPAS 1 & 2: DADOS COMERCIAIS & EQUIPAMENTO + PROPOSTA ASSINADA -->
                         <div class="panel" id="panel-stage-1-commercial">
                             <div class="panel-title">
-                                <span>📦 Dados do Pedido, Cliente & Equipamento</span>
+                                <span>📦 Dados do Pedido, Cliente & Proposta Comercial Assinada</span>
                                 <span id="det-workshop-pill"></span>
                             </div>
+
+                            <!-- ANEXO DA PROPOSTA COMERCIAL ASSINADA (VENDEDOR NA ETAPA 1) -->
+                            <input type="file" id="det-proposal-file-input" accept=".pdf,.txt,application/pdf" style="display: none;" onchange="handleOrderProposalUpload(this.files[0])">
+                            <div id="det-proposal-bar" style="margin-bottom: 12px; padding: 10px 12px; border-radius: 9px; background: rgba(14, 165, 233, 0.09); border: 1px dashed rgba(56, 189, 248, 0.45); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;"></div>
                             <div class="form-grid-3">
                                 <div class="field">
                                     <label>Cliente / Razão Social</label>
@@ -1002,14 +1031,55 @@
                             </div>
                         </div>
 
-                        <!-- ETAPA 3 EXCLUSIVA: FINANCEIRO (FERNANDA) COM LEITURA AUTOMÁTICA DE DANFE -->
+                        <!-- ETAPA 3 EXCLUSIVA: FINANCEIRO (FERNANDA) COM COMPARADOR ESPELHO (PROPOSTA × PEDIDO NEXT) + LEITURA DE DANFE -->
                         <div class="panel" id="panel-stage-3-financeiro" style="display: none; border-color: rgba(245, 158, 11, 0.45);">
                             <div class="panel-title" style="color: #fbbf24;">
-                                <span>💰 Etapa 3 — Faturamento & Auditoria Automática da DANFE (Fernanda)</span>
+                                <span>💰 Etapa 3 — Conferência Espelho & Faturamento (Fernanda)</span>
                                 <span class="pill pill-ok">🛡️ Pré-NF Já Validada</span>
                             </div>
 
-                            <!-- ZONA DE UPLOAD / DRAG & DROP DA DANFE (PDF OU XML) -->
+                            <!-- PASSO 3.1: COMPARAÇÃO ESPELHO AUTOMÁTICA (PROPOSTA ASSINADA × PEDIDO DO NEXT) -->
+                            <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 12px; margin-bottom: 14px;">
+                                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 9px;">
+                                    <div style="font-size: 0.78rem; font-weight: 900; color: #7dd3fc;">
+                                        🔍 Passo 3.1 — Conferência Espelho: Proposta Assinada × Pedido de Venda (Next)
+                                    </div>
+                                    <div id="det-stage3-proposal-status" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;"></div>
+                                </div>
+
+                                <input type="file" id="det-sales-order-file-input" accept=".pdf,.txt,application/pdf" style="display: none;" onchange="handleSalesOrderUpload(this.files[0])">
+                                <div id="det-sales-order-dropzone"
+                                     onclick="document.getElementById('det-sales-order-file-input').click()"
+                                     ondragover="event.preventDefault(); this.style.borderColor='#38bdf8'; this.style.background='rgba(14,165,233,0.16)';"
+                                     ondragleave="this.style.borderColor='rgba(56,189,248,0.45)'; this.style.background='rgba(15,23,42,0.8)';"
+                                     ondrop="event.preventDefault(); this.style.borderColor='rgba(56,189,248,0.45)'; this.style.background='rgba(15,23,42,0.8)'; if(event.dataTransfer.files[0]) handleSalesOrderUpload(event.dataTransfer.files[0]);"
+                                     style="border: 2px dashed rgba(56, 189, 248, 0.45); background: rgba(15, 23, 42, 0.8); border-radius: 9px; padding: 12px; text-align: center; cursor: pointer; transition: all 0.15s;">
+                                    <div id="det-sales-order-dropzone-text">
+                                        <div style="font-size: 0.82rem; font-weight: 900; color: #bae6fd;">
+                                            📑 Fernanda: Arraste aqui o PDF do Pedido de Venda salvo do Next (ou clique)
+                                        </div>
+                                        <div style="font-size: 0.7rem; color: #cbd5e1; margin-top: 3px;">
+                                            O sistema compara automaticamente <strong>Preço, Condição/Parcelas, Forma de Pagamento, Frete CIF/FOB, CNPJ e SKUs</strong> contra a Proposta Assinada!
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- TABELA ESPELHO LADO A LADO + BOTÃO 1 CLIQUE DE DEVOLUÇÃO -->
+                                <div id="det-mirror-audit-box" style="display: none; margin-top: 11px;"></div>
+
+                                <!-- JUSTIFICATIVA EXCEPCIONAL DE ESPELHO (OPCIONAL SE HOUVER DIVERGÊNCIA AUTORIZADA) -->
+                                <div id="det-mirror-justification-wrap" style="display: none; margin-top: 10px; padding: 9px 11px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45);">
+                                    <label style="display: block; font-size: 0.7rem; font-weight: 800; color: #fde68a; margin-bottom: 4px;">
+                                        Exceção Autorizada (preencha apenas se a diretoria autorizou seguir sem devolver o pedido):
+                                    </label>
+                                    <input type="text" id="det-mirror-justification" class="input" placeholder="Ou clique no botão vermelho acima para devolver ao Comercial/Back Office em 1 clique...">
+                                </div>
+                            </div>
+
+                            <!-- PASSO 3.2: UPLOAD / DRAG & DROP DA DANFE (PDF OU XML) -->
+                            <div style="font-size: 0.78rem; font-weight: 900; color: #fde68a; margin-bottom: 8px;">
+                                🧾 Passo 3.2 — Após conferir o espelho acima, emita e anexe a Nota Fiscal (DANFE):
+                            </div>
                             <input type="file" id="det-danfe-file-input" accept=".pdf,.xml,application/pdf,text/xml,application/xml" style="display: none;" onchange="handleDanfeFileSelect(this.files[0])">
                             <div id="det-danfe-dropzone"
                                  onclick="document.getElementById('det-danfe-file-input').click()"
@@ -1533,6 +1603,8 @@
                     </div>
                     <div class="card-badges">
                         ${healthBadge}
+                        ${o.has_proposal_file ? `<span class="pill pill-blue">📄 Proposta PDF</span>` : ''}
+                        ${o.mirror_audit ? (o.mirror_audit.overall_status === 'DIVERGENT' ? `<span class="pill pill-err">🔴 Espelho Divergente</span>` : `<span class="pill pill-ok">🟢 Espelho Next OK</span>`) : ''}
                         ${o.backoffice_approved ? `<span class="pill pill-ok">🛡️ Pré-NF OK</span>` : ''}
                         ${o.nf_number ? `<span class="pill pill-blue">🧾 NF ${escapeHtml(o.nf_number)}</span>` : ''}
                         ${o.requires_workshop_sat ? `<span class="pill pill-purple">🔧 Ponte Oficina & SAT</span>` : ''}
@@ -1550,6 +1622,16 @@
         // NOVO PEDIDO + AUTOCOMPLETE DO CATÁLOGO
         // ==========================================
         function openNewOrderModal() {
+            STATE.stagedProposal = null;
+            document.getElementById('new-proposal-file-input').value = '';
+            document.getElementById('new-proposal-dropzone-text').innerHTML = `
+                <div style="font-size: 0.82rem; font-weight: 900; color: #7dd3fc;">
+                    📄 Vendedor: Arraste aqui o PDF da Proposta Comercial Assinada (ou clique)
+                </div>
+                <div style="font-size: 0.7rem; color: #cbd5e1; margin-top: 3px;">
+                    ✨ Zero digitação: a IA já preenche Cliente, CNPJ, Proposta, Valor, Pagamento e Máquina automaticamente e guarda a proposta p/ a Fernanda comparar na Etapa 3!
+                </div>
+            `;
             document.getElementById('new-sku-search').value = '';
             document.getElementById('new-machine-name').value = '';
             document.getElementById('new-machine-sku').value = '';
@@ -1559,11 +1641,73 @@
             document.getElementById('new-proposta-next').value = '';
             document.getElementById('new-erp-order').value = '';
             document.getElementById('new-order-value').value = '';
+            document.getElementById('new-payment-terms').value = '';
             document.getElementById('new-client-phone').value = '';
             document.getElementById('new-requires-workshop').checked = false;
             document.getElementById('new-sku-eligibility-alert').style.display = 'none';
             document.getElementById('new-sku-results').style.display = 'none';
             document.getElementById('modal-new-order').classList.add('open');
+        }
+
+        async function handleIntakeProposalFile(file) {
+            if (!file) return;
+            const dropText = document.getElementById('new-proposal-dropzone-text');
+            dropText.innerHTML = `<div style="font-size:0.82rem; font-weight:900; color:#38bdf8;">🤖 Lendo Proposta "${escapeHtml(file.name)}" com IA e preenchendo formulário...</div>`;
+
+            const fd = new FormData();
+            fd.append('proposal_file', file);
+            try {
+                const res = await fetch('/api/order-checklist-test/parse-proposal-intake', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + getToken() },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Falha ao ler proposta');
+
+                STATE.stagedProposal = {
+                    staged_proposal_filename: data.staged_proposal_filename,
+                    proposal_original_name: data.proposal_original_name,
+                    proposal_extracted: data.extracted
+                };
+
+                const s = data.suggested || {};
+                if (s.client_name) document.getElementById('new-client-name').value = s.client_name;
+                if (s.client_cnpj) document.getElementById('new-client-cnpj').value = s.client_cnpj;
+                if (s.proposta_next) document.getElementById('new-proposta-next').value = s.proposta_next;
+                if (s.order_value_brl) document.getElementById('new-order-value').value = s.order_value_brl;
+                if (s.payment_terms) document.getElementById('new-payment-terms').value = s.payment_terms;
+                if (s.client_contact) document.getElementById('new-client-phone').value = s.client_contact;
+                if (s.machine_name) document.getElementById('new-machine-name').value = s.machine_name;
+                if (s.machine_sku) document.getElementById('new-machine-sku').value = s.machine_sku;
+                if (s.machine_qty) document.getElementById('new-machine-qty').value = s.machine_qty;
+                if (s.checklist_profile && STATE.templates[s.checklist_profile]) {
+                    document.getElementById('new-checklist-profile').value = s.checklist_profile;
+                }
+                if (s.seller_name) {
+                    const sel = document.getElementById('new-seller-select');
+                    const firstToken = s.seller_name.split(/\s+/)[0].toUpperCase();
+                    for (let i = 0; i < sel.options.length; i++) {
+                        if (sel.options[i].value.toUpperCase().includes(firstToken)) {
+                            sel.selectedIndex = i;
+                            break;
+                        }
+                    }
+                }
+
+                dropText.innerHTML = `
+                    <div style="font-size:0.81rem; font-weight:900; color:#34d399;">
+                        ✅ Proposta Assinada Lida e Anexada: ${escapeHtml(data.proposal_original_name)}
+                    </div>
+                    <div style="font-size:0.69rem; color:#a7f3d0; margin-top:2px;">
+                        Campos preenchidos automaticamente! Revise abaixo e clique em Criar Card.
+                    </div>
+                `;
+                showToast('Proposta Comercial lida com sucesso! Cadastro preenchido automaticamente.');
+            } catch (err) {
+                dropText.innerHTML = `<div style="font-size:0.8rem; color:#fca5a5;">⚠️ ${escapeHtml(err.message)} — Clique para tentar novamente ou preencha abaixo.</div>`;
+                showToast(err.message, true);
+            }
         }
 
         let _skuTimer = null;
@@ -1635,6 +1779,7 @@
                 proposta_next: document.getElementById('new-proposta-next').value,
                 erp_order_number: document.getElementById('new-erp-order').value,
                 order_value_brl: document.getElementById('new-order-value').value,
+                payment_terms: document.getElementById('new-payment-terms').value,
                 seller_name: sel.value,
                 seller_email: sellerOpt ? (sellerOpt.getAttribute('data-email') || '') : '',
                 machine_name: document.getElementById('new-machine-name').value,
@@ -1642,6 +1787,9 @@
                 machine_qty: document.getElementById('new-machine-qty').value,
                 checklist_profile: document.getElementById('new-checklist-profile').value,
                 requires_workshop_sat: document.getElementById('new-requires-workshop').checked,
+                staged_proposal_filename: STATE.stagedProposal ? STATE.stagedProposal.staged_proposal_filename : '',
+                proposal_original_name: STATE.stagedProposal ? STATE.stagedProposal.proposal_original_name : '',
+                proposal_extracted: STATE.stagedProposal ? STATE.stagedProposal.proposal_extracted : null,
                 actor_label: simInfo.actor,
                 simulated_role: simInfo.roleLabel
             };
@@ -1720,9 +1868,9 @@
             const chkTitle = document.getElementById('det-checklist-panel-title');
 
             const focusMessages = {
-                1: '<strong>💼 FOCO EXCLUSIVO DA ETAPA 1 (Comercial):</strong> Preencha apenas os dados da venda e o Checklist Técnico da máquina. As etapas futuras (Financeiro, Estoque e Pós-Venda) ficam ocultas para não poluir a tela.',
-                2: '<strong>📋 FOCO EXCLUSIVO DA ETAPA 2 (Back Office / Rafaela):</strong> Confira os dados comerciais (CNPJ, Pedido/Proposta) e valide o Checklist Técnico preenchido na Etapa 1 antes de liberar para Nota Fiscal.',
-                3: '<strong>💰 FOCO EXCLUSIVO DA ETAPA 3 (Financeiro / Fernanda):</strong> Etapas 1 e 2 já validadas! Preencha abaixo apenas os dados de emissão da Nota Fiscal e liberação financeira.',
+                1: '<strong>💼 FOCO EXCLUSIVO DA ETAPA 1 (Comercial):</strong> Anexe a <strong>Proposta Comercial Assinada (PDF)</strong> e preencha o Checklist Técnico da máquina. As etapas futuras ficam ocultas para não poluir a tela.',
+                2: '<strong>📋 FOCO EXCLUSIVO DA ETAPA 2 (Back Office / Rafaela):</strong> Confira a Proposta Comercial Assinada anexada, os dados comerciais e o Checklist Técnico preenchido na Etapa 1 antes de liberar para Faturamento.',
+                3: '<strong>💰 FOCO EXCLUSIVO DA ETAPA 3 (Financeiro / Fernanda):</strong> Passo 3.1: suba o <strong>Pedido de Venda do Next (PDF)</strong> para comparação espelho automática contra a Proposta Assinada. Passo 3.2: anexe a <strong>DANFE</strong> e libere ao Estoque.',
                 4: '<strong>📦 FOCO EXCLUSIVO DA ETAPA 4 (Estoque / Márcio):</strong> NF já emitida e liberada! Preencha abaixo apenas o Número de Série físico, conferência de plaqueta e dados de expedição.',
                 5: '<strong>🎧 FOCO EXCLUSIVO DA ETAPA 5 (Pós-Venda / Patrícia & Raiane):</strong> Equipamento expedido! Registre abaixo apenas o acompanhamento de entrega e conclusão do Start Técnico.',
                 6: '<strong>🏁 PEDIDO 100% CONCLUÍDO:</strong> Todas as 5 etapas foram validadas e finalizadas com sucesso.'
@@ -1759,7 +1907,10 @@
                 let milestonesHtml = `<div style="display:flex; flex-wrap:wrap; gap:6px; margin:7px 0; align-items:center;">
                     <span class="pill pill-ok">✅ Etapa 1: Checklist Técnico OK</span>
                     <span class="pill pill-ok">🛡️ Etapa 2: Pré-NF Aprovada (${escapeHtml(o.backoffice_approved_by || 'Back Office')})</span>
+                    ${o.mirror_audit && o.mirror_audit.overall_status === 'MIRROR_OK' ? '<span class="pill pill-ok">🟢 Espelho Proposta × Next OK</span>' : ''}
                     ${st >= 4 && o.nf_number ? `<span class="pill pill-blue">🧾 Etapa 3: NF ${escapeHtml(o.nf_number)} Liberada</span>` : ''}
+                    ${o.has_proposal_file ? `<a href="/api/order-checklist-test/orders/${o.id}/doc/proposal?token=${encodeURIComponent(getToken())}" target="_blank" class="btn btn-sm btn-ghost" style="padding:3px 8px; font-size:0.68rem;">📄 Proposta Assinada ↗</a>` : ''}
+                    ${o.has_sales_order_file ? `<a href="/api/order-checklist-test/orders/${o.id}/doc/sales-order?token=${encodeURIComponent(getToken())}" target="_blank" class="btn btn-sm btn-ghost" style="padding:3px 8px; font-size:0.68rem;">📑 Pedido Next ↗</a>` : ''}
                     ${o.has_danfe_file ? `<a href="/api/order-checklist-test/orders/${o.id}/danfe-file?token=${encodeURIComponent(getToken())}" target="_blank" class="btn btn-sm btn-primary" style="padding:3px 9px; font-size:0.68rem;">📄 Abrir / Imprimir DANFE Anexada ↗</a>` : ''}
                     ${st >= 5 && o.serial_number ? `<span class="pill pill-purple">📦 Etapa 4: N/S ${escapeHtml(o.serial_number)}${o.carrier_name ? ' • ' + escapeHtml(o.carrier_name) : ''}</span>` : ''}
                 </div>`;
@@ -1864,6 +2015,9 @@
             document.getElementById('det-nf-date').value = o.nf_date || '';
             document.getElementById('det-payment-cleared').checked = !!o.payment_cleared;
             document.getElementById('det-danfe-justification').value = o.danfe_mismatch_justification || '';
+            document.getElementById('det-mirror-justification').value = o.mirror_override_justification || '';
+            renderProposalAttachmentBars(o);
+            renderMirrorAuditPanel(o);
             renderDanfeAuditPanel(o);
 
             document.getElementById('det-serial-number').value = o.serial_number || '';
@@ -2021,6 +2175,7 @@
                 nf_date: document.getElementById('det-nf-date').value,
                 payment_cleared: document.getElementById('det-payment-cleared').checked,
                 danfe_mismatch_justification: document.getElementById('det-danfe-justification').value.trim(),
+                mirror_override_justification: document.getElementById('det-mirror-justification').value.trim(),
                 serial_number: document.getElementById('det-serial-number').value.trim(),
                 carrier_name: document.getElementById('det-carrier-name').value.trim(),
                 physical_voltage_checked: document.getElementById('det-voltage-checked').checked,
@@ -2075,6 +2230,234 @@
                     populateOrderDetailModal(res.order);
                     showToast(res.message || 'Etapa avançada com sucesso!');
                 }
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        // ==========================================
+        // PROPOSTA ASSINADA (ETAPA 1) + COMPARADOR ESPELHO C/ PEDIDO DO NEXT (ETAPA 3)
+        // ==========================================
+        function renderProposalAttachmentBars(o) {
+            const bar1 = document.getElementById('det-proposal-bar');
+            const st3Prop = document.getElementById('det-stage3-proposal-status');
+            const tok = encodeURIComponent(getToken());
+
+            if (o.has_proposal_file) {
+                const url = `/api/order-checklist-test/orders/${o.id}/doc/proposal?token=${tok}`;
+                if (bar1) {
+                    bar1.style.borderColor = 'rgba(16, 185, 129, 0.5)';
+                    bar1.style.background = 'rgba(16, 185, 129, 0.09)';
+                    bar1.innerHTML = `
+                        <div style="font-size:0.77rem; font-weight:800; color:#34d399;">
+                            ✅ Proposta Comercial Assinada anexada: <span style="color:#fff;">${escapeHtml(o.proposal_original_name || o.proposal_filename)}</span>
+                        </div>
+                        <div style="display:flex; gap:6px;">
+                            <a href="${url}" target="_blank" class="btn btn-sm btn-primary">📄 Abrir Proposta ↗</a>
+                            <button type="button" class="btn btn-sm" onclick="document.getElementById('det-proposal-file-input').click()">🔄 Trocar PDF</button>
+                        </div>
+                    `;
+                }
+                if (st3Prop) {
+                    st3Prop.innerHTML = `
+                        <span class="pill pill-ok">✅ Proposta Assinada no Card</span>
+                        <a href="${url}" target="_blank" class="btn btn-sm" style="padding:3px 8px; font-size:0.68rem;">📄 Abrir Proposta ↗</a>
+                        <button type="button" class="btn btn-sm" style="padding:3px 8px; font-size:0.68rem;" onclick="document.getElementById('det-proposal-file-input').click()">Trocar</button>
+                    `;
+                }
+            } else {
+                if (bar1) {
+                    bar1.style.borderColor = 'rgba(56, 189, 248, 0.45)';
+                    bar1.style.background = 'rgba(14, 165, 233, 0.08)';
+                    bar1.innerHTML = `
+                        <div style="font-size:0.76rem; color:#bae6fd;">
+                            📄 <strong>Proposta Comercial Assinada pelo Cliente:</strong> Nenhum PDF anexado ainda.
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('det-proposal-file-input').click()">
+                            📎 Anexar Proposta Assinada (PDF)
+                        </button>
+                    `;
+                }
+                if (st3Prop) {
+                    st3Prop.innerHTML = `
+                        <span class="pill pill-warn">⚠️ Card de exemplo sem PDF da Proposta</span>
+                        <button type="button" class="btn btn-sm" style="padding:3px 8px; font-size:0.68rem;" onclick="document.getElementById('det-proposal-file-input').click()">📎 Anexar Proposta PDF</button>
+                    `;
+                }
+            }
+        }
+
+        async function handleOrderProposalUpload(file) {
+            if (!file || !STATE.activeOrderId) return;
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+            const fd = new FormData();
+            fd.append('proposal_file', file);
+            fd.append('actor_label', simInfo.actor);
+            fd.append('simulated_role', simInfo.roleLabel);
+            showToast(`Lendo Proposta Comercial "${file.name}"...`);
+            try {
+                const res = await fetch(`/api/order-checklist-test/orders/${STATE.activeOrderId}/upload-proposal`, {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + getToken() },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao anexar proposta');
+                document.getElementById('det-proposal-file-input').value = '';
+                await loadBootstrap();
+                populateOrderDetailModal(data.order);
+                showToast('Proposta Comercial Assinada anexada e lida com sucesso!');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function handleSalesOrderUpload(file) {
+            if (!file || !STATE.activeOrderId) return;
+            const dropText = document.getElementById('det-sales-order-dropzone-text');
+            const origHtml = dropText.innerHTML;
+            dropText.innerHTML = `<div style="font-size:0.82rem; font-weight:900; color:#38bdf8;">🤖 Lendo Pedido do Next "${escapeHtml(file.name)}" e comparando item a item com a Proposta Assinada...</div>`;
+
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+            const fd = new FormData();
+            fd.append('sales_order_file', file);
+            fd.append('actor_label', simInfo.actor);
+            fd.append('simulated_role', simInfo.roleLabel);
+
+            try {
+                const res = await fetch(`/api/order-checklist-test/orders/${STATE.activeOrderId}/upload-sales-order`, {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + getToken() },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao comparar Pedido do Next');
+
+                document.getElementById('det-sales-order-file-input').value = '';
+                await loadBootstrap();
+                populateOrderDetailModal(data.order);
+
+                if (data.mirror_audit && data.mirror_audit.overall_status === 'DIVERGENT') {
+                    showToast(`🔴 Divergência encontrada entre a Proposta e o Pedido do Next! Veja os itens em vermelho na tabela.`, true);
+                } else {
+                    showToast('🟢 100% Espelho Confirmado! O Pedido do Next está compatível com a Proposta Assinada.');
+                }
+            } catch (err) {
+                dropText.innerHTML = origHtml;
+                showToast(err.message, true);
+            }
+        }
+
+        function renderMirrorAuditPanel(o) {
+            const box = document.getElementById('det-mirror-audit-box');
+            const justWrap = document.getElementById('det-mirror-justification-wrap');
+            const dropText = document.getElementById('det-sales-order-dropzone-text');
+            const tok = encodeURIComponent(getToken());
+
+            if (!o.has_sales_order_file && !o.mirror_audit) {
+                box.style.display = 'none';
+                justWrap.style.display = 'none';
+                dropText.innerHTML = `
+                    <div style="font-size: 0.82rem; font-weight: 900; color: #bae6fd;">
+                        📑 Fernanda: Arraste aqui o PDF do Pedido de Venda salvo do Next (ou clique)
+                    </div>
+                    <div style="font-size: 0.7rem; color: #cbd5e1; margin-top: 3px;">
+                        O sistema compara automaticamente <strong>Preço, Condição/Parcelas, Forma de Pagamento, Frete CIF/FOB, CNPJ e SKUs</strong> contra a Proposta Assinada!
+                    </div>
+                `;
+                return;
+            }
+
+            dropText.innerHTML = `
+                <div style="font-size: 0.79rem; font-weight: 800; color: #7dd3fc;">
+                    📑 Pedido do Next anexado: ${escapeHtml(o.sales_order_original_name || o.sales_order_filename)} <span style="color:#94a3b8; font-weight:600;">(Clique ou arraste outro PDF se desejar substituir)</span>
+                </div>
+            `;
+
+            const m = o.mirror_audit || {};
+            const isDiv = m.overall_status === 'DIVERGENT';
+            const rowsHtml = (m.rows || []).map((r) => {
+                let badge = `<span class="pill pill-warn">⚠️ Conferir</span>`;
+                let rowBg = '';
+                if (r.status === 'OK') {
+                    badge = `<span class="pill pill-ok">🟢 Igual</span>`;
+                } else if (r.status === 'DIVERGENT') {
+                    badge = `<span class="pill pill-err">🔴 DIVERGENTE</span>`;
+                    rowBg = 'background: rgba(127, 29, 29, 0.28);';
+                }
+                return `
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.07); ${rowBg}">
+                        <td style="padding: 7px 8px; font-weight: 800; color: #f8fafc;">${escapeHtml(r.label)}</td>
+                        <td style="padding: 7px 8px; color: #cbd5e1;">${escapeHtml(r.proposal_value)}</td>
+                        <td style="padding: 7px 8px; color: ${r.status === 'DIVERGENT' ? '#fecaca; font-weight:800' : '#e2e8f0'};">${escapeHtml(r.order_value)}</td>
+                        <td style="padding: 7px 8px; text-align: center;">${badge}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            box.style.display = 'block';
+            box.innerHTML = `
+                <div style="background: rgba(11, 15, 25, 0.92); border: 1px solid ${isDiv ? '#ef4444' : 'rgba(16, 185, 129, 0.5)'}; border-radius: 9px; padding: 11px 12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:9px;">
+                        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                            ${isDiv
+                                ? `<span class="pill pill-err">🔴 ${m.divergent_count} Divergência(s) entre Proposta e Pedido Next</span>`
+                                : `<span class="pill pill-ok">🟢 100% Espelho Confirmado (Proposta == Pedido Next)</span>`}
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            ${o.has_proposal_file ? `<a href="/api/order-checklist-test/orders/${o.id}/doc/proposal?token=${tok}" target="_blank" class="btn btn-sm" style="font-size:0.68rem; padding:3px 8px;">📄 Ver Proposta ↗</a>` : ''}
+                            ${o.has_sales_order_file ? `<a href="/api/order-checklist-test/orders/${o.id}/doc/sales-order?token=${tok}" target="_blank" class="btn btn-sm" style="font-size:0.68rem; padding:3px 8px;">📑 Ver Pedido Next ↗</a>` : ''}
+                        </div>
+                    </div>
+
+                    <div style="overflow-x:auto;">
+                        <table style="width:100%; border-collapse:collapse; font-size:0.73rem;">
+                            <thead>
+                                <tr style="border-bottom:1px solid var(--border); text-align:left; color:var(--muted); font-size:0.67rem; text-transform:uppercase;">
+                                    <th style="padding:6px 8px;">Critério</th>
+                                    <th style="padding:6px 8px;">Proposta Assinada</th>
+                                    <th style="padding:6px 8px;">Pedido de Venda (Next)</th>
+                                    <th style="padding:6px 8px; text-align:center;">Resultado</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rowsHtml}</tbody>
+                        </table>
+                    </div>
+
+                    ${isDiv ? `
+                        <div style="margin-top:10px; padding-top:10px; border-top:1px solid rgba(239,68,68,0.35); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                            <span style="font-size:0.72rem; color:#fecaca; font-weight:700;">
+                                👉 Com 1 clique, devolva para corrigirem o Pedido no Next com o relatório exato acima:
+                            </span>
+                            <button type="button" class="btn btn-sm" style="background:#dc2626; border-color:#f87171; color:#fff; font-weight:900;" onclick="reportMirrorDivergence()">
+                                🚨 Travar & Devolver Divergência p/ Correção (1 Clique)
+                            </button>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+
+            justWrap.style.display = isDiv ? 'block' : 'none';
+        }
+
+        async function reportMirrorDivergence() {
+            if (!STATE.activeOrderId) return;
+            const extra = prompt('Deseja acrescentar alguma observação rápida para a Rafaela / Vendedor? (Opcional — deixe em branco para enviar o relatório automático das divergências):');
+            if (extra === null) return;
+
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+            try {
+                const res = await apiFetch(`/api/order-checklist-test/orders/${STATE.activeOrderId}/report-mirror-divergence`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        extra_note: extra,
+                        actor_label: simInfo.actor,
+                        simulated_role: simInfo.roleLabel
+                    })
+                });
+                await loadBootstrap();
+                populateOrderDetailModal(res.order);
+                showToast('🚨 Divergência registrada! O pedido foi travado e devolvido para a Etapa 2 (Back Office / Comercial) corrigir no Next.');
             } catch (err) {
                 showToast(err.message, true);
             }
