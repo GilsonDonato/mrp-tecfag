@@ -2235,6 +2235,15 @@
                     <span id="agenda-menu-badge" style="display: none; flex-shrink: 0; background: #0ea5e9; color: #fff; font-size: 0.68rem; font-weight: 900; padding: 1px 6px; border-radius: 999px;">0</span>
                 </button>
             </li>
+            <li class="nav-item" id="menu-checklist-pilot" onclick="window.open('/checklist-pedidos', '_blank')" style="display: none;">
+                <button style="color: #c084fc; font-weight: 700; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 10px 12px 14px; gap: 6px; white-space: nowrap;" title="Ambiente Piloto / Página Teste: Checklist Técnico & Liberação de Pedidos (Visível apenas p/ Admin)">
+                    <span style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; white-space: nowrap;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                        🧪 Checklist (Teste) ↗
+                    </span>
+                    <span id="checklist-pilot-menu-badge" style="display: none; flex-shrink: 0; background: #a855f7; color: #fff; font-size: 0.68rem; font-weight: 900; padding: 1px 6px; border-radius: 999px;">0</span>
+                </button>
+            </li>
             <li class="nav-item" id="menu-system-manual" onclick="window.open('/manual-mrp', '_blank')">
                 <button style="color: #7dd3fc; font-weight: 700;" title="Abrir Central de Manuais de Uso do MRP e Ferramentas">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
@@ -10240,6 +10249,13 @@
                 menuAgendaPersonal.style.display = 'block';
                 refreshAgendaModuleBadge();
             }
+
+            const menuChecklistPilot = document.getElementById('menu-checklist-pilot');
+            const isChecklistPilotSuperAdmin = isGilson || username === 'admin' || role === 'ALL' || role === 'ADMIN';
+            if (menuChecklistPilot) {
+                menuChecklistPilot.style.display = isChecklistPilotSuperAdmin ? 'block' : 'none';
+                refreshChecklistPilotModuleBadge(isChecklistPilotSuperAdmin);
+            }
             
             // If active tab gets hidden, switch to dashboard
             const activeTab = document.querySelector('.nav-item.active');
@@ -10313,6 +10329,33 @@
                     el.style.display = 'inline-block';
                 } else {
                     el.style.display = 'none';
+                }
+            } catch (e) {}
+        }
+
+        async function refreshChecklistPilotModuleBadge(isSuperAdmin) {
+            try {
+                const token = localStorage.getItem('tecfag_session_token');
+                if (!token) return;
+                const res = await fetch('/api/order-checklist-test/badge-summary', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const menuEl = document.getElementById('menu-checklist-pilot');
+                if (menuEl) {
+                    menuEl.style.display = (isSuperAdmin || (data && data.allowed)) ? 'block' : 'none';
+                }
+                const badgeEl = document.getElementById('checklist-pilot-menu-badge');
+                if (!badgeEl) return;
+                const cnt = (data && data.active_count) ? parseInt(data.active_count, 10) : 0;
+                const blk = (data && data.blocked_count) ? parseInt(data.blocked_count, 10) : 0;
+                if ((isSuperAdmin || (data && data.allowed)) && cnt > 0) {
+                    badgeEl.textContent = cnt;
+                    badgeEl.style.background = blk > 0 ? '#ef4444' : '#a855f7';
+                    badgeEl.style.display = 'inline-block';
+                } else {
+                    badgeEl.style.display = 'none';
                 }
             } catch (e) {}
         }

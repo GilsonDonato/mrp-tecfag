@@ -1,0 +1,2096 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Checklist & Liberação de Pedidos (Piloto) • MRP Tecfag</title>
+    <link rel="icon" type="image/png" href="/media/tecfag_emblem.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --surface: #131b2e;
+            --surface-2: #1e293b;
+            --surface-3: #0f172a;
+            --border: #283548;
+            --primary: #0ea5e9;
+            --cyan: #38bdf8;
+            --green: #10b981;
+            --amber: #f59e0b;
+            --orange: #f97316;
+            --purple: #a855f7;
+            --pink: #ec4899;
+            --red: #ef4444;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body {
+            background:
+                radial-gradient(circle at 8% 0%, rgba(14, 165, 233, 0.09), transparent 38%),
+                radial-gradient(circle at 92% 8%, rgba(168, 85, 247, 0.08), transparent 40%),
+                var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        /* Topbar */
+        .topbar {
+            background: rgba(15, 23, 42, 0.96);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 200;
+        }
+        .brand-wrap { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+        .brand-logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            padding-right: 15px;
+            border-right: 1px solid var(--border);
+        }
+        .brand-logo-emblem { width: 34px; height: 34px; object-fit: contain; }
+        .brand-logo-text { height: 18px; width: auto; filter: brightness(0) invert(1); }
+        .brand-title { font-size: 1.04rem; font-weight: 900; letter-spacing: -0.3px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .brand-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+        .pilot-pill {
+            font-size: 0.67rem;
+            font-weight: 800;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(245, 158, 11, 0.16);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            color: #fbbf24;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .btn {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 13px;
+            border-radius: 8px;
+            font-size: 0.77rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .btn:hover { border-color: var(--cyan); transform: translateY(-1px); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-primary { background: linear-gradient(135deg, #0ea5e9, #0284c7); border-color: #38bdf8; color: #fff; font-weight: 800; }
+        .btn-green { background: linear-gradient(135deg, #10b981, #059669); border-color: #34d399; color: #fff; font-weight: 800; }
+        .btn-purple { background: linear-gradient(135deg, #8b5cf6, #6d28d9); border-color: #a78bfa; color: #fff; font-weight: 800; }
+        .btn-amber { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; }
+        .btn-red { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+        .btn-sm { padding: 5px 10px; font-size: 0.71rem; border-radius: 6px; }
+
+        .input, select, textarea {
+            background: var(--surface-3);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 11px;
+            border-radius: 8px;
+            font-size: 0.81rem;
+            outline: none;
+            width: 100%;
+            transition: border-color 0.15s;
+        }
+        .input:focus, select:focus, textarea:focus { border-color: var(--cyan); }
+
+        .page { max-width: 1840px; margin: 0 auto; padding: 14px 20px 60px; }
+
+        /* Simulator Bar */
+        .sim-bar {
+            background: linear-gradient(90deg, rgba(19, 27, 46, 0.96), rgba(30, 41, 59, 0.92));
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-left: 4px solid var(--cyan);
+            border-radius: 10px;
+            padding: 11px 16px;
+            margin-bottom: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .sim-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .sim-pill {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border);
+            color: #cbd5e1;
+            font-size: 0.73rem;
+            font-weight: 700;
+            padding: 6px 11px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .sim-pill:hover { border-color: var(--cyan); color: #fff; }
+        .sim-pill.active {
+            background: linear-gradient(135deg, #0ea5e9, #0284c7);
+            border-color: #7dd3fc;
+            color: #fff;
+            box-shadow: 0 0 14px rgba(14, 165, 233, 0.35);
+        }
+        .sim-hint {
+            width: 100%;
+            font-size: 0.74rem;
+            color: #bae6fd;
+            background: rgba(14, 165, 233, 0.08);
+            border: 1px dashed rgba(56, 189, 248, 0.3);
+            padding: 7px 12px;
+            border-radius: 7px;
+            margin-top: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        /* KPI Strip */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 11px;
+            margin-bottom: 13px;
+        }
+        @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+        .kpi-card {
+            background: rgba(19, 27, 46, 0.92);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 15px;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .kpi-card:hover { border-color: var(--cyan); transform: translateY(-1px); }
+        .kpi-card.active-filter { border-color: #38bdf8; box-shadow: 0 0 0 1px #38bdf8; }
+        .kpi-label { font-size: 0.69rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+        .kpi-val { font-size: 1.5rem; font-weight: 900; margin-top: 2px; }
+        .kpi-sub { font-size: 0.69rem; color: var(--muted); margin-top: 2px; }
+
+        /* Filter Row */
+        .filter-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 13px;
+            background: rgba(19, 27, 46, 0.72);
+            border: 1px solid var(--border);
+            padding: 9px 14px;
+            border-radius: 9px;
+        }
+
+        /* 5-Column Kanban */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(295px, 1fr));
+            gap: 12px;
+            overflow-x: auto;
+            padding-bottom: 12px;
+            align-items: start;
+        }
+        .col {
+            background: rgba(19, 27, 46, 0.85);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            display: flex;
+            flex-direction: column;
+            min-height: 520px;
+            transition: all 0.2s;
+        }
+        .col.role-focus {
+            border-color: #38bdf8;
+            box-shadow: 0 0 22px rgba(56, 189, 248, 0.18);
+            background: rgba(19, 31, 56, 0.95);
+        }
+        .col-head {
+            padding: 12px 13px 10px;
+            border-bottom: 1px solid var(--border);
+            border-top: 3px solid var(--col-color, #38bdf8);
+            border-radius: 10px 10px 0 0;
+        }
+        .col-head-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+        .col-title { font-size: 0.82rem; font-weight: 900; color: #f8fafc; }
+        .col-count {
+            background: rgba(255, 255, 255, 0.09);
+            color: #fff;
+            font-size: 0.72rem;
+            font-weight: 900;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+        .col-owner {
+            font-size: 0.69rem;
+            color: var(--muted);
+            margin-top: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .pre-nf-shield {
+            margin: 8px 10px 0;
+            padding: 6px 9px;
+            border-radius: 6px;
+            font-size: 0.68rem;
+            font-weight: 800;
+            background: rgba(168, 85, 247, 0.13);
+            border: 1px solid rgba(168, 85, 247, 0.38);
+            color: #e9d5ff;
+            text-align: center;
+        }
+        .nf-gate-shield {
+            margin: 8px 10px 0;
+            padding: 6px 9px;
+            border-radius: 6px;
+            font-size: 0.68rem;
+            font-weight: 800;
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.38);
+            color: #fde68a;
+            text-align: center;
+        }
+        .col-body {
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 1;
+        }
+
+        /* Order Card */
+        .order-card {
+            background: linear-gradient(180deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.96));
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.16s ease;
+            position: relative;
+        }
+        .order-card:hover {
+            border-color: var(--cyan);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+        }
+        .order-card.blocked {
+            border-color: #ef4444;
+            background: linear-gradient(180deg, rgba(69, 10, 10, 0.42), rgba(15, 23, 42, 0.97));
+            box-shadow: 0 0 14px rgba(239, 68, 68, 0.22);
+        }
+        .order-card.completed-card {
+            border-color: rgba(16, 185, 129, 0.5);
+            opacity: 0.92;
+        }
+        .card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 6px;
+            flex-wrap: wrap;
+        }
+        .card-code {
+            font-size: 0.7rem;
+            font-weight: 900;
+            color: #38bdf8;
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            padding: 2px 7px;
+            border-radius: 5px;
+        }
+        .card-refs {
+            font-size: 0.68rem;
+            color: #cbd5e1;
+            font-weight: 700;
+        }
+        .block-cover-alert {
+            background: rgba(239, 68, 68, 0.18);
+            border: 1px solid rgba(239, 68, 68, 0.55);
+            border-left: 3px solid #ef4444;
+            border-radius: 7px;
+            padding: 7px 9px;
+            margin-bottom: 8px;
+        }
+        .block-cover-cat {
+            font-size: 0.7rem;
+            font-weight: 900;
+            color: #fecaca;
+            margin-bottom: 3px;
+        }
+        .block-cover-reason {
+            font-size: 0.7rem;
+            color: #fee2e2;
+            line-height: 1.35;
+        }
+        .block-cover-owner {
+            font-size: 0.65rem;
+            color: #fca5a5;
+            margin-top: 4px;
+            font-weight: 700;
+        }
+        .card-client {
+            font-size: 0.84rem;
+            font-weight: 800;
+            color: #fff;
+            line-height: 1.25;
+            margin-bottom: 3px;
+        }
+        .card-cnpj { font-size: 0.68rem; color: var(--muted); margin-bottom: 7px; }
+        .card-machine {
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 7px;
+            padding: 7px 9px;
+            margin-bottom: 8px;
+        }
+        .card-machine-name { font-size: 0.75rem; font-weight: 700; color: #e2e8f0; line-height: 1.3; }
+        .card-machine-sku { font-size: 0.67rem; color: #38bdf8; font-weight: 800; margin-top: 2px; }
+        .card-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-bottom: 8px;
+        }
+        .pill {
+            font-size: 0.66rem;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .pill-ok { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399; }
+        .pill-warn { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; }
+        .pill-err { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; }
+        .pill-purple { background: rgba(168, 85, 247, 0.16); border: 1px solid rgba(168, 85, 247, 0.45); color: #d8b4fe; }
+        .pill-blue { background: rgba(56, 189, 248, 0.13); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; }
+
+        .card-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            padding-top: 7px;
+            font-size: 0.69rem;
+            color: var(--muted);
+        }
+
+        /* Modal */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(3, 7, 18, 0.82);
+            backdrop-filter: blur(5px);
+            z-index: 500;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal {
+            background: #111827;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            width: 100%;
+            max-width: 1240px;
+            max-height: 93vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 25px 65px rgba(0, 0, 0, 0.75);
+        }
+        .modal-sm { max-width: 660px; }
+        .modal-head {
+            padding: 14px 20px;
+            background: #0f172a;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .modal-body {
+            padding: 16px 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .modal-foot {
+            padding: 12px 20px;
+            background: #0f172a;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        /* Stepper inside Modal */
+        .stepper {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        @media (max-width: 850px) { .stepper { grid-template-columns: 1fr; } }
+        .step-box {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 0.72rem;
+        }
+        .step-box.done { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.08); }
+        .step-box.current { border-color: #38bdf8; background: rgba(14, 165, 233, 0.14); box-shadow: 0 0 12px rgba(56, 189, 248, 0.2); }
+        .step-box-title { font-weight: 800; color: #f8fafc; }
+        .step-box-sub { font-size: 0.66rem; color: var(--muted); margin-top: 2px; }
+
+        .modal-grid {
+            display: grid;
+            grid-template-columns: 1.55fr 1fr;
+            gap: 16px;
+        }
+        @media (max-width: 980px) { .modal-grid { grid-template-columns: 1fr; } }
+
+        .panel {
+            background: rgba(19, 27, 46, 0.78);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 13px;
+        }
+        .panel-title {
+            font-size: 0.79rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: #38bdf8;
+            margin-bottom: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        @media (max-width: 700px) { .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; } }
+        .field label { display: block; font-size: 0.7rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px; }
+
+        /* Checklist Items */
+        .chk-item {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 9px;
+            transition: border-color 0.15s;
+        }
+        .chk-item.item-ok { border-left: 4px solid #10b981; border-color: rgba(16, 185, 129, 0.35); }
+        .chk-item.item-block { border-left: 4px solid #ef4444; border-color: rgba(239, 68, 68, 0.55); background: rgba(69, 10, 10, 0.25); }
+        .chk-item.item-pending { border-left: 4px solid #f59e0b; }
+        .chk-label { font-size: 0.78rem; font-weight: 800; color: #f8fafc; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .chk-help { font-size: 0.69rem; color: var(--muted); margin-bottom: 7px; line-height: 1.35; }
+
+        /* Timeline */
+        .timeline-list {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            max-height: 450px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .tl-item {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border);
+            border-left: 3px solid #38bdf8;
+            border-radius: 8px;
+            padding: 9px 11px;
+            font-size: 0.75rem;
+        }
+        .tl-item.tl-BLOCKED { border-left-color: #ef4444; background: rgba(69, 10, 10, 0.28); }
+        .tl-item.tl-APPROVED, .tl-item.tl-UNBLOCKED, .tl-item.tl-COMPLETED { border-left-color: #10b981; }
+        .tl-item.tl-RETURNED { border-left-color: #f59e0b; }
+        .tl-meta { display: flex; justify-content: space-between; font-size: 0.67rem; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+        .tl-text { color: #e2e8f0; line-height: 1.4; }
+
+        /* Autocomplete SKU */
+        .sku-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #0f172a;
+            border: 1px solid #38bdf8;
+            border-radius: 8px;
+            max-height: 240px;
+            overflow-y: auto;
+            z-index: 600;
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.7);
+            display: none;
+        }
+        .sku-row {
+            padding: 8px 11px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            cursor: pointer;
+            font-size: 0.76rem;
+        }
+        .sku-row:hover { background: rgba(56, 189, 248, 0.15); }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            background: #0f172a;
+            border: 1px solid #38bdf8;
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            box-shadow: 0 14px 35px rgba(0, 0, 0, 0.65);
+            z-index: 1000;
+            display: none;
+            max-width: 460px;
+            line-height: 1.4;
+        }
+
+        /* Print Sheet */
+        #print-sheet { display: none; }
+        @media print {
+            body { background: #fff !important; color: #000 !important; }
+            .topbar, .page, .modal-backdrop, .toast { display: none !important; }
+            #print-sheet {
+                display: block !important;
+                padding: 18px 24px;
+                color: #0f172a;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+        <div class="brand-wrap">
+            <a href="/" class="brand-logo" title="Voltar ao MRP Tecfag">
+                <img src="/media/tecfag_emblem.png" alt="Tecfag" class="brand-logo-emblem">
+                <img src="/media/tecfag_text.png" alt="Grupo Tecfag" class="brand-logo-text">
+            </a>
+            <div>
+                <div class="brand-title">
+                    <span>Checklist Técnico & Liberação de Pedidos</span>
+                    <span class="pilot-pill">🧪 Página Teste Isolada (Piloto)</span>
+                </div>
+                <div class="brand-sub">
+                    Esteira única de 5 etapas com Trava Pré-NF • Banco isolado de testes (não afeta o Kanban de Projetos nem os e-mails de segunda-feira)
+                </div>
+            </div>
+        </div>
+
+        <div class="top-actions">
+            <button class="btn btn-primary" onclick="openNewOrderModal()">
+                <span>➕</span> Simular Nova Venda / Pedido
+            </button>
+            <button class="btn btn-amber" onclick="resetDemoData('SEED_DEMO')" title="Recarregar os 3 cenários reais de demonstração (incluindo D Fazenda / DGF 500)">
+                <span>🔄</span> Restaurar 3 Exemplos
+            </button>
+            <button class="btn btn-red" onclick="resetDemoData('CLEAR_ALL')" title="Apagar todos os cards de teste desta página">
+                <span>🧹</span> Limpar Testes
+            </button>
+            <button class="btn" id="btn-pilot-access" style="display: none;" onclick="openPilotAccessModal()" title="Escolher quem pode ver esta página piloto">
+                <span>🔐</span> Acesso Piloto
+            </button>
+            <a href="/" class="btn">← Voltar ao MRP</a>
+        </div>
+    </div>
+
+    <!-- RESTRICTED GATE (Shown only if unauthenticated or unauthorized) -->
+    <div id="auth-gate" style="display: none; max-width: 520px; margin: 90px auto; background: #131b2e; border: 1px solid #334155; border-radius: 14px; padding: 28px; text-align: center;">
+        <div style="font-size: 2.3rem; margin-bottom: 10px;">🔒</div>
+        <h2 style="font-size: 1.15rem; margin-bottom: 8px;">Ambiente Piloto Restrito</h2>
+        <p id="auth-gate-msg" style="font-size: 0.84rem; color: #94a3b8; margin-bottom: 18px; line-height: 1.5;">
+            Faça login como Administrador no MRP principal para acessar a página teste de Checklist & Liberação.
+        </p>
+        <a href="/" class="btn btn-primary">Ir para Login do MRP</a>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="page" id="app-content" style="display: none;">
+
+        <!-- SIMULADOR DE REUNIÃO (VISÃO POR SETOR) -->
+        <div class="sim-bar">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span style="font-size: 0.75rem; font-weight: 900; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px;">
+                    👁️ Simular Visão na Reunião:
+                </span>
+                <div class="sim-pills" id="sim-role-pills">
+                    <button class="sim-pill active" data-role="ADMIN" onclick="setSimulatedRole('ADMIN')">👑 Visão Geral (Gilson)</button>
+                    <button class="sim-pill" data-role="COMERCIAL" onclick="setSimulatedRole('COMERCIAL')">💼 1. Comercial (Vendedor)</button>
+                    <button class="sim-pill" data-role="BACKOFFICE" onclick="setSimulatedRole('BACKOFFICE')">📋 2. Back Office (Rafaela)</button>
+                    <button class="sim-pill" data-role="FINANCEIRO" onclick="setSimulatedRole('FINANCEIRO')">💰 3. Financeiro (Fernanda)</button>
+                    <button class="sim-pill" data-role="ESTOQUE" onclick="setSimulatedRole('ESTOQUE')">📦 4. Estoque/Oficina (Márcio)</button>
+                    <button class="sim-pill" data-role="POSVENDA" onclick="setSimulatedRole('POSVENDA')">🎧 5. Pós-Venda (Patrícia/Raiane)</button>
+                </div>
+            </div>
+            <div class="sim-hint" id="sim-role-banner">
+                <span><strong>👑 Visão Geral (Diretoria / Gilson):</strong> Você enxerga todas as 5 etapas, travas Pré-NF e o motivo exato de qualquer bloqueio em tempo real.</span>
+                <span style="color: #94a3b8; font-size: 0.7rem;">Clique nos botões acima durante a reunião para demonstrar o papel de cada área.</span>
+            </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="kpi-grid">
+            <div class="kpi-card" id="kpi-all" onclick="setQuickFilter('ALL')">
+                <div>
+                    <div class="kpi-label">Pedidos em Andamento</div>
+                    <div class="kpi-val" style="color: #38bdf8;" id="val-total-active">0</div>
+                    <div class="kpi-sub">Fluxo ativo nas 5 etapas</div>
+                </div>
+                <span style="font-size: 1.5rem;">📊</span>
+            </div>
+            <div class="kpi-card" id="kpi-blocked" onclick="setQuickFilter('BLOCKED')">
+                <div>
+                    <div class="kpi-label">Travados c/ Motivo Exato</div>
+                    <div class="kpi-val" style="color: #ef4444;" id="val-blocked">0</div>
+                    <div class="kpi-sub">Visível p/ todos (zero ruído)</div>
+                </div>
+                <span style="font-size: 1.5rem;">🚨</span>
+            </div>
+            <div class="kpi-card" id="kpi-prenf" onclick="setQuickFilter('PRENF')">
+                <div>
+                    <div class="kpi-label">Barreira Pré-NF (Etapas 1-2)</div>
+                    <div class="kpi-val" style="color: #a855f7;" id="val-prenf">0</div>
+                    <div class="kpi-sub">Validando antes de faturar</div>
+                </div>
+                <span style="font-size: 1.5rem;">🛡️</span>
+            </div>
+            <div class="kpi-card" id="kpi-nf" onclick="setQuickFilter('NF')">
+                <div>
+                    <div class="kpi-label">Liberados p/ Emitir NF</div>
+                    <div class="kpi-val" style="color: #f59e0b;" id="val-ready-nf">0</div>
+                    <div class="kpi-sub">Checklist 100% aprovado</div>
+                </div>
+                <span style="font-size: 1.5rem;">🧾</span>
+            </div>
+            <div class="kpi-card" id="kpi-completed" onclick="setQuickFilter('COMPLETED')">
+                <div>
+                    <div class="kpi-label">Concluídos (Start OK)</div>
+                    <div class="kpi-val" style="color: #10b981;" id="val-completed">0</div>
+                    <div class="kpi-sub">Entregues e validados</div>
+                </div>
+                <span style="font-size: 1.5rem;">🏁</span>
+            </div>
+        </div>
+
+        <!-- FILTERS -->
+        <div class="filter-row">
+            <div style="flex: 1; min-width: 240px;">
+                <input type="search" id="search-input" class="input" placeholder="🔍 Buscar por Cliente, Pedido (ex: 0088871), Proposta Next, Máquina (DGF 500), SKU ou Vendedor..." oninput="renderBoard()">
+            </div>
+            <select id="filter-profile" class="input" style="width: auto; min-width: 220px;" onchange="renderBoard()">
+                <option value="ALL">⚙️ Todas as Famílias de Máquina</option>
+                <option value="PNEUMATICA_ENVASE">💨 Pneumáticas / Envasadoras (Ar Comprimido)</option>
+                <option value="ELETRICA_INDUSTRIAL_TERMICA">⚡ Industriais / Térmicas (Trifásicas)</option>
+                <option value="AUTOMACAO_LINHA_PERSONNALITE">🤖 Automação / Personnalité</option>
+                <option value="PADRAO_SEMIAUTOMATICA">🔧 Semiautomáticas Padrão</option>
+            </select>
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; color: #cbd5e1; cursor: pointer; padding: 0 6px;">
+                <input type="checkbox" id="chk-show-completed" checked onchange="renderBoard()">
+                Mostrar concluídos na Etapa 5
+            </label>
+        </div>
+
+        <!-- 5-STAGE KANBAN BOARD -->
+        <div class="board" id="kanban-board"></div>
+    </div>
+
+    <!-- MODAL 1: CRIAR NOVA VENDA / SIMULAR PEDIDO -->
+    <div class="modal-backdrop" id="modal-new-order">
+        <div class="modal modal-sm">
+            <div class="modal-head">
+                <div>
+                    <h3 style="font-size: 1rem; font-weight: 900;">➕ Simular Nova Venda / Passagem de Bastão</h3>
+                    <div style="font-size: 0.72rem; color: var(--muted);">Digite a máquina para o sistema identificar o SKU do MRP e montar o Checklist Técnico automaticamente.</div>
+                </div>
+                <button class="btn btn-sm" onclick="closeModal('modal-new-order')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="field" style="position: relative; margin-bottom: 12px;">
+                    <label>🔎 Buscar Máquina / SKU no Catálogo Oficial do MRP (6.380 itens)*</label>
+                    <input type="text" id="new-sku-search" class="input" placeholder="Digite ex: DGF500, BF650, FRD1000, ARLB, FUSION, TEFLON..." autocomplete="off" oninput="handleSkuSearchInput(this.value)">
+                    <div class="sku-results" id="new-sku-results"></div>
+                </div>
+
+                <div id="new-sku-eligibility-alert" style="display: none; margin-bottom: 12px; padding: 9px 12px; border-radius: 8px; font-size: 0.75rem; line-height: 1.4;"></div>
+
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label>Equipamento Selecionado / Descrição*</label>
+                        <input type="text" id="new-machine-name" class="input" placeholder="Ex: Envasadora Semiautomática DGF 500">
+                    </div>
+                    <div class="field">
+                        <label>Código SKU + Qtd</label>
+                        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 6px;">
+                            <input type="text" id="new-machine-sku" class="input" placeholder="Ex: PAMQLQAU003">
+                            <input type="number" id="new-machine-qty" class="input" value="1" min="1">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="field" style="margin-bottom: 12px;">
+                    <label>Template de Checklist Técnico Obrigatório (Detectado Automaticamente)*</label>
+                    <select id="new-checklist-profile" class="input"></select>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label>Razão Social / Nome do Cliente*</label>
+                        <input type="text" id="new-client-name" class="input" placeholder="Ex: Laticínios Serra Azul Ltda">
+                    </div>
+                    <div class="field">
+                        <label>CNPJ / CPF</label>
+                        <input type="text" id="new-client-cnpj" class="input" placeholder="00.000.000/0001-00">
+                    </div>
+                </div>
+
+                <div class="form-grid-3">
+                    <div class="field">
+                        <label>Nº Proposta Next</label>
+                        <input type="text" id="new-proposta-next" class="input" placeholder="Ex: 0026040">
+                    </div>
+                    <div class="field">
+                        <label>Nº Pedido ERP</label>
+                        <input type="text" id="new-erp-order" class="input" placeholder="Ex: 0089310">
+                    </div>
+                    <div class="field">
+                        <label>Valor do Pedido (R$)</label>
+                        <input type="number" step="0.01" id="new-order-value" class="input" placeholder="Ex: 14500.00">
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="field">
+                        <label>Vendedor Responsável</label>
+                        <select id="new-seller-select" class="input"></select>
+                    </div>
+                    <div class="field">
+                        <label>Contato / WhatsApp do Cliente</label>
+                        <input type="text" id="new-client-phone" class="input" placeholder="Ex: Carlos (11) 99876-5432">
+                    </div>
+                </div>
+
+                <label style="display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 9px 11px; background: rgba(168, 85, 247, 0.1); border: 1px solid rgba(168, 85, 247, 0.35); border-radius: 8px; font-size: 0.75rem; color: #e9d5ff; cursor: pointer;">
+                    <input type="checkbox" id="new-requires-workshop">
+                    <span>🔧 Exige setup/adaptação especial na Oficina & SAT (simular ponte futura com Coluna 3 do Kanban)</span>
+                </label>
+            </div>
+            <div class="modal-foot">
+                <button class="btn" onclick="closeModal('modal-new-order')">Cancelar</button>
+                <button class="btn btn-primary" onclick="createNewTestOrder()">✅ Criar Card na Etapa 1 e Abrir Checklist</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: FICHA COMPLETA 360º DO PEDIDO + CHECKLIST + TRAVAS + TIMELINE -->
+    <div class="modal-backdrop" id="modal-order-detail">
+        <div class="modal">
+            <div class="modal-head">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="card-code" id="det-card-code">CHK-PILOTO-001</span>
+                        <h3 style="font-size: 1.02rem; font-weight: 900;" id="det-client-title">Cliente</h3>
+                        <span id="det-status-badge"></span>
+                    </div>
+                    <div style="font-size: 0.73rem; color: var(--muted); margin-top: 3px;" id="det-subtitle"></div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 7px;">
+                    <button class="btn btn-sm" onclick="printCurrentOrderChecklist()" title="Gerar ficha limpa p/ impressão ou PDF com logo Grupo Tecfag">
+                        🖨️ Imprimir / PDF Checklist
+                    </button>
+                    <button class="btn btn-sm btn-red" onclick="deleteCurrentOrder()" title="Excluir este card de teste">🗑️</button>
+                    <button class="btn btn-sm" onclick="closeModal('modal-order-detail')">✕ Fechar</button>
+                </div>
+            </div>
+
+            <div class="modal-body">
+                <!-- STEPPER DAS 5 ETAPAS -->
+                <div class="stepper" id="det-stepper"></div>
+
+                <!-- BANNER DE BLOQUEIO ATIVO OU BOTÃO DE SINALIZAR PENDÊNCIA -->
+                <div id="det-block-banner" style="margin-bottom: 14px;"></div>
+
+                <!-- PAINEL INLINE DE NOVO BLOQUEIO (QUANDO ACIONADO) -->
+                <div id="det-block-form" style="display: none; background: rgba(69, 10, 10, 0.45); border: 1px solid #ef4444; border-radius: 10px; padding: 14px; margin-bottom: 14px;">
+                    <div style="font-size: 0.82rem; font-weight: 900; color: #fca5a5; margin-bottom: 8px;">
+                        🚨 Sinalizar Pendência Exata & Travar Pedido (Fim do genérico "Aguardando Checklist")
+                    </div>
+                    <div class="form-grid-2">
+                        <div class="field">
+                            <label>Categoria Obrigatória da Pendência*</label>
+                            <select id="blk-category" class="input" onchange="onBlockCategoryChange()"></select>
+                        </div>
+                        <div class="field">
+                            <label>Quem precisa atuar / Envolvidos na tratativa*</label>
+                            <input type="text" id="blk-owner" class="input" placeholder="Ex: Comercial (Denise + Vinícius) + Pós-Venda">
+                        </div>
+                    </div>
+                    <div class="field" style="margin-bottom: 10px;">
+                        <label>Explicação Exata e Contexto Completo da Pendência (Visível na capa do card para todas as áreas)*</label>
+                        <textarea id="blk-reason" rows="2" class="input" placeholder="Ex: Máquina DGF 500 exige ar comprimido (6 bar). Cliente informou não ter compressor e está avaliando aquisição. NF travada até confirmação."></textarea>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                        <button class="btn btn-sm" onclick="toggleBlockForm(false)">Cancelar</button>
+                        <button class="btn btn-sm btn-red" style="background: #dc2626; color: #fff;" onclick="submitOrderBlock()">🚨 Confirmar Bloqueio Transparente</button>
+                    </div>
+                </div>
+
+                <!-- GRID DUPLO: CHECKLIST & ETAPAS (ESQUERDA) + LINHA DO TEMPO ÚNICA (DIREITA) -->
+                <div class="modal-grid">
+                    <!-- COLUNA ESQUERDA -->
+                    <div>
+                        <!-- DADOS COMERCIAIS & EQUIPAMENTO -->
+                        <div class="panel">
+                            <div class="panel-title">
+                                <span>📦 Dados do Pedido, Cliente & Equipamento</span>
+                                <span id="det-workshop-pill"></span>
+                            </div>
+                            <div class="form-grid-3">
+                                <div class="field">
+                                    <label>Cliente / Razão Social</label>
+                                    <input type="text" id="det-client-name" class="input">
+                                </div>
+                                <div class="field">
+                                    <label>CNPJ / CPF (Obrigatório Pré-NF)</label>
+                                    <input type="text" id="det-client-cnpj" class="input" placeholder="00.000.000/0001-00">
+                                </div>
+                                <div class="field">
+                                    <label>Contato / WhatsApp</label>
+                                    <input type="text" id="det-client-contact" class="input" placeholder="Nome / Telefone">
+                                </div>
+                            </div>
+                            <div class="form-grid-3">
+                                <div class="field">
+                                    <label>Nº Proposta Next</label>
+                                    <input type="text" id="det-proposta-next" class="input" placeholder="Ex: 0025890">
+                                </div>
+                                <div class="field">
+                                    <label>Nº Pedido ERP</label>
+                                    <input type="text" id="det-erp-order" class="input" placeholder="Ex: 0088871">
+                                </div>
+                                <div class="field">
+                                    <label>Condição de Pagamento / Valor</label>
+                                    <input type="text" id="det-payment-terms" class="input" placeholder="Ex: Boleto aprovado / PIX">
+                                </div>
+                            </div>
+                            <div class="form-grid-2">
+                                <div class="field">
+                                    <label>Máquina Vendida</label>
+                                    <input type="text" id="det-machine-name" class="input">
+                                </div>
+                                <div class="field">
+                                    <label>SKU + Família de Checklist Técnico</label>
+                                    <div style="display: grid; grid-template-columns: 125px 1fr; gap: 6px;">
+                                        <input type="text" id="det-machine-sku" class="input" placeholder="SKU">
+                                        <select id="det-checklist-profile" class="input" onchange="onDetailProfileChange()"></select>
+                                    </div>
+                                </div>
+                            </div>
+                            <label style="display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 0.74rem; color: #d8b4fe; cursor: pointer;">
+                                <input type="checkbox" id="det-requires-workshop">
+                                <span>🔗 Marcar que este pedido requer setup em bancada / SAT (Ponte futura c/ Coluna <strong>"3. Oficina & SAT"</strong> do Kanban)</span>
+                            </label>
+                        </div>
+
+                        <!-- CHECKLIST TÉCNICO OBRIGATÓRIO POR FAMÍLIA -->
+                        <div class="panel">
+                            <div class="panel-title">
+                                <span>🛡️ Etapa 1 & 2: Checklist Técnico Pré-Faturamento</span>
+                                <span id="det-checklist-health-pill"></span>
+                            </div>
+                            <div id="det-checklist-items"></div>
+                            <div class="field" style="margin-top: 8px;">
+                                <label>Observações Técnicas / Cláusulas Especiais Acordadas com o Cliente</label>
+                                <textarea id="det-checklist-notes" rows="2" class="input" placeholder="Ex: Cláusula validada p/ sucção a 1m, bico especial, prazo acordado..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- CAMPOS OPERACIONAIS DAS ETAPAS 3, 4 E 5 -->
+                        <div class="panel">
+                            <div class="panel-title">
+                                <span>⚙️ Execução: Financeiro (Etapa 3) ➔ Estoque (Etapa 4) ➔ Pós-Venda (Etapa 5)</span>
+                            </div>
+
+                            <div id="det-nf-lock-alert" style="display: none; margin-bottom: 10px; padding: 9px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); color: #fde68a; font-size: 0.74rem; font-weight: 700;">
+                                🔒 TRAVA PRÉ-NF ATIVA: Os campos de Nota Fiscal só liberam o avanço após a Etapa 2 (Back Office / Rafaela) aprovar 100% o Checklist Técnico.
+                            </div>
+
+                            <!-- Etapa 3: Financeiro -->
+                            <div style="padding: 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border); margin-bottom: 10px;">
+                                <div style="font-size: 0.74rem; font-weight: 800; color: #fbbf24; margin-bottom: 8px;">💰 Etapa 3 — Faturamento & Liberação Financeira (Fernanda)</div>
+                                <div class="form-grid-2">
+                                    <div class="field">
+                                        <label>Nº da Nota Fiscal Emitida</label>
+                                        <input type="text" id="det-nf-number" class="input" placeholder="Ex: 0079554">
+                                    </div>
+                                    <div class="field">
+                                        <label>Data de Emissão da NF</label>
+                                        <input type="date" id="det-nf-date" class="input">
+                                    </div>
+                                </div>
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #e2e8f0; cursor: pointer;">
+                                    <input type="checkbox" id="det-payment-cleared">
+                                    <span>✅ Pagamento / Crédito validado pelo Financeiro — Autorizado envio ao Estoque</span>
+                                </label>
+                            </div>
+
+                            <!-- Etapa 4: Estoque -->
+                            <div style="padding: 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border); margin-bottom: 10px;">
+                                <div style="font-size: 0.74rem; font-weight: 800; color: #34d399; margin-bottom: 8px;">📦 Etapa 4 — Separação Física & Expedição (Márcio / Estoque)</div>
+                                <div class="form-grid-2">
+                                    <div class="field">
+                                        <label>Número de Série Físico (Plaqueta)</label>
+                                        <input type="text" id="det-serial-number" class="input" placeholder="Ex: SN-DGF500-2026-089">
+                                    </div>
+                                    <div class="field">
+                                        <label>Transportadora / Modalidade de Envio</label>
+                                        <input type="text" id="det-carrier-name" class="input" placeholder="Ex: Braspress / Rodonaves / Retira Cliente">
+                                    </div>
+                                </div>
+                                <div style="display: flex; flex-direction: column; gap: 6px;">
+                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #e2e8f0; cursor: pointer;">
+                                        <input type="checkbox" id="det-voltage-checked">
+                                        <span>✅ Plaqueta física conferida com a voltagem/configuração do Checklist Técnico + acessórios</span>
+                                    </label>
+                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #cbd5e1; cursor: pointer;">
+                                        <input type="checkbox" id="det-checklist-packed">
+                                        <span>📄 Ficha de Checklist Técnico anexada junto à documentação da máquina</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Etapa 5: Pós-Venda -->
+                            <div style="padding: 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border);">
+                                <div style="font-size: 0.74rem; font-weight: 800; color: #f472b6; margin-bottom: 8px;">🎧 Etapa 5 — Entrega & Start Técnico (Patrícia / Raiane)</div>
+                                <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;">
+                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #e2e8f0; cursor: pointer;">
+                                        <input type="checkbox" id="det-pre-install-sent">
+                                        <span>📲 Orientação pré-chegada enviada ao cliente (preparação de tomada / compressor antes da entrega)</span>
+                                    </label>
+                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #e2e8f0; cursor: pointer;">
+                                        <input type="checkbox" id="det-delivery-confirmed">
+                                        <span>📦 Entrega física confirmada no cliente</span>
+                                    </label>
+                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #e2e8f0; cursor: pointer;">
+                                        <input type="checkbox" id="det-startup-completed">
+                                        <span>🚀 Start técnico / instrução operacional concluída com sucesso</span>
+                                    </label>
+                                </div>
+                                <div class="field">
+                                    <label>Técnico / Analista Responsável pelo Start & Observação Pós-Venda</label>
+                                    <input type="text" id="det-startup-tech" class="input" placeholder="Ex: Start por vídeo concluído c/ Raiane e Téc. Renato — máquina operando perfeitamente">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- COLUNA DIREITA: LINHA DO TEMPO ÚNICA & COMUNICAÇÃO CENTRALIZADA -->
+                    <div>
+                        <div class="panel" style="position: sticky; top: 0;">
+                            <div class="panel-title">
+                                <span>💬 Linha do Tempo Única do Pedido</span>
+                                <span style="font-size: 0.67rem; color: var(--muted); font-weight: 600;">Visível a todos os setores</span>
+                            </div>
+                            <div style="font-size: 0.72rem; color: var(--muted); margin-bottom: 10px; line-height: 1.35;">
+                                Substitui trocas fragmentadas de e-mail/WhatsApp: tudo o que Comercial, Back Office, Financeiro, Estoque e Pós-Venda registram fica gravado aqui com data, hora e autor.
+                            </div>
+
+                            <div class="timeline-list" id="det-timeline"></div>
+
+                            <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);">
+                                <label style="display: block; font-size: 0.7rem; font-weight: 800; color: #38bdf8; margin-bottom: 5px;">
+                                    ✍️ Registrar Tratativa / Observação neste Pedido:
+                                </label>
+                                <div style="display: flex; gap: 6px;">
+                                    <input type="text" id="det-comment-input" class="input" placeholder="Digite uma atualização para todas as áreas..." onkeydown="if(event.key==='Enter') postTimelineComment()">
+                                    <button class="btn btn-primary btn-sm" onclick="postTimelineComment()">Enviar</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn btn-red" id="btn-open-block" onclick="toggleBlockForm(true)">
+                        🚨 Sinalizar Pendência / Travar
+                    </button>
+                    <button class="btn" id="btn-return-stage" onclick="returnOrderStage()">
+                        ↩️ Devolver Etapa Anterior
+                    </button>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn" onclick="saveCurrentOrder(true)">💾 Salvar Rascunho</button>
+                    <button class="btn btn-green" id="btn-advance-stage" onclick="advanceCurrentOrder()">
+                        ✅ Aprovar & Liberar Próxima Etapa ➔
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: ACESSO AO AMBIENTE PILOTO (SOMENTE ADMIN) -->
+    <div class="modal-backdrop" id="modal-pilot-access">
+        <div class="modal modal-sm">
+            <div class="modal-head">
+                <div>
+                    <h3 style="font-size: 0.98rem; font-weight: 900;">🔐 Controle de Visibilidade desta Página Teste</h3>
+                    <div style="font-size: 0.72rem; color: var(--muted);">Por padrão, apenas você (Admin / Gilson) vê este módulo no MRP. Se quiser liberar para líderes testarem na máquina deles, marque abaixo:</div>
+                </div>
+                <button class="btn btn-sm" onclick="closeModal('modal-pilot-access')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div style="display: flex; flex-direction: column; gap: 8px;" id="pilot-guests-checkboxes"></div>
+                <div class="field" style="margin-top: 12px;">
+                    <label>Outros logins/e-mails autorizados (separados por vírgula — opcional)</label>
+                    <input type="text" id="pilot-extra-users" class="input" placeholder="Ex: vendas9@tecfag.com.br, apoiocomercial3@tecfag.com.br">
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button class="btn" onclick="closeModal('modal-pilot-access')">Cancelar</button>
+                <button class="btn btn-primary" onclick="savePilotAccess()">💾 Salvar Permissões do Piloto</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRINTABLE SHEET -->
+    <div id="print-sheet"></div>
+
+    <!-- TOAST -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let STATE = {
+            user: null,
+            stages: [],
+            templates: {},
+            blockCategories: [],
+            sellers: [],
+            guestUsers: [],
+            summary: {},
+            orders: [],
+            simulatedRole: 'ADMIN',
+            quickFilter: 'ALL',
+            activeOrderId: null,
+            draftChecklist: {}
+        };
+
+        const ROLE_DESCRIPTIONS = {
+            ADMIN: {
+                actor: 'Gilson Donato',
+                roleLabel: 'Diretoria / Admin',
+                focusStage: 0,
+                text: '<strong>👑 Visão Geral (Gilson / Admin):</strong> Enxerga todas as 5 etapas, travas Pré-NF e o motivo real de cada bloqueio em uma única tela.'
+            },
+            COMERCIAL: {
+                actor: 'Consultor Comercial (Simulação)',
+                roleLabel: 'Comercial',
+                focusStage: 1,
+                text: '<strong>💼 Visão Comercial (Etapa 1):</strong> Preenche o Checklist Técnico inteligente da máquina vendida. Se faltar ar comprimido ou tensão, o sistema já alerta na hora antes mesmo de ir ao Back Office.'
+            },
+            BACKOFFICE: {
+                actor: 'Rafaela Lima (Simulação)',
+                roleLabel: 'Back Office',
+                focusStage: 2,
+                text: '<strong>📋 Visão Back Office — Rafaela (Etapa 2 / BARREIRA PRÉ-NF):</strong> Confere proposta, CNPJ e valida se o Checklist Técnico está 100% compatível. Só libera para a Fernanda faturar se não houver pendência.'
+            },
+            FINANCEIRO: {
+                actor: 'Fernanda (Simulação)',
+                roleLabel: 'Financeiro',
+                focusStage: 3,
+                text: '<strong>💰 Visão Financeiro — Fernanda (Etapa 3):</strong> Só recebe pedidos já aprovados na Barreira Pré-NF! Emite a Nota Fiscal, valida pagamento e libera ao Estoque.'
+            },
+            ESTOQUE: {
+                actor: 'Márcio Floriano (Simulação)',
+                roleLabel: 'Estoque / Oficina',
+                focusStage: 4,
+                text: '<strong>📦 Visão Estoque/Oficina — Márcio (Etapa 4):</strong> Recebe pedido já com NF liberada e voltagem/configuração validada. Registra Nº de Série físico, confere plaqueta e despacha.'
+            },
+            POSVENDA: {
+                actor: 'Patrícia / Raiane (Simulação)',
+                roleLabel: 'Pós-Venda',
+                focusStage: 5,
+                text: '<strong>🎧 Visão Pós-Venda — Patrícia & Raiane (Etapa 5):</strong> Acompanha entrega, envia orientação pré-instalação ao cliente e conclui o Start Técnico.'
+            }
+        };
+
+        const SUGGESTED_LEADERS = [
+            { label: 'Vinícius Vidotti (Gerente Comercial)', username: 'vendas9@tecfag.com.br' },
+            { label: 'Rafaela Lima (Back Office Comercial)', username: 'apoiocomercial3@tecfag.com.br' },
+            { label: 'Fernanda Cristina (Financeiro / Faturamento)', username: 'financeiro3@tecfag.com.br' },
+            { label: 'Márcio Floriano (Líder de Estoque)', username: 'almoxarifado2@tecfag.com.br' },
+            { label: 'Patrícia (Pós-Venda / Qualidade)', username: 'contato@tecfag.com.br' },
+            { label: 'Raiane (Assistência / Pós-Venda)', username: 'assistencia@tecfag.com.br' },
+            { label: 'Fernando Mendes (Projetos / Engenharia)', username: 'projetos@grupo.tecfag.com.br' }
+        ];
+
+        function getToken() {
+            return localStorage.getItem('tecfag_session_token') || '';
+        }
+
+        async function apiFetch(url, options = {}) {
+            const token = getToken();
+            const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+            const res = await fetch(url, Object.assign({}, options, { headers }));
+            let data = {};
+            try { data = await res.json(); } catch (e) {}
+            if (!res.ok) {
+                const err = new Error(data.error || ('Erro HTTP ' + res.status));
+                err.status = res.status;
+                throw err;
+            }
+            return data;
+        }
+
+        function showToast(msg, isError = false) {
+            const el = document.getElementById('toast');
+            el.style.borderColor = isError ? '#ef4444' : '#10b981';
+            el.style.background = isError ? '#2a0a0e' : '#0f172a';
+            el.innerHTML = (isError ? '⚠️ ' : '✅ ') + escapeHtml(msg);
+            el.style.display = 'block';
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 5200);
+        }
+
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatBRL(val) {
+            const num = Number(val) || 0;
+            if (!num) return '';
+            return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function formatDateTime(iso) {
+            if (!iso) return '';
+            try {
+                const d = new Date(iso);
+                return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+            } catch (e) { return iso; }
+        }
+
+        async function loadBootstrap() {
+            const token = getToken();
+            if (!token) {
+                document.getElementById('auth-gate').style.display = 'block';
+                document.getElementById('app-content').style.display = 'none';
+                return;
+            }
+            try {
+                const data = await apiFetch('/api/order-checklist-test/bootstrap');
+                STATE.user = data.user;
+                STATE.stages = data.stages || [];
+                STATE.templates = data.templates || {};
+                STATE.blockCategories = data.blockCategories || [];
+                STATE.sellers = data.sellers || [];
+                STATE.guestUsers = data.guestUsers || [];
+                STATE.summary = data.summary || {};
+                STATE.orders = data.orders || [];
+
+                document.getElementById('auth-gate').style.display = 'none';
+                document.getElementById('app-content').style.display = 'block';
+                document.getElementById('btn-pilot-access').style.display = (STATE.user && STATE.user.isSuperAdmin) ? 'inline-flex' : 'none';
+
+                populateStaticDropdowns();
+                renderKpis();
+                renderBoard();
+            } catch (err) {
+                document.getElementById('app-content').style.display = 'none';
+                document.getElementById('auth-gate').style.display = 'block';
+                document.getElementById('auth-gate-msg').textContent = err.message || 'Acesso restrito ao Administrador.';
+            }
+        }
+
+        function populateStaticDropdowns() {
+            const profOpts = Object.values(STATE.templates).map((t) =>
+                `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)}</option>`
+            ).join('');
+            document.getElementById('new-checklist-profile').innerHTML = profOpts;
+            document.getElementById('det-checklist-profile').innerHTML = profOpts;
+
+            const sellerOpts = `<option value="">Selecione o consultor...</option>` + STATE.sellers.map((s) =>
+                `<option value="${escapeHtml(s.name)}" data-email="${escapeHtml(s.email)}">${escapeHtml(s.name)} (${escapeHtml(s.division)})</option>`
+            ).join('');
+            document.getElementById('new-seller-select').innerHTML = sellerOpts;
+
+            const catOpts = `<option value="">Selecione a categoria exata da pendência...</option>` + STATE.blockCategories.map((c) =>
+                `<option value="${escapeHtml(c.code)}">${escapeHtml(c.label)}</option>`
+            ).join('');
+            document.getElementById('blk-category').innerHTML = catOpts;
+        }
+
+        function setSimulatedRole(roleKey) {
+            STATE.simulatedRole = roleKey;
+            document.querySelectorAll('#sim-role-pills .sim-pill').forEach((btn) => {
+                btn.classList.toggle('active', btn.getAttribute('data-role') === roleKey);
+            });
+            const info = ROLE_DESCRIPTIONS[roleKey] || ROLE_DESCRIPTIONS.ADMIN;
+            document.getElementById('sim-role-banner').innerHTML = `
+                <span>${info.text}</span>
+                <span style="color: #7dd3fc; font-weight: 700; font-size: 0.71rem;">Atuando nos testes como: ${escapeHtml(info.actor)}</span>
+            `;
+            renderBoard();
+        }
+
+        function setQuickFilter(filterKey) {
+            STATE.quickFilter = (STATE.quickFilter === filterKey && filterKey !== 'ALL') ? 'ALL' : filterKey;
+            renderKpis();
+            renderBoard();
+        }
+
+        function renderKpis() {
+            const s = STATE.summary || {};
+            document.getElementById('val-total-active').textContent = s.total_active || 0;
+            document.getElementById('val-blocked').textContent = s.blocked || 0;
+            document.getElementById('val-prenf').textContent = s.pre_nf_pending || 0;
+            document.getElementById('val-ready-nf').textContent = s.ready_for_nf || 0;
+            document.getElementById('val-completed').textContent = s.completed || 0;
+
+            const map = { ALL: 'kpi-all', BLOCKED: 'kpi-blocked', PRENF: 'kpi-prenf', NF: 'kpi-nf', COMPLETED: 'kpi-completed' };
+            Object.entries(map).forEach(([k, id]) => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle('active-filter', STATE.quickFilter === k);
+            });
+        }
+
+        function renderBoard() {
+            const board = document.getElementById('kanban-board');
+            const q = String(document.getElementById('search-input').value || '').trim().toUpperCase();
+            const profFilter = document.getElementById('filter-profile').value;
+            const showCompleted = document.getElementById('chk-show-completed').checked;
+            const focusStage = (ROLE_DESCRIPTIONS[STATE.simulatedRole] || {}).focusStage || 0;
+
+            const filtered = STATE.orders.filter((o) => {
+                if (!showCompleted && o.is_completed && STATE.quickFilter !== 'COMPLETED') return false;
+                if (profFilter !== 'ALL' && o.checklist_profile !== profFilter) return false;
+                if (STATE.quickFilter === 'BLOCKED' && !o.is_blocked) return false;
+                if (STATE.quickFilter === 'PRENF' && (o.stage > 2 || o.is_completed)) return false;
+                if (STATE.quickFilter === 'NF' && (o.stage !== 3 || o.is_completed)) return false;
+                if (STATE.quickFilter === 'COMPLETED' && !o.is_completed) return false;
+
+                if (q) {
+                    const hay = `${o.card_code} ${o.erp_order_number} ${o.proposta_next} ${o.client_name} ${o.client_cnpj} ${o.machine_name} ${o.machine_sku} ${o.seller_name} ${o.nf_number} ${o.block_reason}`.toUpperCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            board.innerHTML = STATE.stages.map((st) => {
+                const colOrders = filtered.filter((o) => o.stage === st.stage);
+                const isFocus = focusStage === st.stage;
+
+                let shieldHtml = '';
+                if (st.stage === 2) {
+                    shieldHtml = `<div class="pre-nf-shield">🛡️ BARREIRA PRÉ-NF: Bloqueia faturamento sem ar comprimido / tensão validados</div>`;
+                } else if (st.stage === 3) {
+                    shieldHtml = `<div class="nf-gate-shield">🧾 SÓ ENTRA AQUI APÓS ETAPAS 1 E 2 100% APROVADAS</div>`;
+                }
+
+                const cardsHtml = colOrders.length === 0
+                    ? `<div style="text-align: center; padding: 34px 12px; color: #64748b; font-size: 0.75rem; border: 1px dashed rgba(255,255,255,0.07); border-radius: 8px;">Nenhum pedido nesta etapa</div>`
+                    : colOrders.map((o) => renderOrderCard(o)).join('');
+
+                return `
+                    <div class="col ${isFocus ? 'role-focus' : ''}" style="--col-color: ${st.color}">
+                        <div class="col-head">
+                            <div class="col-head-top">
+                                <span class="col-title">${escapeHtml(st.title)}</span>
+                                <span class="col-count">${colOrders.length}</span>
+                            </div>
+                            <div class="col-owner">
+                                <span>👤 ${escapeHtml(st.ownerLabel)}</span>
+                                <span>⏱ ${escapeHtml(st.sla)}</span>
+                            </div>
+                        </div>
+                        ${shieldHtml}
+                        <div class="col-body">${cardsHtml}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderOrderCard(o) {
+            const prof = STATE.templates[o.checklist_profile] || {};
+            const h = o.checklist_health || {};
+            const catObj = STATE.blockCategories.find((c) => c.code === o.block_category);
+
+            let healthBadge = '';
+            if (h.status === 'COMPLETE_OK') {
+                healthBadge = `<span class="pill pill-ok">✅ Checklist ${h.answeredOk}/${h.totalMandatory} OK</span>`;
+            } else if (h.status === 'HAS_INCOMPATIBILITY') {
+                healthBadge = `<span class="pill pill-err">❌ Incompatibilidade Técnica</span>`;
+            } else {
+                healthBadge = `<span class="pill pill-warn">⏳ Checklist ${h.answeredOk || 0}/${h.totalMandatory || 0}</span>`;
+            }
+
+            let blockHtml = '';
+            if (o.is_blocked) {
+                blockHtml = `
+                    <div class="block-cover-alert">
+                        <div class="block-cover-cat">${escapeHtml(catObj ? catObj.label : '🚨 Pendência Sinalizada')}</div>
+                        <div class="block-cover-reason">${escapeHtml(o.block_reason)}</div>
+                        <div class="block-cover-owner">👉 Ação: ${escapeHtml(o.block_action_owner || 'Equipe')}</div>
+                    </div>
+                `;
+            }
+
+            const refs = [];
+            if (o.erp_order_number) refs.push(`Ped. ${o.erp_order_number}`);
+            if (o.proposta_next) refs.push(`Prop. ${o.proposta_next}`);
+
+            return `
+                <div class="order-card ${o.is_blocked ? 'blocked' : ''} ${o.is_completed ? 'completed-card' : ''}" onclick="openOrderDetail(${o.id})">
+                    <div class="card-top">
+                        <span class="card-code">${escapeHtml(o.card_code)}</span>
+                        <span class="card-refs">${escapeHtml(refs.join(' • ') || 'Sem nº pedido')}</span>
+                    </div>
+                    ${blockHtml}
+                    <div class="card-client">${escapeHtml(o.client_name)}</div>
+                    <div class="card-cnpj">
+                        ${o.client_cnpj ? 'CNPJ: ' + escapeHtml(o.client_cnpj) : '<span style="color:#fbbf24;">⚠️ CNPJ pendente</span>'}
+                        ${o.order_value_brl ? ' • <strong style="color:#e2e8f0;">' + formatBRL(o.order_value_brl) + '</strong>' : ''}
+                    </div>
+                    <div class="card-machine">
+                        <div class="card-machine-name">${o.machine_qty > 1 ? o.machine_qty + 'x ' : ''}${escapeHtml(o.machine_name)}</div>
+                        <div class="card-machine-sku">${escapeHtml(o.machine_sku || 'SKU manual')} • ${escapeHtml(prof.shortBadge || '')}</div>
+                    </div>
+                    <div class="card-badges">
+                        ${healthBadge}
+                        ${o.backoffice_approved ? `<span class="pill pill-ok">🛡️ Pré-NF OK</span>` : ''}
+                        ${o.nf_number ? `<span class="pill pill-blue">🧾 NF ${escapeHtml(o.nf_number)}</span>` : ''}
+                        ${o.requires_workshop_sat ? `<span class="pill pill-purple">🔧 Ponte Oficina & SAT</span>` : ''}
+                        ${o.is_completed ? `<span class="pill pill-ok">🏁 Start Concluído</span>` : ''}
+                    </div>
+                    <div class="card-foot">
+                        <span>💼 ${escapeHtml(o.seller_name || 'Sem vendedor')}</span>
+                        <span style="color:#38bdf8; font-weight:800;">Abrir ➔</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // NOVO PEDIDO + AUTOCOMPLETE DO CATÁLOGO
+        // ==========================================
+        function openNewOrderModal() {
+            document.getElementById('new-sku-search').value = '';
+            document.getElementById('new-machine-name').value = '';
+            document.getElementById('new-machine-sku').value = '';
+            document.getElementById('new-machine-qty').value = '1';
+            document.getElementById('new-client-name').value = '';
+            document.getElementById('new-client-cnpj').value = '';
+            document.getElementById('new-proposta-next').value = '';
+            document.getElementById('new-erp-order').value = '';
+            document.getElementById('new-order-value').value = '';
+            document.getElementById('new-client-phone').value = '';
+            document.getElementById('new-requires-workshop').checked = false;
+            document.getElementById('new-sku-eligibility-alert').style.display = 'none';
+            document.getElementById('new-sku-results').style.display = 'none';
+            document.getElementById('modal-new-order').classList.add('open');
+        }
+
+        let _skuTimer = null;
+        function handleSkuSearchInput(val) {
+            clearTimeout(_skuTimer);
+            const box = document.getElementById('new-sku-results');
+            if (!val || val.trim().length < 2) {
+                box.style.display = 'none';
+                return;
+            }
+            _skuTimer = setTimeout(async () => {
+                try {
+                    const data = await apiFetch('/api/order-checklist-test/products-search?q=' + encodeURIComponent(val.trim()));
+                    const items = data.items || [];
+                    if (!items.length) {
+                        box.innerHTML = `<div class="sku-row" style="color:#94a3b8;">Nenhum SKU encontrado no catálogo — você pode digitar o nome manualmente abaixo.</div>`;
+                    } else {
+                        box.innerHTML = items.map((p, idx) => `
+                            <div class="sku-row" onclick='selectCatalogProduct(${JSON.stringify(p).replace(/'/g, "&#39;")})'>
+                                <div style="display:flex; justify-content:space-between; gap:8px;">
+                                    <strong style="color:#38bdf8;">${escapeHtml(p.sku)}</strong>
+                                    <span style="font-size:0.68rem; color:${p.isSparePart ? '#fbbf24' : '#34d399'}; font-weight:800;">
+                                        ${p.isSparePart ? '⚠️ Peça / Insumo (Isento na automação)' : '✅ Máquina Elegível'}
+                                    </span>
+                                </div>
+                                <div style="color:#f8fafc; font-weight:600; margin-top:2px;">${escapeHtml(p.name)}</div>
+                            </div>
+                        `).join('');
+                    }
+                    box.style.display = 'block';
+                } catch (e) {}
+            }, 220);
+        }
+
+        function selectCatalogProduct(p) {
+            document.getElementById('new-sku-results').style.display = 'none';
+            document.getElementById('new-sku-search').value = `${p.sku} — ${p.name}`;
+            document.getElementById('new-machine-sku').value = p.sku || '';
+            document.getElementById('new-machine-name').value = p.name || '';
+            if (p.profileId && STATE.templates[p.profileId]) {
+                document.getElementById('new-checklist-profile').value = p.profileId;
+            }
+            const alertEl = document.getElementById('new-sku-eligibility-alert');
+            if (p.isSparePart) {
+                alertEl.style.display = 'block';
+                alertEl.style.background = 'rgba(245, 158, 11, 0.14)';
+                alertEl.style.border = '1px solid rgba(245, 158, 11, 0.45)';
+                alertEl.style.color = '#fde68a';
+                alertEl.innerHTML = `💡 <strong>Simulação do Filtro Inteligente:</strong> Este SKU (<strong>${escapeHtml(p.sku)}</strong>) foi identificado como <strong>Peça/Insumo</strong>. Na futura integração automática com o TecfagChat, vendas deste item serão <strong>ignoradas automaticamente</strong> para não poluir esta esteira!`;
+            } else {
+                const prof = STATE.templates[p.profileId] || {};
+                alertEl.style.display = 'block';
+                alertEl.style.background = 'rgba(16, 185, 129, 0.12)';
+                alertEl.style.border = '1px solid rgba(16, 185, 129, 0.4)';
+                alertEl.style.color = '#a7f3d0';
+                alertEl.innerHTML = `✅ <strong>Máquina Elegível Detectada:</strong> Perfil técnico selecionado automaticamente: <strong>${escapeHtml(prof.label || p.profileId)}</strong>.`;
+            }
+        }
+
+        async function createNewTestOrder() {
+            const sel = document.getElementById('new-seller-select');
+            const sellerOpt = sel.options[sel.selectedIndex];
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+
+            const payload = {
+                client_name: document.getElementById('new-client-name').value,
+                client_cnpj: document.getElementById('new-client-cnpj').value,
+                client_contact_phone: document.getElementById('new-client-phone').value,
+                proposta_next: document.getElementById('new-proposta-next').value,
+                erp_order_number: document.getElementById('new-erp-order').value,
+                order_value_brl: document.getElementById('new-order-value').value,
+                seller_name: sel.value,
+                seller_email: sellerOpt ? (sellerOpt.getAttribute('data-email') || '') : '',
+                machine_name: document.getElementById('new-machine-name').value,
+                machine_sku: document.getElementById('new-machine-sku').value,
+                machine_qty: document.getElementById('new-machine-qty').value,
+                checklist_profile: document.getElementById('new-checklist-profile').value,
+                requires_workshop_sat: document.getElementById('new-requires-workshop').checked,
+                actor_label: simInfo.actor,
+                simulated_role: simInfo.roleLabel
+            };
+
+            try {
+                const res = await apiFetch('/api/order-checklist-test/orders', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                closeModal('modal-new-order');
+                await loadBootstrap();
+                showToast(`Card ${res.order.card_code} criado na Etapa 1! Preencha o Checklist Técnico.`);
+                openOrderDetail(res.order.id);
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        // ==========================================
+        // MODAL DETALHE 360º DO PEDIDO
+        // ==========================================
+        function getActiveOrder() {
+            return STATE.orders.find((o) => o.id === STATE.activeOrderId) || null;
+        }
+
+        function openOrderDetail(id) {
+            const order = STATE.orders.find((o) => o.id === id);
+            if (!order) return;
+            STATE.activeOrderId = id;
+            STATE.draftChecklist = Object.assign({}, order.checklist || {});
+            toggleBlockForm(false);
+            populateOrderDetailModal(order);
+            document.getElementById('modal-order-detail').classList.add('open');
+        }
+
+        function populateOrderDetailModal(o) {
+            document.getElementById('det-card-code').textContent = o.card_code;
+            document.getElementById('det-client-title').textContent = o.client_name;
+            document.getElementById('det-subtitle').textContent =
+                `Vendedor: ${o.seller_name || 'Não informado'} ${o.seller_email ? '(' + o.seller_email + ')' : ''} • Criado em ${formatDateTime(o.created_at)}`;
+
+            const statusBadge = document.getElementById('det-status-badge');
+            if (o.is_blocked) {
+                statusBadge.innerHTML = `<span class="pill pill-err">🚨 PEDIDO TRAVADO</span>`;
+            } else if (o.is_completed) {
+                statusBadge.innerHTML = `<span class="pill pill-ok">🏁 FLUXO 100% CONCLUÍDO</span>`;
+            } else {
+                const st = STATE.stages.find((s) => s.stage === o.stage);
+                statusBadge.innerHTML = `<span class="pill pill-blue">Etapa Atual: ${escapeHtml(st ? st.title : o.stage)}</span>`;
+            }
+
+            // Stepper
+            document.getElementById('det-stepper').innerHTML = STATE.stages.map((st) => {
+                const isDone = o.is_completed || o.stage > st.stage;
+                const isCurrent = !o.is_completed && o.stage === st.stage;
+                return `
+                    <div class="step-box ${isDone ? 'done' : ''} ${isCurrent ? 'current' : ''}">
+                        <div class="step-box-title">${isDone ? '✅ ' : (isCurrent ? '🔵 ' : '⚪ ')}${escapeHtml(st.title)}</div>
+                        <div class="step-box-sub">${escapeHtml(st.ownerLabel)}</div>
+                    </div>
+                `;
+            }).join('');
+
+            // Banner de Bloqueio Ativo
+            const blkBanner = document.getElementById('det-block-banner');
+            const btnOpenBlock = document.getElementById('btn-open-block');
+            if (o.is_blocked) {
+                const catObj = STATE.blockCategories.find((c) => c.code === o.block_category);
+                btnOpenBlock.style.display = 'none';
+                blkBanner.innerHTML = `
+                    <div style="background: rgba(127, 29, 29, 0.42); border: 1px solid #ef4444; border-left: 5px solid #ef4444; border-radius: 10px; padding: 13px 15px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 260px;">
+                            <div style="font-size: 0.82rem; font-weight: 900; color: #fecaca;">
+                                🚨 BLOQUEIO ATIVO: ${escapeHtml(catObj ? catObj.label : o.block_category)}
+                            </div>
+                            <div style="font-size: 0.78rem; color: #fff; margin-top: 4px; line-height: 1.4;">
+                                ${escapeHtml(o.block_reason)}
+                            </div>
+                            <div style="font-size: 0.7rem; color: #fca5a5; margin-top: 5px; font-weight: 700;">
+                                Envolvidos p/ resolver: ${escapeHtml(o.block_action_owner)} • Sinalizado por ${escapeHtml(o.blocked_by)} em ${formatDateTime(o.blocked_at)}
+                            </div>
+                        </div>
+                        <button class="btn btn-green" onclick="promptUnblockOrder()">✅ Resolver Pendência & Destravar</button>
+                    </div>
+                `;
+            } else {
+                blkBanner.innerHTML = '';
+                btnOpenBlock.style.display = o.is_completed ? 'none' : 'inline-flex';
+            }
+
+            // Inputs
+            document.getElementById('det-client-name').value = o.client_name || '';
+            document.getElementById('det-client-cnpj').value = o.client_cnpj || '';
+            document.getElementById('det-client-contact').value = [o.client_contact_name, o.client_contact_phone].filter(Boolean).join(' • ');
+            document.getElementById('det-proposta-next').value = o.proposta_next || '';
+            document.getElementById('det-erp-order').value = o.erp_order_number || '';
+            document.getElementById('det-payment-terms').value = o.payment_terms || '';
+            document.getElementById('det-machine-name').value = o.machine_name || '';
+            document.getElementById('det-machine-sku').value = o.machine_sku || '';
+            document.getElementById('det-checklist-profile').value = o.checklist_profile || 'PNEUMATICA_ENVASE';
+            document.getElementById('det-requires-workshop').checked = !!o.requires_workshop_sat;
+            document.getElementById('det-checklist-notes').value = o.checklist_notes || '';
+
+            document.getElementById('det-workshop-pill').innerHTML = o.requires_workshop_sat
+                ? `<span class="pill pill-purple">🔧 Requer passagem pela 3. Oficina & SAT</span>`
+                : '';
+
+            // Financeiro / Estoque / Pós-venda
+            document.getElementById('det-nf-lock-alert').style.display = (o.stage < 3 && !o.is_completed) ? 'block' : 'none';
+            document.getElementById('det-nf-number').value = o.nf_number || '';
+            document.getElementById('det-nf-date').value = o.nf_date || '';
+            document.getElementById('det-payment-cleared').checked = !!o.payment_cleared;
+
+            document.getElementById('det-serial-number').value = o.serial_number || '';
+            document.getElementById('det-carrier-name').value = o.carrier_name || '';
+            document.getElementById('det-voltage-checked').checked = !!o.physical_voltage_checked;
+            document.getElementById('det-checklist-packed').checked = !!o.manual_checklist_packed;
+
+            document.getElementById('det-pre-install-sent').checked = !!o.pre_install_sent;
+            document.getElementById('det-delivery-confirmed').checked = !!o.delivery_confirmed;
+            document.getElementById('det-startup-completed').checked = !!o.startup_completed;
+            document.getElementById('det-startup-tech').value = o.startup_tech_name || '';
+
+            renderDetailChecklistItems();
+            renderDetailTimeline(o.timeline || []);
+
+            // Footer buttons
+            document.getElementById('btn-return-stage').style.display = (o.stage > 1 && !o.is_completed) ? 'inline-flex' : 'none';
+            const advBtn = document.getElementById('btn-advance-stage');
+            if (o.is_completed) {
+                advBtn.style.display = 'none';
+            } else {
+                advBtn.style.display = 'inline-flex';
+                const labels = {
+                    1: '✅ Concluir Checklist (Comercial) & Enviar p/ Back Office ➔',
+                    2: '🛡️ Aprovar Validação Pré-NF (Rafaela) & Liberar Faturamento ➔',
+                    3: '🧾 Confirmar NF Emitida (Fernanda) & Liberar p/ Estoque ➔',
+                    4: '🚚 Confirmar N/S e Expedição (Márcio) & Enviar p/ Pós-Venda ➔',
+                    5: '🏁 Confirmar Entrega e Start Técnico (Encerrar Pedido)'
+                };
+                advBtn.textContent = labels[o.stage] || '✅ Avançar Etapa ➔';
+            }
+        }
+
+        function onDetailProfileChange() {
+            renderDetailChecklistItems();
+        }
+
+        function renderDetailChecklistItems() {
+            const profId = document.getElementById('det-checklist-profile').value;
+            const prof = STATE.templates[profId] || Object.values(STATE.templates)[0];
+            if (!prof) return;
+
+            let okCount = 0;
+            let blockCount = 0;
+            const total = prof.items.length;
+
+            const html = prof.items.map((item) => {
+                const curVal = String(STATE.draftChecklist[item.id] || '');
+                let stateClass = 'item-pending';
+                let stateBadge = `<span class="pill pill-warn">Pendente</span>`;
+
+                if (item.type === 'select') {
+                    const opt = (item.options || []).find((o) => o.value === curVal);
+                    if (opt && opt.value) {
+                        if (opt.status === 'BLOCKING') {
+                            stateClass = 'item-block';
+                            stateBadge = `<span class="pill pill-err">❌ Impede NF</span>`;
+                            blockCount++;
+                        } else {
+                            stateClass = 'item-ok';
+                            stateBadge = `<span class="pill pill-ok">✅ Validado</span>`;
+                            okCount++;
+                        }
+                    }
+                    const optionsHtml = (item.options || []).map((o) =>
+                        `<option value="${escapeHtml(o.value)}" ${o.value === curVal ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
+                    ).join('');
+
+                    return `
+                        <div class="chk-item ${stateClass}">
+                            <div class="chk-label">
+                                <span>${escapeHtml(item.label)} *</span>
+                                ${stateBadge}
+                            </div>
+                            ${item.help ? `<div class="chk-help">${escapeHtml(item.help)}</div>` : ''}
+                            <select class="input" onchange="updateDraftChecklistItem('${item.id}', this.value)">
+                                ${optionsHtml}
+                            </select>
+                        </div>
+                    `;
+                } else {
+                    if (curVal.trim().length >= 3) {
+                        stateClass = 'item-ok';
+                        stateBadge = `<span class="pill pill-ok">✅ Preenchido</span>`;
+                        okCount++;
+                    }
+                    return `
+                        <div class="chk-item ${stateClass}">
+                            <div class="chk-label">
+                                <span>${escapeHtml(item.label)} *</span>
+                                ${stateBadge}
+                            </div>
+                            <input type="text" class="input" value="${escapeHtml(curVal)}" placeholder="${escapeHtml(item.placeholder || '')}" oninput="updateDraftChecklistItem('${item.id}', this.value, true)">
+                        </div>
+                    `;
+                }
+            }).join('');
+
+            document.getElementById('det-checklist-items').innerHTML = html;
+
+            const pillEl = document.getElementById('det-checklist-health-pill');
+            if (blockCount > 0) {
+                pillEl.innerHTML = `<span class="pill pill-err">❌ ${blockCount} Impedimento(s) Técnico(s) — NF Bloqueada</span>`;
+            } else if (okCount === total) {
+                pillEl.innerHTML = `<span class="pill pill-ok">✅ 100% Compatível (${okCount}/${total})</span>`;
+            } else {
+                pillEl.innerHTML = `<span class="pill pill-warn">⏳ Preenchido ${okCount}/${total}</span>`;
+            }
+        }
+
+        function updateDraftChecklistItem(itemId, value, skipFullRerender) {
+            STATE.draftChecklist[itemId] = value;
+            if (!skipFullRerender) {
+                renderDetailChecklistItems();
+            }
+        }
+
+        function renderDetailTimeline(list) {
+            const box = document.getElementById('det-timeline');
+            if (!list.length) {
+                box.innerHTML = `<div style="color:#64748b; font-size:0.75rem;">Sem registros ainda.</div>`;
+                return;
+            }
+            const rev = [...list].reverse();
+            box.innerHTML = rev.map((item) => `
+                <div class="tl-item tl-${escapeHtml(item.type || 'COMMENT')}">
+                    <div class="tl-meta">
+                        <span>👤 ${escapeHtml(item.actor || 'Sistema')} (${escapeHtml(item.role || '')})</span>
+                        <span>${formatDateTime(item.at)}</span>
+                    </div>
+                    <div class="tl-text">${escapeHtml(item.text)}</div>
+                </div>
+            `).join('');
+        }
+
+        function collectModalPayload(logMsg) {
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+            const contactRaw = document.getElementById('det-client-contact').value.trim();
+            return {
+                client_name: document.getElementById('det-client-name').value.trim(),
+                client_cnpj: document.getElementById('det-client-cnpj').value.trim(),
+                client_contact_name: contactRaw,
+                client_contact_phone: '',
+                proposta_next: document.getElementById('det-proposta-next').value.trim(),
+                erp_order_number: document.getElementById('det-erp-order').value.trim(),
+                payment_terms: document.getElementById('det-payment-terms').value.trim(),
+                machine_name: document.getElementById('det-machine-name').value.trim(),
+                machine_sku: document.getElementById('det-machine-sku').value.trim(),
+                checklist_profile: document.getElementById('det-checklist-profile').value,
+                checklist: STATE.draftChecklist,
+                checklist_notes: document.getElementById('det-checklist-notes').value.trim(),
+                requires_workshop_sat: document.getElementById('det-requires-workshop').checked,
+                nf_number: document.getElementById('det-nf-number').value.trim(),
+                nf_date: document.getElementById('det-nf-date').value,
+                payment_cleared: document.getElementById('det-payment-cleared').checked,
+                serial_number: document.getElementById('det-serial-number').value.trim(),
+                carrier_name: document.getElementById('det-carrier-name').value.trim(),
+                physical_voltage_checked: document.getElementById('det-voltage-checked').checked,
+                manual_checklist_packed: document.getElementById('det-checklist-packed').checked,
+                pre_install_sent: document.getElementById('det-pre-install-sent').checked,
+                delivery_confirmed: document.getElementById('det-delivery-confirmed').checked,
+                startup_completed: document.getElementById('det-startup-completed').checked,
+                startup_tech_name: document.getElementById('det-startup-tech').value.trim(),
+                actor_label: simInfo.actor,
+                simulated_role: simInfo.roleLabel,
+                log_message: logMsg || ''
+            };
+        }
+
+        async function saveCurrentOrder(showFeedback = true) {
+            if (!STATE.activeOrderId) return false;
+            try {
+                const payload = collectModalPayload(showFeedback ? 'Dados e checklist atualizados.' : '');
+                const res = await apiFetch(`/api/order-checklist-test/orders/${STATE.activeOrderId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(payload)
+                });
+                await loadBootstrap();
+                populateOrderDetailModal(res.order);
+                if (showFeedback) showToast('Alterações salvas com sucesso!');
+                return true;
+            } catch (err) {
+                showToast(err.message, true);
+                return false;
+            }
+        }
+
+        async function advanceCurrentOrder() {
+            if (!STATE.activeOrderId) return;
+            const saved = await saveCurrentOrder(false);
+            if (!saved) return;
+
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+            try {
+                const res = await apiFetch(`/api/order-checklist-test/orders/${STATE.activeOrderId}/advance`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        actor_label: simInfo.actor,
+                        simulated_role: simInfo.roleLabel
+                    })
+                });
+                await loadBootstrap();
+                populateOrderDetailModal(res.order);
+                showToast(res.message || 'Etapa avançada com sucesso!');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function returnOrderStage() {
+            const order = getActiveOrder();
+            if (!order || order.stage <= 1) return;
+            const reason = prompt(`Informe o motivo claro para devolver este pedido para a Etapa ${order.stage - 1}:`);
+            if (!reason) return;
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+            try {
+                const res = await apiFetch(`/api/order-checklist-test/orders/${order.id}/return-stage`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        target_stage: order.stage - 1,
+                        reason,
+                        actor_label: simInfo.actor,
+                        simulated_role: simInfo.roleLabel
+                    })
+                });
+                await loadBootstrap();
+                populateOrderDetailModal(res.order);
+                showToast('Pedido devolvido para a etapa anterior com registro na linha do tempo.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        function toggleBlockForm(show) {
+            const el = document.getElementById('det-block-form');
+            el.style.display = show ? 'block' : 'none';
+            if (show) {
+                document.getElementById('blk-category').value = '';
+                document.getElementById('blk-owner').value = '';
+                document.getElementById('blk-reason').value = '';
+            }
+        }
+
+        function onBlockCategoryChange() {
+            const code = document.getElementById('blk-category').value;
+            const cat = STATE.blockCategories.find((c) => c.code === code);
+            if (cat) {
+                document.getElementById('blk-owner').value = cat.defaultOwner || '';
+            }
+        }
+
+        async function submitOrderBlock() {
+            if (!STATE.activeOrderId) return;
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+            try {
+                const res = await apiFetch(`/api/order-checklist-test/orders/${STATE.activeOrderId}/block`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        block_category: document.getElementById('blk-category').value,
+                        block_action_owner: document.getElementById('blk-owner').value,
+                        block_reason: document.getElementById('blk-reason').value,
+                        actor_label: simInfo.actor,
+                        simulated_role: simInfo.roleLabel
+                    })
+                });
+                toggleBlockForm(false);
+                await loadBootstrap();
+                populateOrderDetailModal(res.order);
+                showToast('Bloqueio transparente ativado e visível na capa do card!');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function promptUnblockOrder() {
+            if (!STATE.activeOrderId) return;
+            const note = prompt('Descreva como a pendência foi resolvida (ex: Cliente confirmou compra do compressor Schulz 10 PCM e autorizou entrega):');
+            if (!note) return;
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+            try {
+                const res = await apiFetch(`/api/order-checklist-test/orders/${STATE.activeOrderId}/unblock`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        resolution_note: note,
+                        actor_label: simInfo.actor,
+                        simulated_role: simInfo.roleLabel
+                    })
+                });
+                await loadBootstrap();
+                populateOrderDetailModal(res.order);
+                showToast('Pendência resolvida! Pedido destravado.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function postTimelineComment() {
+            if (!STATE.activeOrderId) return;
+            const inp = document.getElementById('det-comment-input');
+            const text = inp.value.trim();
+            if (!text) return;
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+            try {
+                const res = await apiFetch(`/api/order-checklist-test/orders/${STATE.activeOrderId}/comment`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        text,
+                        actor_label: simInfo.actor,
+                        simulated_role: simInfo.roleLabel
+                    })
+                });
+                inp.value = '';
+                await loadBootstrap();
+                populateOrderDetailModal(res.order);
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function deleteCurrentOrder() {
+            const o = getActiveOrder();
+            if (!o) return;
+            if (!confirm(`Excluir o card de teste ${o.card_code} (${o.client_name})?`)) return;
+            try {
+                await apiFetch(`/api/order-checklist-test/orders/${o.id}`, { method: 'DELETE' });
+                closeModal('modal-order-detail');
+                await loadBootstrap();
+                showToast('Card de teste excluído.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function resetDemoData(mode) {
+            const msg = mode === 'CLEAR_ALL'
+                ? 'Tem certeza que deseja limpar TODOS os cards desta página teste?'
+                : 'Restaurar os 3 cenários de demonstração (incluindo a simulação da D Fazenda / DGF 500)?';
+            if (!confirm(msg)) return;
+            try {
+                await apiFetch('/api/order-checklist-test/reset-demo', {
+                    method: 'POST',
+                    body: JSON.stringify({ mode })
+                });
+                await loadBootstrap();
+                showToast(mode === 'CLEAR_ALL' ? 'Página teste limpa com sucesso!' : '3 cenários de demonstração restaurados!');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        // ==========================================
+        // CONTROLE DE ACESSO AO PILOTO (ADMIN)
+        // ==========================================
+        function openPilotAccessModal() {
+            const current = new Set(STATE.guestUsers || []);
+            const knownUsernames = new Set(SUGGESTED_LEADERS.map((l) => l.username));
+            document.getElementById('pilot-guests-checkboxes').innerHTML = SUGGESTED_LEADERS.map((l) => `
+                <label style="display:flex; align-items:center; gap:9px; padding:8px 10px; background:rgba(15,23,42,0.8); border:1px solid var(--border); border-radius:8px; font-size:0.78rem; cursor:pointer;">
+                    <input type="checkbox" class="pilot-guest-chk" value="${escapeHtml(l.username)}" ${current.has(l.username) ? 'checked' : ''}>
+                    <span><strong>${escapeHtml(l.label)}</strong> <span style="color:#94a3b8;">(${escapeHtml(l.username)})</span></span>
+                </label>
+            `).join('');
+
+            const extras = [...current].filter((u) => !knownUsernames.has(u));
+            document.getElementById('pilot-extra-users').value = extras.join(', ');
+            document.getElementById('modal-pilot-access').classList.add('open');
+        }
+
+        async function savePilotAccess() {
+            const checked = Array.from(document.querySelectorAll('.pilot-guest-chk:checked')).map((el) => el.value);
+            const extras = document.getElementById('pilot-extra-users').value
+                .split(',')
+                .map((s) => s.trim().toLowerCase())
+                .filter(Boolean);
+            try {
+                const res = await apiFetch('/api/order-checklist-test/pilot-access', {
+                    method: 'PUT',
+                    body: JSON.stringify({ guestUsers: [...checked, ...extras] })
+                });
+                STATE.guestUsers = res.guestUsers || [];
+                closeModal('modal-pilot-access');
+                showToast(STATE.guestUsers.length
+                    ? `Acesso ao piloto liberado para ${STATE.guestUsers.length} convidado(s) além do Admin.`
+                    : 'Página piloto mantida 100% restrita apenas ao seu usuário Admin.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        // ==========================================
+        // IMPRESSÃO OFICIAL / PDF DO CHECKLIST TÉCNICO
+        // ==========================================
+        function printCurrentOrderChecklist() {
+            const o = getActiveOrder();
+            if (!o) return;
+            const prof = STATE.templates[document.getElementById('det-checklist-profile').value] || {};
+            const rowsHtml = (prof.items || []).map((item) => {
+                let ansText = String(STATE.draftChecklist[item.id] || 'NÃO PREENCHIDO');
+                if (item.type === 'select' && Array.isArray(item.options)) {
+                    const opt = item.options.find((x) => x.value === ansText);
+                    ansText = (opt && opt.value) ? opt.label : 'PENDENTE';
+                }
+                return `
+                    <tr>
+                        <td style="padding:8px 10px; border:1px solid #cbd5e1; font-weight:700; width:44%;">${escapeHtml(item.label)}</td>
+                        <td style="padding:8px 10px; border:1px solid #cbd5e1;">${escapeHtml(ansText)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const sheet = document.getElementById('print-sheet');
+            sheet.innerHTML = `
+                <div style="background:#0f172a; color:#fff; padding:16px 22px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; -webkit-print-color-adjust:exact; print-color-adjust:exact;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <img src="/media/tecfag_logo_white.png" style="height:34px;" alt="Grupo Tecfag">
+                        <div>
+                            <div style="font-size:15px; font-weight:900;">FICHA DE CHECKLIST TÉCNICO & LIBERAÇÃO DE PEDIDO</div>
+                            <div style="font-size:11px; color:#cbd5e1;">Validação Pré-Faturamento, Expedição e Pós-Venda • Grupo Tecfag</div>
+                        </div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="font-size:14px; font-weight:900; color:#38bdf8;">${escapeHtml(o.card_code)}</div>
+                        <div style="font-size:11px;">Pedido: ${escapeHtml(o.erp_order_number || '-')} | Proposta: ${escapeHtml(o.proposta_next || '-')}</div>
+                    </div>
+                </div>
+
+                <table style="width:100%; border-collapse:collapse; margin-bottom:14px;">
+                    <tr>
+                        <td style="padding:7px 10px; border:1px solid #cbd5e1;"><strong>Cliente:</strong> ${escapeHtml(o.client_name)}</td>
+                        <td style="padding:7px 10px; border:1px solid #cbd5e1;"><strong>CNPJ/CPF:</strong> ${escapeHtml(o.client_cnpj || '-')}</td>
+                        <td style="padding:7px 10px; border:1px solid #cbd5e1;"><strong>Vendedor:</strong> ${escapeHtml(o.seller_name || '-')}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" style="padding:7px 10px; border:1px solid #cbd5e1;"><strong>Equipamento:</strong> ${o.machine_qty}x ${escapeHtml(o.machine_name)} (${escapeHtml(o.machine_sku || '-')})</td>
+                        <td style="padding:7px 10px; border:1px solid #cbd5e1;"><strong>NF / Série:</strong> NF ${escapeHtml(o.nf_number || 'Pré-NF')} • N/S ${escapeHtml(o.serial_number || '-')}</td>
+                    </tr>
+                </table>
+
+                <h4 style="margin:10px 0 6px; font-size:13px; text-transform:uppercase;">1. Pré-Requisitos Técnicos Validados (${escapeHtml(prof.label || '')})</h4>
+                <table style="width:100%; border-collapse:collapse; margin-bottom:14px;">
+                    ${rowsHtml}
+                </table>
+
+                <div style="padding:9px 11px; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:16px;">
+                    <strong>Observações Técnicas / Cláusulas:</strong> ${escapeHtml(document.getElementById('det-checklist-notes').value || 'Sem observações adicionais.')}
+                </div>
+
+                <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-top:26px; text-align:center; font-size:11px;">
+                    <div style="border-top:1px solid #475569; padding-top:6px;"><strong>1. Comercial</strong><br>${escapeHtml(o.seller_name || '')}</div>
+                    <div style="border-top:1px solid #475569; padding-top:6px;"><strong>2. Back Office Pré-NF</strong><br>${escapeHtml(o.backoffice_approved_by || 'Pendente')}</div>
+                    <div style="border-top:1px solid #475569; padding-top:6px;"><strong>3. Financeiro</strong><br>${escapeHtml(o.finance_approved_by || 'Pendente')}</div>
+                    <div style="border-top:1px solid #475569; padding-top:6px;"><strong>4. Estoque / Conferência</strong><br>${escapeHtml(o.stock_approved_by || 'Pendente')}</div>
+                </div>
+            `;
+            window.print();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('open');
+        }
+
+        window.addEventListener('click', (e) => {
+            if (!e.target.closest('#new-sku-search') && !e.target.closest('#new-sku-results')) {
+                const r = document.getElementById('new-sku-results');
+                if (r) r.style.display = 'none';
+            }
+        });
+
+        loadBootstrap();
+    </script>
+</body>
+</html>

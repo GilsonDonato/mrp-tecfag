@@ -19299,6 +19299,21 @@ try {
     console.error('[AGENDA MODULE INIT ERROR] Falha isolada no módulo de agenda (MRP segue 100% ativo):', agendaInitErr);
 }
 
+// ==========================================
+// MÓDULO PILOTO ISOLADO: CHECKLIST TÉCNICO & LIBERAÇÃO DE PEDIDOS (/checklist-pedidos, /api/order-checklist-test/*)
+// ==========================================
+try {
+    const registerOrderChecklistTestModule = require('./checklist-teste/checklist-teste-routes');
+    registerOrderChecklistTestModule({
+        app,
+        mrpDb: db,
+        authenticateToken,
+        DB_DIR
+    });
+} catch (checklistPilotInitErr) {
+    console.error('[CHECKLIST PILOT INIT ERROR] Falha isolada no módulo piloto de checklist (MRP segue 100% ativo):', checklistPilotInitErr);
+}
+
 app.get(['/manual-mrp', '/manual'], (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.sendFile(path.join(__dirname, 'manual_mrp_tecfag.html'));
