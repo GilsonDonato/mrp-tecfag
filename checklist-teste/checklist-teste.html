@@ -876,10 +876,24 @@
 
                 <!-- GRID DUPLO: CHECKLIST & ETAPAS (ESQUERDA) + LINHA DO TEMPO ÚNICA (DIREITA) -->
                 <div class="modal-grid">
-                    <!-- COLUNA ESQUERDA -->
+                    <!-- COLUNA ESQUERDA: EXIBIÇÃO PROGRESSIVA EXCLUSIVA DA ETAPA ATUAL -->
                     <div>
-                        <!-- DADOS COMERCIAIS & EQUIPAMENTO -->
-                        <div class="panel">
+                        <!-- BANNER DE FOCO DA ETAPA ATUAL -->
+                        <div id="det-stage-focus-banner" style="margin-bottom: 12px; padding: 10px 14px; border-radius: 9px; background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); border-left: 4px solid #38bdf8; font-size: 0.77rem; line-height: 1.4; color: #e0f2fe;"></div>
+
+                        <!-- RESUMO ENXUTO DAS ETAPAS ANTERIORES JÁ CONCLUÍDAS (Exibido apenas a partir da Etapa 3) -->
+                        <div class="panel" id="panel-prior-stages-summary" style="display: none; background: rgba(16, 185, 129, 0.06); border-color: rgba(16, 185, 129, 0.32);">
+                            <div class="panel-title" style="margin-bottom: 8px; color: #34d399;">
+                                <span>✅ Resumo Validado nas Etapas Anteriores</span>
+                                <button type="button" class="btn btn-sm" id="btn-toggle-prior-details" onclick="togglePriorStagesDetails()">
+                                    👁️ Ver Checklist Completo (Etapas 1-2)
+                                </button>
+                            </div>
+                            <div id="det-prior-summary-content" style="font-size: 0.76rem; color: #e2e8f0; line-height: 1.5;"></div>
+                        </div>
+
+                        <!-- ETAPAS 1 & 2: DADOS COMERCIAIS & EQUIPAMENTO -->
+                        <div class="panel" id="panel-stage-1-commercial">
                             <div class="panel-title">
                                 <span>📦 Dados do Pedido, Cliente & Equipamento</span>
                                 <span id="det-workshop-pill"></span>
@@ -931,10 +945,10 @@
                             </label>
                         </div>
 
-                        <!-- CHECKLIST TÉCNICO OBRIGATÓRIO POR FAMÍLIA -->
-                        <div class="panel">
+                        <!-- ETAPAS 1 & 2: CHECKLIST TÉCNICO OBRIGATÓRIO POR FAMÍLIA -->
+                        <div class="panel" id="panel-stage-1-checklist">
                             <div class="panel-title">
-                                <span>🛡️ Etapa 1 & 2: Checklist Técnico Pré-Faturamento</span>
+                                <span id="det-checklist-panel-title">🛡️ Etapa 1: Checklist Técnico Obrigatório da Máquina</span>
                                 <span id="det-checklist-health-pill"></span>
                             </div>
                             <div id="det-checklist-items"></div>
@@ -944,81 +958,90 @@
                             </div>
                         </div>
 
-                        <!-- CAMPOS OPERACIONAIS DAS ETAPAS 3, 4 E 5 -->
-                        <div class="panel">
-                            <div class="panel-title">
-                                <span>⚙️ Execução: Financeiro (Etapa 3) ➔ Estoque (Etapa 4) ➔ Pós-Venda (Etapa 5)</span>
+                        <!-- ETAPA 2 EXCLUSIVA: CONFERÊNCIA PRÉ-NF (BACK OFFICE / RAFAELA) -->
+                        <div class="panel" id="panel-stage-2-backoffice" style="display: none; border-color: rgba(168, 85, 247, 0.45);">
+                            <div class="panel-title" style="color: #d8b4fe;">
+                                <span>📋 Etapa 2 — Validação Pré-NF (Back Office / Rafaela)</span>
+                                <span class="pill pill-purple">Barreira antes do Financeiro</span>
                             </div>
-
-                            <div id="det-nf-lock-alert" style="display: none; margin-bottom: 10px; padding: 9px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); color: #fde68a; font-size: 0.74rem; font-weight: 700;">
-                                🔒 TRAVA PRÉ-NF ATIVA: Os campos de Nota Fiscal só liberam o avanço após a Etapa 2 (Back Office / Rafaela) aprovar 100% o Checklist Técnico.
+                            <div style="font-size: 0.76rem; color: #e2e8f0; line-height: 1.45;">
+                                Confira acima se o <strong>CNPJ/CPF</strong>, o <strong>Nº da Proposta/Pedido</strong> e todos os itens do <strong>Checklist Técnico</strong> preenchidos pelo vendedor estão 100% compatíveis.<br>
+                                <span style="color: #cbd5e1; font-size: 0.72rem;">• Se houver qualquer divergência ou falta de infraestrutura no cliente, clique em <strong>"🚨 Sinalizar Pendência / Travar"</strong> ou <strong>"↩️ Devolver Etapa"</strong>.<br>• Se estiver tudo validado, clique em <strong>"🛡️ Aprovar Validação Pré-NF & Liberar Faturamento"</strong> para habilitar a Etapa 3 (Financeiro).</span>
                             </div>
+                        </div>
 
-                            <!-- Etapa 3: Financeiro -->
-                            <div style="padding: 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border); margin-bottom: 10px;">
-                                <div style="font-size: 0.74rem; font-weight: 800; color: #fbbf24; margin-bottom: 8px;">💰 Etapa 3 — Faturamento & Liberação Financeira (Fernanda)</div>
-                                <div class="form-grid-2">
-                                    <div class="field">
-                                        <label>Nº da Nota Fiscal Emitida</label>
-                                        <input type="text" id="det-nf-number" class="input" placeholder="Ex: 0079554">
-                                    </div>
-                                    <div class="field">
-                                        <label>Data de Emissão da NF</label>
-                                        <input type="date" id="det-nf-date" class="input">
-                                    </div>
-                                </div>
-                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #e2e8f0; cursor: pointer;">
-                                    <input type="checkbox" id="det-payment-cleared">
-                                    <span>✅ Pagamento / Crédito validado pelo Financeiro — Autorizado envio ao Estoque</span>
-                                </label>
+                        <!-- ETAPA 3 EXCLUSIVA: FINANCEIRO (FERNANDA) -->
+                        <div class="panel" id="panel-stage-3-financeiro" style="display: none; border-color: rgba(245, 158, 11, 0.45);">
+                            <div class="panel-title" style="color: #fbbf24;">
+                                <span>💰 Etapa 3 — Faturamento & Liberação Financeira (Fernanda)</span>
+                                <span class="pill pill-ok">🛡️ Pré-NF Já Validada</span>
                             </div>
-
-                            <!-- Etapa 4: Estoque -->
-                            <div style="padding: 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border); margin-bottom: 10px;">
-                                <div style="font-size: 0.74rem; font-weight: 800; color: #34d399; margin-bottom: 8px;">📦 Etapa 4 — Separação Física & Expedição (Márcio / Estoque)</div>
-                                <div class="form-grid-2">
-                                    <div class="field">
-                                        <label>Número de Série Físico (Plaqueta)</label>
-                                        <input type="text" id="det-serial-number" class="input" placeholder="Ex: SN-DGF500-2026-089">
-                                    </div>
-                                    <div class="field">
-                                        <label>Transportadora / Modalidade de Envio</label>
-                                        <input type="text" id="det-carrier-name" class="input" placeholder="Ex: Braspress / Rodonaves / Retira Cliente">
-                                    </div>
-                                </div>
-                                <div style="display: flex; flex-direction: column; gap: 6px;">
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #e2e8f0; cursor: pointer;">
-                                        <input type="checkbox" id="det-voltage-checked">
-                                        <span>✅ Plaqueta física conferida com a voltagem/configuração do Checklist Técnico + acessórios</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #cbd5e1; cursor: pointer;">
-                                        <input type="checkbox" id="det-checklist-packed">
-                                        <span>📄 Ficha de Checklist Técnico anexada junto à documentação da máquina</span>
-                                    </label>
-                                </div>
-                            </div>
-
-                            <!-- Etapa 5: Pós-Venda -->
-                            <div style="padding: 10px; border-radius: 8px; background: rgba(15, 23, 42, 0.65); border: 1px solid var(--border);">
-                                <div style="font-size: 0.74rem; font-weight: 800; color: #f472b6; margin-bottom: 8px;">🎧 Etapa 5 — Entrega & Start Técnico (Patrícia / Raiane)</div>
-                                <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px;">
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #e2e8f0; cursor: pointer;">
-                                        <input type="checkbox" id="det-pre-install-sent">
-                                        <span>📲 Orientação pré-chegada enviada ao cliente (preparação de tomada / compressor antes da entrega)</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #e2e8f0; cursor: pointer;">
-                                        <input type="checkbox" id="det-delivery-confirmed">
-                                        <span>📦 Entrega física confirmada no cliente</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #e2e8f0; cursor: pointer;">
-                                        <input type="checkbox" id="det-startup-completed">
-                                        <span>🚀 Start técnico / instrução operacional concluída com sucesso</span>
-                                    </label>
+                            <div class="form-grid-2">
+                                <div class="field">
+                                    <label>Nº da Nota Fiscal Emitida *</label>
+                                    <input type="text" id="det-nf-number" class="input" placeholder="Ex: 0079554">
                                 </div>
                                 <div class="field">
-                                    <label>Técnico / Analista Responsável pelo Start & Observação Pós-Venda</label>
-                                    <input type="text" id="det-startup-tech" class="input" placeholder="Ex: Start por vídeo concluído c/ Raiane e Téc. Renato — máquina operando perfeitamente">
+                                    <label>Data de Emissão da NF</label>
+                                    <input type="date" id="det-nf-date" class="input">
                                 </div>
+                            </div>
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: #f8fafc; font-weight: 700; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
+                                <input type="checkbox" id="det-payment-cleared">
+                                <span>✅ Pagamento / Crédito validado pelo Financeiro — Autorizado envio ao Estoque</span>
+                            </label>
+                        </div>
+
+                        <!-- ETAPA 4 EXCLUSIVA: ESTOQUE / EXPEDIÇÃO (MÁRCIO) -->
+                        <div class="panel" id="panel-stage-4-estoque" style="display: none; border-color: rgba(16, 185, 129, 0.45);">
+                            <div class="panel-title" style="color: #34d399;">
+                                <span>📦 Etapa 4 — Separação Física & Expedição (Márcio / Estoque)</span>
+                                <span class="pill pill-blue" id="det-stage4-nf-pill">NF Liberada</span>
+                            </div>
+                            <div class="form-grid-2">
+                                <div class="field">
+                                    <label>Número de Série Físico (Plaqueta da Máquina) *</label>
+                                    <input type="text" id="det-serial-number" class="input" placeholder="Ex: SN-DGF500-2026-089">
+                                </div>
+                                <div class="field">
+                                    <label>Transportadora / Modalidade de Envio</label>
+                                    <input type="text" id="det-carrier-name" class="input" placeholder="Ex: Braspress / Rodonaves / Retira Cliente">
+                                </div>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.77rem; color: #f8fafc; font-weight: 700; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
+                                    <input type="checkbox" id="det-voltage-checked">
+                                    <span>✅ Plaqueta física conferida com a voltagem/configuração do Checklist Técnico + acessórios *</span>
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #cbd5e1; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
+                                    <input type="checkbox" id="det-checklist-packed">
+                                    <span>📄 Ficha de Checklist Técnico anexada junto à documentação da máquina</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- ETAPA 5 EXCLUSIVA: PÓS-VENDA / START (PATRÍCIA & RAIANE) -->
+                        <div class="panel" id="panel-stage-5-posvenda" style="display: none; border-color: rgba(236, 72, 153, 0.45);">
+                            <div class="panel-title" style="color: #f472b6;">
+                                <span>🎧 Etapa 5 — Entrega & Start Técnico (Patrícia / Raiane)</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;">
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.76rem; color: #e2e8f0; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
+                                    <input type="checkbox" id="det-pre-install-sent">
+                                    <span>📲 Orientação pré-chegada enviada ao cliente (preparação de tomada / compressor antes da entrega)</span>
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.77rem; color: #f8fafc; font-weight: 700; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
+                                    <input type="checkbox" id="det-delivery-confirmed">
+                                    <span>📦 Entrega física confirmada no cliente *</span>
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.77rem; color: #f8fafc; font-weight: 700; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
+                                    <input type="checkbox" id="det-startup-completed">
+                                    <span>🚀 Start técnico / instrução operacional concluída com sucesso *</span>
+                                </label>
+                            </div>
+                            <div class="field">
+                                <label>Técnico / Analista Responsável pelo Start & Observação Pós-Venda</label>
+                                <input type="text" id="det-startup-tech" class="input" placeholder="Ex: Start por vídeo concluído c/ Raiane e Téc. Renato — máquina operando perfeitamente">
                             </div>
                         </div>
                     </div>
@@ -1540,10 +1563,119 @@
             const order = STATE.orders.find((o) => o.id === id);
             if (!order) return;
             STATE.activeOrderId = id;
+            STATE.showPriorDetailsExpanded = false;
             STATE.draftChecklist = Object.assign({}, order.checklist || {});
             toggleBlockForm(false);
             populateOrderDetailModal(order);
             document.getElementById('modal-order-detail').classList.add('open');
+        }
+
+        function togglePriorStagesDetails() {
+            STATE.showPriorDetailsExpanded = !STATE.showPriorDetailsExpanded;
+            const o = getActiveOrder();
+            if (o) applyProgressiveStagePanels(o);
+        }
+
+        function buildValidatedChecklistSummaryLines(o) {
+            const prof = STATE.templates[o.checklist_profile];
+            if (!prof || !Array.isArray(prof.items)) return '';
+            const answers = o.checklist || {};
+            const pills = [];
+            prof.items.forEach((item) => {
+                const raw = String(answers[item.id] || '').trim();
+                if (!raw) return;
+                if (item.type === 'select' && Array.isArray(item.options)) {
+                    const opt = item.options.find((x) => x.value === raw);
+                    if (opt && opt.value) {
+                        pills.push(`<div style="margin-top:3px;">• <strong>${escapeHtml(item.label)}:</strong> <span style="color:#a7f3d0;">${escapeHtml(opt.label)}</span></div>`);
+                    }
+                } else {
+                    pills.push(`<div style="margin-top:3px;">• <strong>${escapeHtml(item.label)}:</strong> <span style="color:#e2e8f0;">${escapeHtml(raw)}</span></div>`);
+                }
+            });
+            return pills.join('');
+        }
+
+        function applyProgressiveStagePanels(o) {
+            const st = o.is_completed ? 6 : (Number(o.stage) || 1);
+            const focusEl = document.getElementById('det-stage-focus-banner');
+            const priorBox = document.getElementById('panel-prior-stages-summary');
+            const priorContent = document.getElementById('det-prior-summary-content');
+            const btnTogglePrior = document.getElementById('btn-toggle-prior-details');
+
+            const p1Comm = document.getElementById('panel-stage-1-commercial');
+            const p1Chk = document.getElementById('panel-stage-1-checklist');
+            const p2Bo = document.getElementById('panel-stage-2-backoffice');
+            const p3Fin = document.getElementById('panel-stage-3-financeiro');
+            const p4Est = document.getElementById('panel-stage-4-estoque');
+            const p5Pos = document.getElementById('panel-stage-5-posvenda');
+            const chkTitle = document.getElementById('det-checklist-panel-title');
+
+            const focusMessages = {
+                1: '<strong>💼 FOCO EXCLUSIVO DA ETAPA 1 (Comercial):</strong> Preencha apenas os dados da venda e o Checklist Técnico da máquina. As etapas futuras (Financeiro, Estoque e Pós-Venda) ficam ocultas para não poluir a tela.',
+                2: '<strong>📋 FOCO EXCLUSIVO DA ETAPA 2 (Back Office / Rafaela):</strong> Confira os dados comerciais (CNPJ, Pedido/Proposta) e valide o Checklist Técnico preenchido na Etapa 1 antes de liberar para Nota Fiscal.',
+                3: '<strong>💰 FOCO EXCLUSIVO DA ETAPA 3 (Financeiro / Fernanda):</strong> Etapas 1 e 2 já validadas! Preencha abaixo apenas os dados de emissão da Nota Fiscal e liberação financeira.',
+                4: '<strong>📦 FOCO EXCLUSIVO DA ETAPA 4 (Estoque / Márcio):</strong> NF já emitida e liberada! Preencha abaixo apenas o Número de Série físico, conferência de plaqueta e dados de expedição.',
+                5: '<strong>🎧 FOCO EXCLUSIVO DA ETAPA 5 (Pós-Venda / Patrícia & Raiane):</strong> Equipamento expedido! Registre abaixo apenas o acompanhamento de entrega e conclusão do Start Técnico.',
+                6: '<strong>🏁 PEDIDO 100% CONCLUÍDO:</strong> Todas as 5 etapas foram validadas e finalizadas com sucesso.'
+            };
+            focusEl.innerHTML = focusMessages[st] || focusMessages[1];
+
+            if (chkTitle) {
+                chkTitle.textContent = st === 2
+                    ? '🛡️ Conferência do Checklist Técnico (Preenchido pelo Comercial na Etapa 1)'
+                    : '🛡️ Etapa 1: Checklist Técnico Obrigatório da Máquina';
+            }
+
+            // Etapas 1 e 2 mostram os dados e o checklist diretamente; a partir da Etapa 3 ficam recolhidos no Resumo Enxuto
+            if (st <= 2) {
+                priorBox.style.display = 'none';
+                p1Comm.style.display = 'block';
+                p1Chk.style.display = 'block';
+            } else {
+                priorBox.style.display = 'block';
+                p1Comm.style.display = STATE.showPriorDetailsExpanded ? 'block' : 'none';
+                p1Chk.style.display = STATE.showPriorDetailsExpanded ? 'block' : 'none';
+                btnTogglePrior.textContent = STATE.showPriorDetailsExpanded
+                    ? '🔼 Recolher Checklist (Etapas 1-2)'
+                    : '👁️ Ver / Editar Checklist Completo (Etapas 1-2)';
+
+                const refs = [
+                    o.erp_order_number ? `Pedido <strong>${escapeHtml(o.erp_order_number)}</strong>` : '',
+                    o.proposta_next ? `Proposta Next <strong>${escapeHtml(o.proposta_next)}</strong>` : '',
+                    o.client_cnpj ? `CNPJ <strong>${escapeHtml(o.client_cnpj)}</strong>` : '',
+                    o.order_value_brl ? `Valor <strong>${formatBRL(o.order_value_brl)}</strong>` : '',
+                    o.payment_terms ? `Condição: <strong>${escapeHtml(o.payment_terms)}</strong>` : ''
+                ].filter(Boolean).join(' • ');
+
+                let milestonesHtml = `<div style="display:flex; flex-wrap:wrap; gap:6px; margin:7px 0;">
+                    <span class="pill pill-ok">✅ Etapa 1: Checklist Técnico OK</span>
+                    <span class="pill pill-ok">🛡️ Etapa 2: Pré-NF Aprovada (${escapeHtml(o.backoffice_approved_by || 'Back Office')})</span>
+                    ${st >= 4 && o.nf_number ? `<span class="pill pill-blue">🧾 Etapa 3: NF ${escapeHtml(o.nf_number)} Liberada</span>` : ''}
+                    ${st >= 5 && o.serial_number ? `<span class="pill pill-purple">📦 Etapa 4: N/S ${escapeHtml(o.serial_number)}${o.carrier_name ? ' • ' + escapeHtml(o.carrier_name) : ''}</span>` : ''}
+                </div>`;
+
+                priorContent.innerHTML = `
+                    <div><strong>Equipamento:</strong> ${o.machine_qty > 1 ? o.machine_qty + 'x ' : ''}${escapeHtml(o.machine_name)} ${o.machine_sku ? '<span style="color:#38bdf8;">(' + escapeHtml(o.machine_sku) + ')</span>' : ''}</div>
+                    <div style="color:#cbd5e1; margin-top:2px;">${refs}</div>
+                    ${o.client_contact_name || o.client_contact_phone ? `<div style="color:#cbd5e1; margin-top:2px;"><strong>Contato Cliente:</strong> ${escapeHtml([o.client_contact_name, o.client_contact_phone].filter(Boolean).join(' • '))}</div>` : ''}
+                    ${milestonesHtml}
+                    <div style="margin-top:6px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.1); font-size:0.73rem;">
+                        ${buildValidatedChecklistSummaryLines(o)}
+                    </div>
+                `;
+            }
+
+            // Cada etapa operacional aparece SOMENTE na sua vez (jamais mostra etapas futuras!)
+            p2Bo.style.display = (st === 2) ? 'block' : 'none';
+            p3Fin.style.display = (st === 3 || (STATE.showPriorDetailsExpanded && st > 3)) ? 'block' : 'none';
+            p4Est.style.display = (st === 4 || (STATE.showPriorDetailsExpanded && st > 4)) ? 'block' : 'none';
+            p5Pos.style.display = (st >= 5) ? 'block' : 'none';
+
+            const nfPill4 = document.getElementById('det-stage4-nf-pill');
+            if (nfPill4) {
+                nfPill4.textContent = o.nf_number ? `🧾 NF ${o.nf_number} Liberada` : 'NF Liberada';
+            }
         }
 
         function populateOrderDetailModal(o) {
@@ -1619,7 +1751,6 @@
                 : '';
 
             // Financeiro / Estoque / Pós-venda
-            document.getElementById('det-nf-lock-alert').style.display = (o.stage < 3 && !o.is_completed) ? 'block' : 'none';
             document.getElementById('det-nf-number').value = o.nf_number || '';
             document.getElementById('det-nf-date').value = o.nf_date || '';
             document.getElementById('det-payment-cleared').checked = !!o.payment_cleared;
@@ -1635,6 +1766,7 @@
             document.getElementById('det-startup-tech').value = o.startup_tech_name || '';
 
             renderDetailChecklistItems();
+            applyProgressiveStagePanels(o);
             renderDetailTimeline(o.timeline || []);
 
             // Footer buttons
