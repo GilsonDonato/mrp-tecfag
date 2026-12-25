@@ -702,36 +702,68 @@
                 </div>
                 <span style="font-size: 1.5rem;">🧾</span>
             </div>
-            <div class="kpi-card" id="kpi-completed" onclick="setQuickFilter('COMPLETED')">
+            <div class="kpi-card" id="kpi-completed" onclick="switchMainView('ARCHIVE')">
                 <div>
-                    <div class="kpi-label">Concluídos (Start OK)</div>
+                    <div class="kpi-label">Histórico Concluídos</div>
                     <div class="kpi-val" style="color: #10b981;" id="val-completed">0</div>
-                    <div class="kpi-sub">Entregues e validados</div>
+                    <div class="kpi-sub">Arquivados fora do Kanban</div>
                 </div>
-                <span style="font-size: 1.5rem;">🏁</span>
+                <span style="font-size: 1.5rem;">🗄️</span>
             </div>
         </div>
 
-        <!-- FILTERS -->
+        <!-- SELETOR DE VISÃO (QUADRO ATIVO 5 ETAPAS vs ARQUIVO DE CONCLUÍDOS) + FILTROS -->
         <div class="filter-row">
-            <div style="flex: 1; min-width: 240px;">
-                <input type="search" id="search-input" class="input" placeholder="🔍 Buscar por Cliente, Pedido (ex: 0088871), Proposta Next, Máquina (DGF 500), SKU ou Vendedor..." oninput="renderBoard()">
+            <div style="display: inline-flex; background: rgba(11, 15, 25, 0.85); padding: 4px; border-radius: 9px; border: 1px solid var(--border); gap: 4px;">
+                <button type="button" class="btn btn-sm btn-primary" id="tab-btn-board" onclick="switchMainView('BOARD')">
+                    📋 Quadro Ativo (5 Etapas) <span id="tab-cnt-active" style="background:rgba(255,255,255,0.2); padding:1px 6px; border-radius:999px;">0</span>
+                </button>
+                <button type="button" class="btn btn-sm" id="tab-btn-archive" onclick="switchMainView('ARCHIVE')">
+                    🗄️ Histórico de Concluídos <span id="tab-cnt-archive" style="background:rgba(16,185,129,0.2); color:#34d399; padding:1px 6px; border-radius:999px;">0</span>
+                </button>
             </div>
-            <select id="filter-profile" class="input" style="width: auto; min-width: 220px;" onchange="renderBoard()">
+            <div style="flex: 1; min-width: 240px;">
+                <input type="search" id="search-input" class="input" placeholder="🔍 Buscar por Cliente, CNPJ, NF, Nº de Série, Pedido, Máquina ou Vendedor..." oninput="renderCurrentView()">
+            </div>
+            <select id="filter-profile" class="input" style="width: auto; min-width: 215px;" onchange="renderCurrentView()">
                 <option value="ALL">⚙️ Todas as Famílias de Máquina</option>
                 <option value="PNEUMATICA_ENVASE">💨 Pneumáticas / Envasadoras (Ar Comprimido)</option>
                 <option value="ELETRICA_INDUSTRIAL_TERMICA">⚡ Industriais / Térmicas (Trifásicas)</option>
                 <option value="AUTOMACAO_LINHA_PERSONNALITE">🤖 Automação / Personnalité</option>
                 <option value="PADRAO_SEMIAUTOMATICA">🔧 Semiautomáticas Padrão</option>
             </select>
-            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.76rem; color: #cbd5e1; cursor: pointer; padding: 0 6px;">
-                <input type="checkbox" id="chk-show-completed" checked onchange="renderBoard()">
-                Mostrar concluídos na Etapa 5
-            </label>
         </div>
 
-        <!-- 5-STAGE KANBAN BOARD -->
+        <!-- VISÃO 1: 5-STAGE KANBAN BOARD (SOMENTE PEDIDOS ATIVOS — ZERO ACÚMULO NA ETAPA 5) -->
         <div class="board" id="kanban-board"></div>
+
+        <!-- VISÃO 2: ARQUIVO HISTÓRICO DE PEDIDOS CONCLUÍDOS -->
+        <div id="archive-view" style="display: none; background: rgba(19, 27, 46, 0.9); border: 1px solid var(--border); border-radius: 12px; padding: 16px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                <div>
+                    <h3 style="font-size: 0.95rem; font-weight: 900; color: #f8fafc;">🗄️ Arquivo Histórico de Pedidos Concluídos (Pós-Start)</h3>
+                    <div style="font-size: 0.73rem; color: var(--muted);">Assim que o Pós-Venda conclui a Etapa 5 (Entrega + Start Técnico), o card sai automaticamente da Coluna 5 e fica guardado aqui para auditoria, garantia e assistência.</div>
+                </div>
+                <button class="btn btn-sm btn-green" onclick="exportArchiveCsv()">📥 Exportar Excel (CSV)</button>
+            </div>
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.77rem;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid var(--border); text-align: left; color: var(--muted); font-size: 0.7rem; text-transform: uppercase;">
+                            <th style="padding: 9px 10px;">Card / Pedido</th>
+                            <th style="padding: 9px 10px;">Cliente / CNPJ</th>
+                            <th style="padding: 9px 10px;">Equipamento (SKU)</th>
+                            <th style="padding: 9px 10px;">NF / DANFE</th>
+                            <th style="padding: 9px 10px;">Nº Série / Transp.</th>
+                            <th style="padding: 9px 10px;">Vendedor</th>
+                            <th style="padding: 9px 10px;">Concluído em</th>
+                            <th style="padding: 9px 10px;">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="archive-tbody"></tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
     <!-- MODAL 1: CRIAR NOVA VENDA / SIMULAR PEDIDO -->
@@ -970,15 +1002,45 @@
                             </div>
                         </div>
 
-                        <!-- ETAPA 3 EXCLUSIVA: FINANCEIRO (FERNANDA) -->
+                        <!-- ETAPA 3 EXCLUSIVA: FINANCEIRO (FERNANDA) COM LEITURA AUTOMÁTICA DE DANFE -->
                         <div class="panel" id="panel-stage-3-financeiro" style="display: none; border-color: rgba(245, 158, 11, 0.45);">
                             <div class="panel-title" style="color: #fbbf24;">
-                                <span>💰 Etapa 3 — Faturamento & Liberação Financeira (Fernanda)</span>
+                                <span>💰 Etapa 3 — Faturamento & Auditoria Automática da DANFE (Fernanda)</span>
                                 <span class="pill pill-ok">🛡️ Pré-NF Já Validada</span>
                             </div>
+
+                            <!-- ZONA DE UPLOAD / DRAG & DROP DA DANFE (PDF OU XML) -->
+                            <input type="file" id="det-danfe-file-input" accept=".pdf,.xml,application/pdf,text/xml,application/xml" style="display: none;" onchange="handleDanfeFileSelect(this.files[0])">
+                            <div id="det-danfe-dropzone"
+                                 onclick="document.getElementById('det-danfe-file-input').click()"
+                                 ondragover="event.preventDefault(); this.style.borderColor='#38bdf8'; this.style.background='rgba(14,165,233,0.14)';"
+                                 ondragleave="this.style.borderColor='rgba(245,158,11,0.5)'; this.style.background='rgba(15,23,42,0.75)';"
+                                 ondrop="event.preventDefault(); this.style.borderColor='rgba(245,158,11,0.5)'; this.style.background='rgba(15,23,42,0.75)'; if(event.dataTransfer.files[0]) handleDanfeFileSelect(event.dataTransfer.files[0]);"
+                                 style="border: 2px dashed rgba(245, 158, 11, 0.5); background: rgba(15, 23, 42, 0.75); border-radius: 10px; padding: 14px; text-align: center; cursor: pointer; margin-bottom: 12px; transition: all 0.15s;">
+                                <div id="det-danfe-dropzone-text">
+                                    <div style="font-size: 0.84rem; font-weight: 900; color: #fde68a;">
+                                        📄 Arraste aqui o PDF ou XML da Nota Fiscal (DANFE) — ou clique para anexar
+                                    </div>
+                                    <div style="font-size: 0.71rem; color: #cbd5e1; margin-top: 3px;">
+                                        O sistema lê Nº da NF, Data, Chave e Transportadora sozinho, audita <strong>CNPJ × SKU × Voltagem</strong> e já entrega a DANFE anexada para o Estoque imprimir!
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- PAINEL DE RESULTADO DA AUDITORIA CRUZADA (PEDIDO × DANFE) -->
+                            <div id="det-danfe-audit-box" style="display: none; margin-bottom: 12px;"></div>
+
+                            <!-- CAMPO DE JUSTIFICATIVA (EXIBIDO APENAS SE HOUVER DIVERGÊNCIA DE CNPJ / SKU / VOLTAGEM) -->
+                            <div id="det-danfe-justification-wrap" style="display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.5);">
+                                <label style="display: block; font-size: 0.72rem; font-weight: 800; color: #fecaca; margin-bottom: 5px;">
+                                    ⚠️ Justificativa Obrigatória p/ Liberar com Divergência (ex: Financiamento Bancário / Leasing / Entrega em Filial Autorizada)*
+                                </label>
+                                <input type="text" id="det-danfe-justification" class="input" placeholder="Explique o motivo autorizado da divergência ou anexe a DANFE corrigida acima...">
+                            </div>
+
                             <div class="form-grid-2">
                                 <div class="field">
-                                    <label>Nº da Nota Fiscal Emitida *</label>
+                                    <label>Nº da Nota Fiscal (Preenchido automaticamente pela DANFE) *</label>
                                     <input type="text" id="det-nf-number" class="input" placeholder="Ex: 0079554">
                                 </div>
                                 <div class="field">
@@ -1262,7 +1324,7 @@
 
                 populateStaticDropdowns();
                 renderKpis();
-                renderBoard();
+                renderCurrentView();
             } catch (err) {
                 document.getElementById('app-content').style.display = 'none';
                 document.getElementById('auth-gate').style.display = 'block';
@@ -1298,10 +1360,50 @@
                 <span>${info.text}</span>
                 <span style="color: #7dd3fc; font-weight: 700; font-size: 0.71rem;">Atuando nos testes como: ${escapeHtml(info.actor)}</span>
             `;
-            renderBoard();
+            renderCurrentView();
+        }
+
+        function switchMainView(viewMode) {
+            STATE.mainView = viewMode === 'ARCHIVE' ? 'ARCHIVE' : 'BOARD';
+            if (STATE.mainView === 'ARCHIVE') {
+                STATE.quickFilter = 'ALL';
+            }
+            const btnBoard = document.getElementById('tab-btn-board');
+            const btnArch = document.getElementById('tab-btn-archive');
+            const boardEl = document.getElementById('kanban-board');
+            const archEl = document.getElementById('archive-view');
+
+            if (STATE.mainView === 'ARCHIVE') {
+                btnBoard.classList.remove('btn-primary');
+                btnArch.classList.add('btn-primary');
+                boardEl.style.display = 'none';
+                archEl.style.display = 'block';
+            } else {
+                btnArch.classList.remove('btn-primary');
+                btnBoard.classList.add('btn-primary');
+                archEl.style.display = 'none';
+                boardEl.style.display = 'grid';
+            }
+            renderKpis();
+            renderCurrentView();
+        }
+
+        function renderCurrentView() {
+            if (STATE.mainView === 'ARCHIVE') {
+                renderArchiveTable();
+            } else {
+                renderBoard();
+            }
         }
 
         function setQuickFilter(filterKey) {
+            if (STATE.mainView === 'ARCHIVE') {
+                STATE.mainView = 'BOARD';
+                document.getElementById('tab-btn-archive').classList.remove('btn-primary');
+                document.getElementById('tab-btn-board').classList.add('btn-primary');
+                document.getElementById('archive-view').style.display = 'none';
+                document.getElementById('kanban-board').style.display = 'grid';
+            }
             STATE.quickFilter = (STATE.quickFilter === filterKey && filterKey !== 'ALL') ? 'ALL' : filterKey;
             renderKpis();
             renderBoard();
@@ -1315,30 +1417,36 @@
             document.getElementById('val-ready-nf').textContent = s.ready_for_nf || 0;
             document.getElementById('val-completed').textContent = s.completed || 0;
 
-            const map = { ALL: 'kpi-all', BLOCKED: 'kpi-blocked', PRENF: 'kpi-prenf', NF: 'kpi-nf', COMPLETED: 'kpi-completed' };
+            const cntActEl = document.getElementById('tab-cnt-active');
+            const cntArcEl = document.getElementById('tab-cnt-archive');
+            if (cntActEl) cntActEl.textContent = s.total_active || 0;
+            if (cntArcEl) cntArcEl.textContent = s.completed || 0;
+
+            const map = { ALL: 'kpi-all', BLOCKED: 'kpi-blocked', PRENF: 'kpi-prenf', NF: 'kpi-nf' };
             Object.entries(map).forEach(([k, id]) => {
                 const el = document.getElementById(id);
-                if (el) el.classList.toggle('active-filter', STATE.quickFilter === k);
+                if (el) el.classList.toggle('active-filter', STATE.mainView !== 'ARCHIVE' && STATE.quickFilter === k);
             });
+            const compEl = document.getElementById('kpi-completed');
+            if (compEl) compEl.classList.toggle('active-filter', STATE.mainView === 'ARCHIVE');
         }
 
         function renderBoard() {
             const board = document.getElementById('kanban-board');
             const q = String(document.getElementById('search-input').value || '').trim().toUpperCase();
             const profFilter = document.getElementById('filter-profile').value;
-            const showCompleted = document.getElementById('chk-show-completed').checked;
             const focusStage = (ROLE_DESCRIPTIONS[STATE.simulatedRole] || {}).focusStage || 0;
 
+            // REGRA DE OURO: Somente pedidos ATIVOS ficam no Kanban (Concluídos saem na hora p/ o Histórico!)
             const filtered = STATE.orders.filter((o) => {
-                if (!showCompleted && o.is_completed && STATE.quickFilter !== 'COMPLETED') return false;
+                if (o.is_completed) return false;
                 if (profFilter !== 'ALL' && o.checklist_profile !== profFilter) return false;
                 if (STATE.quickFilter === 'BLOCKED' && !o.is_blocked) return false;
-                if (STATE.quickFilter === 'PRENF' && (o.stage > 2 || o.is_completed)) return false;
-                if (STATE.quickFilter === 'NF' && (o.stage !== 3 || o.is_completed)) return false;
-                if (STATE.quickFilter === 'COMPLETED' && !o.is_completed) return false;
+                if (STATE.quickFilter === 'PRENF' && o.stage > 2) return false;
+                if (STATE.quickFilter === 'NF' && o.stage !== 3) return false;
 
                 if (q) {
-                    const hay = `${o.card_code} ${o.erp_order_number} ${o.proposta_next} ${o.client_name} ${o.client_cnpj} ${o.machine_name} ${o.machine_sku} ${o.seller_name} ${o.nf_number} ${o.block_reason}`.toUpperCase();
+                    const hay = `${o.card_code} ${o.erp_order_number} ${o.proposta_next} ${o.client_name} ${o.client_cnpj} ${o.machine_name} ${o.machine_sku} ${o.seller_name} ${o.nf_number} ${o.serial_number} ${o.block_reason}`.toUpperCase();
                     if (!hay.includes(q)) return false;
                 }
                 return true;
@@ -1648,10 +1756,11 @@
                     o.payment_terms ? `Condição: <strong>${escapeHtml(o.payment_terms)}</strong>` : ''
                 ].filter(Boolean).join(' • ');
 
-                let milestonesHtml = `<div style="display:flex; flex-wrap:wrap; gap:6px; margin:7px 0;">
+                let milestonesHtml = `<div style="display:flex; flex-wrap:wrap; gap:6px; margin:7px 0; align-items:center;">
                     <span class="pill pill-ok">✅ Etapa 1: Checklist Técnico OK</span>
                     <span class="pill pill-ok">🛡️ Etapa 2: Pré-NF Aprovada (${escapeHtml(o.backoffice_approved_by || 'Back Office')})</span>
                     ${st >= 4 && o.nf_number ? `<span class="pill pill-blue">🧾 Etapa 3: NF ${escapeHtml(o.nf_number)} Liberada</span>` : ''}
+                    ${o.has_danfe_file ? `<a href="/api/order-checklist-test/orders/${o.id}/danfe-file?token=${encodeURIComponent(getToken())}" target="_blank" class="btn btn-sm btn-primary" style="padding:3px 9px; font-size:0.68rem;">📄 Abrir / Imprimir DANFE Anexada ↗</a>` : ''}
                     ${st >= 5 && o.serial_number ? `<span class="pill pill-purple">📦 Etapa 4: N/S ${escapeHtml(o.serial_number)}${o.carrier_name ? ' • ' + escapeHtml(o.carrier_name) : ''}</span>` : ''}
                 </div>`;
 
@@ -1754,6 +1863,8 @@
             document.getElementById('det-nf-number').value = o.nf_number || '';
             document.getElementById('det-nf-date').value = o.nf_date || '';
             document.getElementById('det-payment-cleared').checked = !!o.payment_cleared;
+            document.getElementById('det-danfe-justification').value = o.danfe_mismatch_justification || '';
+            renderDanfeAuditPanel(o);
 
             document.getElementById('det-serial-number').value = o.serial_number || '';
             document.getElementById('det-carrier-name').value = o.carrier_name || '';
@@ -1779,9 +1890,9 @@
                 const labels = {
                     1: '✅ Concluir Checklist (Comercial) & Enviar p/ Back Office ➔',
                     2: '🛡️ Aprovar Validação Pré-NF (Rafaela) & Liberar Faturamento ➔',
-                    3: '🧾 Confirmar NF Emitida (Fernanda) & Liberar p/ Estoque ➔',
+                    3: '🧾 Confirmar NF / DANFE (Fernanda) & Liberar p/ Estoque ➔',
                     4: '🚚 Confirmar N/S e Expedição (Márcio) & Enviar p/ Pós-Venda ➔',
-                    5: '🏁 Confirmar Entrega e Start Técnico (Encerrar Pedido)'
+                    5: '🏁 Confirmar Entrega e Start (Arquivar em Concluídos)'
                 };
                 advBtn.textContent = labels[o.stage] || '✅ Avançar Etapa ➔';
             }
@@ -1909,6 +2020,7 @@
                 nf_number: document.getElementById('det-nf-number').value.trim(),
                 nf_date: document.getElementById('det-nf-date').value,
                 payment_cleared: document.getElementById('det-payment-cleared').checked,
+                danfe_mismatch_justification: document.getElementById('det-danfe-justification').value.trim(),
                 serial_number: document.getElementById('det-serial-number').value.trim(),
                 carrier_name: document.getElementById('det-carrier-name').value.trim(),
                 physical_voltage_checked: document.getElementById('det-voltage-checked').checked,
@@ -1956,11 +2068,195 @@
                     })
                 });
                 await loadBootstrap();
-                populateOrderDetailModal(res.order);
-                showToast(res.message || 'Etapa avançada com sucesso!');
+                if (res.order && res.order.is_completed) {
+                    closeModal('modal-order-detail');
+                    showToast('🏁 Start concluído! O pedido saiu da Coluna 5 e foi arquivado automaticamente em "🗄️ Histórico de Concluídos".');
+                } else {
+                    populateOrderDetailModal(res.order);
+                    showToast(res.message || 'Etapa avançada com sucesso!');
+                }
             } catch (err) {
                 showToast(err.message, true);
             }
+        }
+
+        // ==========================================
+        // UPLOAD & AUDITORIA CRUZADA DE DANFE (ETAPA 3) + TABELA DE ARQUIVO HISTÓRICO
+        // ==========================================
+        async function handleDanfeFileSelect(file) {
+            if (!file || !STATE.activeOrderId) return;
+            const dropText = document.getElementById('det-danfe-dropzone-text');
+            const origHtml = dropText.innerHTML;
+            dropText.innerHTML = `<div style="font-size:0.84rem; font-weight:900; color:#38bdf8;">🤖 Lendo "${escapeHtml(file.name)}" e auditando CNPJ, SKU e Voltagem...</div>`;
+
+            const simInfo = ROLE_DESCRIPTIONS[STATE.simulatedRole] || ROLE_DESCRIPTIONS.ADMIN;
+            const fd = new FormData();
+            fd.append('danfe_file', file);
+            fd.append('actor_label', simInfo.actor);
+            fd.append('simulated_role', simInfo.roleLabel);
+
+            try {
+                const res = await fetch(`/api/order-checklist-test/orders/${STATE.activeOrderId}/upload-danfe`, {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + getToken() },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Falha ao ler DANFE');
+
+                document.getElementById('det-danfe-file-input').value = '';
+                await loadBootstrap();
+                populateOrderDetailModal(data.order);
+
+                if (data.audit && data.audit.requires_justification) {
+                    showToast('DANFE lida! Atenção: o sistema detectou uma divergência (confira o alerta na Etapa 3).', true);
+                } else {
+                    showToast(`DANFE lida com sucesso! NF ${data.order.nf_number || ''} preenchida e auditada.`);
+                }
+            } catch (err) {
+                dropText.innerHTML = origHtml;
+                showToast(err.message, true);
+            }
+        }
+
+        function renderDanfeAuditPanel(o) {
+            const box = document.getElementById('det-danfe-audit-box');
+            const justWrap = document.getElementById('det-danfe-justification-wrap');
+            const dropText = document.getElementById('det-danfe-dropzone-text');
+
+            if (!o.has_danfe_file && !o.danfe_audit) {
+                box.style.display = 'none';
+                justWrap.style.display = 'none';
+                dropText.innerHTML = `
+                    <div style="font-size: 0.84rem; font-weight: 900; color: #fde68a;">
+                        📄 Arraste aqui o PDF ou XML da Nota Fiscal (DANFE) — ou clique para anexar
+                    </div>
+                    <div style="font-size: 0.71rem; color: #cbd5e1; margin-top: 3px;">
+                        O sistema lê Nº da NF, Data, Chave e Transportadora sozinho, audita <strong>CNPJ × SKU × Voltagem</strong> e já entrega a DANFE anexada para o Estoque imprimir!
+                    </div>
+                `;
+                return;
+            }
+
+            dropText.innerHTML = `
+                <div style="font-size: 0.8rem; font-weight: 800; color: #34d399;">
+                    ✅ Arquivo anexado: ${escapeHtml(o.danfe_original_name || o.danfe_filename)} <span style="color:#94a3b8; font-weight:600;">(Clique ou arraste outro arquivo se desejar substituir)</span>
+                </div>
+            `;
+
+            const a = o.danfe_audit || {};
+            const cnpjPill = a.cnpj_status === 'MATCH'
+                ? `<span class="pill pill-ok">✅ CNPJ Confere</span>`
+                : (a.cnpj_status === 'MISMATCH' ? `<span class="pill pill-err">🚨 CNPJ Divergente</span>` : `<span class="pill pill-warn">⚠️ Conferir CNPJ</span>`);
+
+            let itemPill = `<span class="pill pill-warn">⚠️ Conferência Visual</span>`;
+            if (a.voltage_status === 'CONFLICT' || a.item_status === 'DIFFERENT_SKU') {
+                itemPill = `<span class="pill pill-err">🚨 Divergência de Item / Voltagem</span>`;
+            } else if (a.item_status === 'MATCH') {
+                itemPill = `<span class="pill pill-ok">✅ Equipamento / SKU Compatível</span>`;
+            }
+
+            const itemsHtml = Array.isArray(a.extracted_items) && a.extracted_items.length > 0
+                ? `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.1); font-size:0.71rem; color:#cbd5e1;">
+                    <strong>Itens lidos na DANFE:</strong>
+                    ${a.extracted_items.map((it) => `<div style="margin-top:2px;">• ${it.qty ? it.qty + 'x ' : ''}${it.code ? '<strong style="color:#38bdf8;">[' + escapeHtml(it.code) + ']</strong> ' : ''}${escapeHtml(it.description || '')}</div>`).join('')}
+                   </div>`
+                : '';
+
+            box.style.display = 'block';
+            box.innerHTML = `
+                <div style="background: rgba(15, 23, 42, 0.88); border: 1px solid ${a.requires_justification ? '#ef4444' : 'rgba(16, 185, 129, 0.45)'}; border-radius: 9px; padding: 11px 13px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:7px;">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <strong style="font-size:0.75rem; color:#f8fafc;">🔎 Auditoria Cruzada (Card × DANFE):</strong>
+                            ${cnpjPill}
+                            ${itemPill}
+                        </div>
+                        ${o.has_danfe_file ? `<a href="/api/order-checklist-test/orders/${o.id}/danfe-file?token=${encodeURIComponent(getToken())}" target="_blank" class="btn btn-sm btn-primary">📄 Abrir / Imprimir DANFE ↗</a>` : ''}
+                    </div>
+                    <div style="font-size:0.73rem; color:#e2e8f0; line-height:1.45;">
+                        <div>${escapeHtml(a.cnpj_message || '')}</div>
+                        <div style="margin-top:2px;">${escapeHtml(a.item_message || '')}</div>
+                        ${a.voltage_message ? `<div style="margin-top:3px; color:#fca5a5; font-weight:800;">${escapeHtml(a.voltage_message)}</div>` : ''}
+                        ${o.danfe_access_key ? `<div style="margin-top:3px; font-size:0.68rem; color:#94a3b8;">Chave NF-e: ${escapeHtml(o.danfe_access_key)}${a.extracted_carrier ? ' • Transportadora lida: ' + escapeHtml(a.extracted_carrier) : ''}${o.danfe_total_brl ? ' • Total NF: ' + formatBRL(o.danfe_total_brl) : ''}</div>` : ''}
+                    </div>
+                    ${itemsHtml}
+                </div>
+            `;
+
+            justWrap.style.display = a.requires_justification ? 'block' : 'none';
+        }
+
+        function getFilteredArchivedOrders() {
+            const q = String(document.getElementById('search-input').value || '').trim().toUpperCase();
+            const profFilter = document.getElementById('filter-profile').value;
+            return STATE.orders.filter((o) => {
+                if (!o.is_completed) return false;
+                if (profFilter !== 'ALL' && o.checklist_profile !== profFilter) return false;
+                if (q) {
+                    const hay = `${o.card_code} ${o.erp_order_number} ${o.proposta_next} ${o.client_name} ${o.client_cnpj} ${o.machine_name} ${o.machine_sku} ${o.seller_name} ${o.nf_number} ${o.serial_number}`.toUpperCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+        }
+
+        function renderArchiveTable() {
+            const tbody = document.getElementById('archive-tbody');
+            const list = getFilteredArchivedOrders();
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="8" style="padding:28px; text-align:center; color:#64748b;">Nenhum pedido concluído encontrado para o filtro atual.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map((o) => `
+                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                    <td style="padding:10px;">
+                        <span class="card-code">${escapeHtml(o.card_code)}</span>
+                        <div style="font-size:0.68rem; color:#94a3b8; margin-top:3px;">Ped. ${escapeHtml(o.erp_order_number || '-')} • Prop. ${escapeHtml(o.proposta_next || '-')}</div>
+                    </td>
+                    <td style="padding:10px;">
+                        <strong style="color:#fff;">${escapeHtml(o.client_name)}</strong>
+                        <div style="font-size:0.69rem; color:#94a3b8;">${escapeHtml(o.client_cnpj || '-')}</div>
+                    </td>
+                    <td style="padding:10px;">
+                        <div style="color:#e2e8f0; font-weight:700;">${o.machine_qty > 1 ? o.machine_qty + 'x ' : ''}${escapeHtml(o.machine_name)}</div>
+                        <div style="font-size:0.68rem; color:#38bdf8;">${escapeHtml(o.machine_sku || '-')}</div>
+                    </td>
+                    <td style="padding:10px;">
+                        <span class="pill pill-blue">🧾 NF ${escapeHtml(o.nf_number || '-')}</span>
+                        ${o.has_danfe_file ? `<div style="margin-top:4px;"><a href="/api/order-checklist-test/orders/${o.id}/danfe-file?token=${encodeURIComponent(getToken())}" target="_blank" style="color:#38bdf8; font-size:0.69rem; font-weight:700;">📄 Abrir DANFE ↗</a></div>` : ''}
+                    </td>
+                    <td style="padding:10px;">
+                        <div style="color:#a7f3d0; font-weight:700;">N/S: ${escapeHtml(o.serial_number || '-')}</div>
+                        <div style="font-size:0.68rem; color:#94a3b8;">${escapeHtml(o.carrier_name || '-')}</div>
+                    </td>
+                    <td style="padding:10px; color:#cbd5e1;">${escapeHtml(o.seller_name || '-')}</td>
+                    <td style="padding:10px; color:#94a3b8; font-size:0.72rem;">${formatDateTime(o.completed_at || o.updated_at)}</td>
+                    <td style="padding:10px;">
+                        <button class="btn btn-sm" onclick="openOrderDetail(${o.id})">👁️ Ficha & Checklist</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function exportArchiveCsv() {
+            const list = getFilteredArchivedOrders();
+            if (!list.length) {
+                showToast('Nenhum pedido concluído para exportar.', true);
+                return;
+            }
+            const header = ['Card', 'Pedido', 'Proposta_Next', 'Cliente', 'CNPJ', 'Maquina', 'SKU', 'NF', 'Numero_Serie', 'Transportadora', 'Vendedor', 'Concluido_Em'];
+            const rows = list.map((o) => [
+                o.card_code, o.erp_order_number, o.proposta_next, o.client_name, o.client_cnpj,
+                o.machine_name, o.machine_sku, o.nf_number, o.serial_number, o.carrier_name,
+                o.seller_name, o.completed_at || o.updated_at
+            ].map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(';'));
+            const csv = '\uFEFF' + [header.join(';'), ...rows].join('\r\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `historico_liberacao_pedidos_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
         }
 
         async function returnOrderStage() {

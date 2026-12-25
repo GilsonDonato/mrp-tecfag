@@ -1,6 +1,9 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const fs = require('fs');
+const multer = require('multer');
+let pdfParse = null;
+try { pdfParse = require('pdf-parse'); } catch (e) {}
 
 /**
  * Módulo Piloto / Página Teste Isolada: Esteira Única de Checklist Técnico & Liberação de Pedidos
@@ -17,11 +20,20 @@ module.exports = function registerOrderChecklistTestModule({
     DB_DIR
 }) {
     const TEST_DB_PATH = path.join(DB_DIR, 'tecfag_checklist_teste.db');
+    const DANFE_DIR = path.join(DB_DIR, 'checklist_teste_danfes');
     const PRODUCTS_JSON_PATH = path.join(__dirname, '..', 'data', 'products.json');
 
     if (!fs.existsSync(DB_DIR)) {
         try { fs.mkdirSync(DB_DIR, { recursive: true }); } catch (e) {}
     }
+    if (!fs.existsSync(DANFE_DIR)) {
+        try { fs.mkdirSync(DANFE_DIR, { recursive: true }); } catch (e) {}
+    }
+
+    const danfeUpload = multer({
+        storage: multer.memoryStorage(),
+        limits: { fileSize: 12 * 1024 * 1024 }
+    });
 
     // Catálogo de produtos em cache somente-leitura
     let cachedProducts = null;
@@ -484,10 +496,31 @@ module.exports = function registerOrderChecklistTestModule({
                 startup_tech_name TEXT DEFAULT '',
                 posvenda_notes TEXT DEFAULT '',
                 timeline_json TEXT NOT NULL DEFAULT '[]',
+                danfe_filename TEXT DEFAULT '',
+                danfe_original_name TEXT DEFAULT '',
+                danfe_access_key TEXT DEFAULT '',
+                danfe_total_brl REAL DEFAULT 0,
+                danfe_audit_json TEXT DEFAULT '{}',
+                danfe_mismatch_justification TEXT DEFAULT '',
+                completed_at TEXT DEFAULT '',
                 is_demo INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )`);
+
+            // Migrações leves retrocompatíveis caso a tabela já exista no Render
+            const alterCols = [
+                `ALTER TABLE checklist_test_orders ADD COLUMN danfe_filename TEXT DEFAULT ''`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN danfe_original_name TEXT DEFAULT ''`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN danfe_access_key TEXT DEFAULT ''`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN danfe_total_brl REAL DEFAULT 0`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN danfe_audit_json TEXT DEFAULT '{}'`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN danfe_mismatch_justification TEXT DEFAULT ''`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN completed_at TEXT DEFAULT ''`
+            ];
+            for (const sql of alterCols) {
+                try { await dbRun(sql); } catch (e) {}
+            }
 
             await dbRun(`CREATE TABLE IF NOT EXISTS checklist_pilot_settings (
                 setting_key TEXT PRIMARY KEY,
@@ -495,11 +528,18 @@ module.exports = function registerOrderChecklistTestModule({
                 updated_at TEXT NOT NULL
             )`);
 
-            const seedFlag = await dbGet(`SELECT setting_value FROM checklist_pilot_settings WHERE setting_key = 'initial_demo_seeded_v1'`);
+            const seedFlag = await dbGet(`SELECT setting_value FROM checklist_pilot_settings WHERE setting_key = 'initial_demo_seeded_v2'`);
             if (!seedFlag) {
-                await seedDemoScenarios();
+                const existingCount = await dbGet(`SELECT COUNT(*) AS cnt FROM checklist_test_orders WHERE is_completed = 1`);
+                if (!existingCount || existingCount.cnt === 0) {
+                    await seedCompletedArchiveDemo();
+                }
+                const anyRows = await dbGet(`SELECT COUNT(*) AS cnt FROM checklist_test_orders`);
+                if (!anyRows || anyRows.cnt <= 1) {
+                    await seedDemoScenarios();
+                }
                 await dbRun(
-                    `INSERT OR REPLACE INTO checklist_pilot_settings (setting_key, setting_value, updated_at) VALUES ('initial_demo_seeded_v1', '1', ?)`,
+                    `INSERT OR REPLACE INTO checklist_pilot_settings (setting_key, setting_value, updated_at) VALUES ('initial_demo_seeded_v2', '1', ?)`,
                     [new Date().toISOString()]
                 );
             }
@@ -512,7 +552,7 @@ module.exports = function registerOrderChecklistTestModule({
         const now = new Date();
         const iso = (offsetHours) => new Date(now.getTime() + offsetHours * 3600 * 1000).toISOString();
 
-        await dbRun(`DELETE FROM checklist_test_orders WHERE is_demo = 1 OR card_code IN ('CHK-PILOTO-001', 'CHK-PILOTO-002', 'CHK-PILOTO-003')`);
+        await dbRun(`DELETE FROM checklist_test_orders WHERE is_demo = 1 OR card_code IN ('CHK-PILOTO-001', 'CHK-PILOTO-002', 'CHK-PILOTO-003', 'CHK-PILOTO-004')`);
 
         // CENÁRIO 1: O caso real simulado da D FAZENDA ALIMENTOS (DGF 500) — Retido ANTES da NF na Etapa 2!
         const demo1Checklist = {
@@ -706,6 +746,422 @@ module.exports = function registerOrderChecklistTestModule({
             iso(-30),
             iso(-3)
         ]);
+
+        await seedCompletedArchiveDemo();
+    }
+
+    async function seedCompletedArchiveDemo() {
+        const now = new Date();
+        const iso = (offsetHours) => new Date(now.getTime() + offsetHours * 3600 * 1000).toISOString();
+        await dbRun(`DELETE FROM checklist_test_orders WHERE card_code = 'CHK-PILOTO-004'`);
+
+        const demo4Checklist = {
+            tensao_padrao: '220V',
+            ar_comprimido_check: 'NAO_EXIGE_AR',
+            embalagem_aplicacao: 'Sachês laminados de queijo ralado 50g e 100g (selagem horizontal contínua c/ datador).',
+            ciencia_insumos: 'ORIENTADO_OK'
+        };
+        const demo4Timeline = [
+            { at: iso(-96), actor: 'Evelyn Silveira', role: 'Comercial', type: 'STAGE', text: 'Checklist Técnico 100% validado (220V Monofásico).' },
+            { at: iso(-88), actor: 'Rafaela Lima (Simulação)', role: 'Back Office', type: 'APPROVED', text: 'Validação Pré-NF aprovada.' },
+            { at: iso(-76), actor: 'Fernanda (Simulação)', role: 'Financeiro', type: 'APPROVED', text: 'DANFE NF 0079488 anexada, auditada (CNPJ e SKU conferidos) e liberada ao Estoque.' },
+            { at: iso(-60), actor: 'Márcio Floriano (Simulação)', role: 'Estoque', type: 'APPROVED', text: 'Máquina N/S SN-FRD1000-2026-442 conferida em 220V e expedida via Braspress.' },
+            { at: iso(-24), actor: 'Raiane (Simulação)', role: 'Pós-Venda', type: 'COMPLETED', text: '🏁 Entrega confirmada e Start Técnico por vídeo concluído com sucesso. Card arquivado automaticamente no Histórico de Concluídos.' }
+        ];
+
+        await dbRun(`INSERT INTO checklist_test_orders (
+            card_code, erp_order_number, proposta_next, client_name, client_cnpj,
+            client_contact_name, client_contact_phone, client_city_uf,
+            seller_name, seller_email, order_value_brl, payment_terms,
+            machine_sku, machine_name, machine_qty, checklist_profile, checklist_json, checklist_notes,
+            stage, is_completed, completed_at, is_blocked,
+            backoffice_approved, backoffice_approved_by, backoffice_approved_at,
+            nf_number, nf_date, payment_cleared, finance_approved_by, finance_approved_at,
+            serial_number, physical_voltage_checked, manual_checklist_packed, carrier_name, dispatch_date, stock_approved_by, stock_approved_at,
+            pre_install_sent, delivery_confirmed, startup_completed, startup_tech_name,
+            timeline_json, is_demo, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, 1, ?, 0, 1, ?, ?, ?, ?, 1, ?, ?, ?, 1, 1, ?, ?, ?, ?, 1, 1, 1, ?, ?, 1, ?, ?)`, [
+            'CHK-PILOTO-004',
+            '0088990',
+            '0025710',
+            'LATICINIOS SERRA DOURADA LTDA',
+            '24.618.440/0001-12',
+            ' Rodrigo Almeida',
+            '(35) 99811-4420',
+            'Pouso Alegre / MG',
+            'Evelyn Silveira',
+            'vendas22@tecfag.com.br',
+            4680.00,
+            'PIX Confirmado',
+            'PAMQSLAU004',
+            'Seladora Automática Contínua Inox com Datador - FRD1000',
+            1,
+            'PADRAO_SEMIAUTOMATICA',
+            JSON.stringify(demo4Checklist),
+            'Exemplo de pedido concluído que saiu automaticamente da Coluna 5 para não acumular cards no quadro operacional.',
+            iso(-24),
+            'Rafaela Lima',
+            iso(-88),
+            '0079488',
+            iso(-76).slice(0, 10),
+            'Fernanda Cristina',
+            iso(-76),
+            'SN-FRD1000-2026-442',
+            'Braspress',
+            iso(-60).slice(0, 10),
+            'Márcio Floriano',
+            iso(-60),
+            'Raiane (Start remoto concluído)',
+            JSON.stringify(demo4Timeline),
+            iso(-96),
+            iso(-24)
+        ]);
+    }
+
+    // ==========================================
+    // MOTOR DE LEITURA DE DANFE (XML / PDF + IA) & AUDITORIA CRUZADA
+    // ==========================================
+    function digitsOnly(str) {
+        return String(str || '').replace(/\D/g, '');
+    }
+
+    function formatCnpjCpf(digits) {
+        const d = digitsOnly(digits);
+        if (d.length === 14) {
+            return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`;
+        }
+        if (d.length === 11) {
+            return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9, 11)}`;
+        }
+        return String(digits || '');
+    }
+
+    function parseXmlTag(xmlChunk, tag) {
+        const m = String(xmlChunk || '').match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+        return m ? m[1].trim() : '';
+    }
+
+    function parseDanfeXml(xmlText) {
+        const accessKeyMatch = xmlText.match(/<chNFe>(\d{44})<\/chNFe>/i) || xmlText.match(/Id=["']NFe(\d{44})["']/i);
+        const access_key = accessKeyMatch ? accessKeyMatch[1] : '';
+        const ideBlock = parseXmlTag(xmlText, 'ide') || xmlText;
+        const destBlock = parseXmlTag(xmlText, 'dest');
+        const transpBlock = parseXmlTag(xmlText, 'transp');
+        const totalBlock = parseXmlTag(xmlText, 'ICMSTot');
+
+        const rawNnf = parseXmlTag(ideBlock, 'nNF');
+        const dhEmi = parseXmlTag(ideBlock, 'dhEmi') || parseXmlTag(ideBlock, 'dEmi');
+        const destCnpj = parseXmlTag(destBlock, 'CNPJ') || parseXmlTag(destBlock, 'CPF');
+        const destName = parseXmlTag(destBlock, 'xNome');
+        const destMun = parseXmlTag(destBlock, 'xMun');
+        const destUf = parseXmlTag(destBlock, 'UF');
+        const carrierName = parseXmlTag(parseXmlTag(transpBlock, 'transporta'), 'xNome');
+        const vNF = parseFloat(parseXmlTag(totalBlock, 'vNF') || '0') || 0;
+
+        const items = [];
+        const detRegex = /<det\b[^>]*>([\s\S]*?)<\/det>/gi;
+        let detMatch;
+        while ((detMatch = detRegex.exec(xmlText)) !== null) {
+            const prod = parseXmlTag(detMatch[1], 'prod');
+            if (!prod) continue;
+            items.push({
+                code: parseXmlTag(prod, 'cProd'),
+                description: parseXmlTag(prod, 'xProd'),
+                qty: parseFloat(parseXmlTag(prod, 'qCom') || '1') || 1,
+                unit_price: parseFloat(parseXmlTag(prod, 'vUnCom') || '0') || 0
+            });
+        }
+
+        return {
+            source: 'XML_NFE',
+            nf_number: rawNnf ? rawNnf.padStart(6, '0') : (access_key ? access_key.slice(25, 34).replace(/^0+/, '').padStart(6, '0') : ''),
+            nf_date: dhEmi ? dhEmi.slice(0, 10) : '',
+            access_key,
+            recipient_name: destName,
+            recipient_cnpj: formatCnpjCpf(destCnpj),
+            recipient_city_uf: [destMun, destUf].filter(Boolean).join(' / '),
+            total_value_brl: vNF,
+            carrier_name: carrierName,
+            items
+        };
+    }
+
+    function parseDanfePdfDeterministic(rawText) {
+        const text = String(rawText || '');
+        // 1. Tenta localizar Chave de Acesso de 44 dígitos (contínua ou separada em blocos de 4)
+        let access_key = '';
+        const keySpacedMatch = text.match(/(?:\b\d{4}[\s.-]+){10}\d{4}\b/);
+        if (keySpacedMatch) {
+            const cand = digitsOnly(keySpacedMatch[0]);
+            if (cand.length === 44) access_key = cand;
+        }
+        if (!access_key) {
+            const keyContig = text.match(/\b(\d{44})\b/);
+            if (keyContig) access_key = keyContig[1];
+        }
+
+        let issuerCnpjDigits = access_key ? access_key.slice(6, 20) : '';
+        let nf_number = '';
+        if (access_key) {
+            const nFromKey = access_key.slice(25, 34).replace(/^0+/, '');
+            if (nFromKey) nf_number = nFromKey.padStart(6, '0');
+        }
+        if (!nf_number) {
+            const nfMatch = text.match(/N[º°o.]\s*[:.]?\s*0*([\d.]{3,11})/i);
+            if (nfMatch) {
+                const d = digitsOnly(nfMatch[1]);
+                if (d) nf_number = d.padStart(6, '0');
+            }
+        }
+
+        // 2. CNPJs / CPFs no documento (ignorando o CNPJ do Emitente da própria Tecfag extraído da chave!)
+        const docRegex = /\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g;
+        const foundDocs = [];
+        let m;
+        while ((m = docRegex.exec(text)) !== null) {
+            const d = digitsOnly(m[0]);
+            if (!foundDocs.includes(d)) foundDocs.push(d);
+        }
+        if (!issuerCnpjDigits && foundDocs.length > 1) {
+            issuerCnpjDigits = foundDocs[0];
+        }
+        const recipientDocDigits = foundDocs.find((d) => d !== issuerCnpjDigits) || '';
+
+        // 3. Data de emissão DD/MM/YYYY
+        let nf_date = '';
+        const dateMatch = text.match(/\b(0[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])\/(202\d)\b/);
+        if (dateMatch) {
+            nf_date = `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`;
+        }
+
+        // 4. SKUs padrão Tecfag (PAMQ*, PAAC*, PAPC*)
+        const skuMatches = [...new Set((text.toUpperCase().match(/\bPA(?:MQ|AC|PC)[A-Z0-9]{4,10}\b/g) || []))];
+        const items = skuMatches.map((sku) => {
+            const lineRegex = new RegExp(`${sku}[^\\n\\r]{0,95}`, 'i');
+            const lm = text.match(lineRegex);
+            return {
+                code: sku,
+                description: lm ? lm[0].trim() : sku,
+                qty: 1,
+                unit_price: 0
+            };
+        });
+
+        return {
+            source: 'PDF_TEXT',
+            nf_number,
+            nf_date,
+            access_key,
+            recipient_name: '',
+            recipient_cnpj: formatCnpjCpf(recipientDocDigits),
+            recipient_city_uf: '',
+            total_value_brl: 0,
+            carrier_name: '',
+            items
+        };
+    }
+
+    async function extractDanfeWithGemini(pdfBuffer, rawTextHint) {
+        const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+        if (!apiKey) return null;
+        try {
+            const modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+            const prompt = `Extraia com precisão os dados desta Nota Fiscal / DANFE brasileira. Retorne ESTRITAMENTE um JSON válido com estas chaves:
+{
+  "nf_number": "número da NF (ex: 0079554)",
+  "nf_date": "YYYY-MM-DD",
+  "access_key": "44 dígitos da chave de acesso sem espaços",
+  "recipient_name": "Razão Social / Nome do Destinatário (NÃO confunda com o Emitente Tecfag)",
+  "recipient_cnpj": "CNPJ ou CPF do Destinatário formatado",
+  "recipient_city_uf": "Cidade / UF do Destinatário",
+  "total_value_brl": 0.00,
+  "carrier_name": "Nome da Transportadora (se constar)",
+  "items": [
+    { "code": "código/SKU do produto", "description": "descrição completa do produto na NF", "qty": 1, "unit_price": 0.00 }
+  ]
+}`;
+            const parts = [{ text: prompt }];
+            if (pdfBuffer && pdfBuffer.length < 8 * 1024 * 1024) {
+                parts.push({
+                    inlineData: {
+                        mimeType: 'application/pdf',
+                        data: pdfBuffer.toString('base64')
+                    }
+                });
+            } else if (rawTextHint) {
+                parts.push({ text: `Texto extraído da DANFE:\n${rawTextHint.slice(0, 18000)}` });
+            }
+
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts }],
+                    generationConfig: { responseMimeType: 'application/json' }
+                })
+            });
+            if (!resp.ok) return null;
+            const data = await resp.json();
+            const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawJson) return null;
+            const cleaned = rawJson.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+            return JSON.parse(cleaned);
+        } catch (err) {
+            console.error('[CHECKLIST DANFE AI] Falha opcional Gemini (usando parser determinístico):', err.message);
+            return null;
+        }
+    }
+
+    async function extractDanfeData(buffer, originalName) {
+        const lower = String(originalName || '').toLowerCase();
+        const asUtf8 = buffer.toString('utf8');
+        if (lower.endsWith('.xml') || asUtf8.trim().startsWith('<?xml') || asUtf8.includes('<nfeProc') || asUtf8.includes('<NFe')) {
+            return parseDanfeXml(asUtf8);
+        }
+
+        let pdfText = '';
+        if (pdfParse) {
+            try {
+                const parsed = await pdfParse(buffer);
+                pdfText = parsed && parsed.text ? parsed.text : '';
+            } catch (e) {}
+        }
+
+        const det = parseDanfePdfDeterministic(pdfText);
+        const ai = await extractDanfeWithGemini(buffer, pdfText);
+
+        if (!ai) return det;
+
+        const aiKey = digitsOnly(ai.access_key);
+        const finalKey = (det.access_key && det.access_key.length === 44)
+            ? det.access_key
+            : (aiKey.length === 44 ? aiKey : '');
+
+        let finalNf = det.nf_number || digitsOnly(ai.nf_number);
+        if (finalKey.length === 44) {
+            const keyNf = finalKey.slice(25, 34).replace(/^0+/, '');
+            if (keyNf) finalNf = keyNf.padStart(6, '0');
+        }
+
+        return {
+            source: 'PDF_HYBRID_AI',
+            nf_number: finalNf || '',
+            nf_date: ai.nf_date || det.nf_date || '',
+            access_key: finalKey,
+            recipient_name: String(ai.recipient_name || det.recipient_name || '').trim(),
+            recipient_cnpj: formatCnpjCpf(ai.recipient_cnpj || det.recipient_cnpj),
+            recipient_city_uf: String(ai.recipient_city_uf || det.recipient_city_uf || '').trim(),
+            total_value_brl: Number(ai.total_value_brl) || det.total_value_brl || 0,
+            carrier_name: String(ai.carrier_name || det.carrier_name || '').trim(),
+            items: (Array.isArray(ai.items) && ai.items.length > 0) ? ai.items : det.items
+        };
+    }
+
+    function detectExpectedVoltageFromChecklist(checklistObj) {
+        const vals = Object.values(checklistObj || {}).join(' ').toUpperCase();
+        if (vals.includes('380V')) return '380V';
+        if (vals.includes('110V') || vals.includes('127V')) return '110V';
+        if (vals.includes('220V')) return '220V';
+        return '';
+    }
+
+    function auditDanfeAgainstOrder(order, extracted) {
+        const expectedDoc = digitsOnly(order.client_cnpj);
+        const foundDoc = digitsOnly(extracted.recipient_cnpj);
+
+        let cnpj_status = 'NOT_READ';
+        let cnpj_message = 'Não foi possível identificar automaticamente o CNPJ na DANFE — confira visualmente.';
+        if (foundDoc) {
+            if (!expectedDoc) {
+                cnpj_status = 'AUTO_FILLED';
+                cnpj_message = `CNPJ ${formatCnpjCpf(foundDoc)} lido da DANFE e preenchido no card.`;
+            } else if (expectedDoc === foundDoc) {
+                cnpj_status = 'MATCH';
+                cnpj_message = `✅ CNPJ/CPF do destinatário (${formatCnpjCpf(foundDoc)}) confere 100% com o cadastro aprovado.`;
+            } else {
+                cnpj_status = 'MISMATCH';
+                cnpj_message = `🚨 DIVERGÊNCIA DE CNPJ: O card foi aprovado para ${order.client_cnpj}, mas a DANFE foi emitida para ${formatCnpjCpf(foundDoc)}${extracted.recipient_name ? ' (' + extracted.recipient_name + ')' : ''}.`;
+            }
+        }
+
+        // Auditoria de SKU / Modelo e Voltagem nos itens da DANFE
+        const items = Array.isArray(extracted.items) ? extracted.items : [];
+        const allItemsText = items.map((i) => `${i.code || ''} ${i.description || ''}`).join(' ').toUpperCase();
+        const allItemsCompact = allItemsText.replace(/[^A-Z0-9]/g, '');
+
+        const cardSku = String(order.machine_sku || '').trim().toUpperCase();
+        const cardSkuCompact = cardSku.replace(/[^A-Z0-9]/g, '');
+
+        // Extrai token de modelo principal (ex: DGF500, BF650, FXJ6050, FRD1000)
+        const modelTokens = (String(order.machine_name || '').toUpperCase().match(/\b[A-Z]{2,5}[-/\s]?\d{2,4}[A-Z0-9]*\b/g) || [])
+            .map((t) => t.replace(/[^A-Z0-9]/g, ''))
+            .filter((t) => t.length >= 4);
+
+        let item_status = 'REVIEW';
+        let item_message = 'Confira na lista abaixo se a descrição na NF corresponde ao equipamento validado.';
+        if (items.length > 0) {
+            const skuMatched = cardSkuCompact && allItemsCompact.includes(cardSkuCompact);
+            const modelMatched = modelTokens.some((tok) => allItemsCompact.includes(tok));
+            const otherPamqSkus = (allItemsText.match(/\bPAMQ[A-Z0-9]{4,10}\b/g) || []);
+
+            if (skuMatched) {
+                item_status = 'MATCH';
+                item_message = `✅ SKU ${cardSku} localizado exatamente nos itens faturados da DANFE.`;
+            } else if (cardSku && otherPamqSkus.length > 0 && !otherPamqSkus.includes(cardSku)) {
+                item_status = 'DIFFERENT_SKU';
+                item_message = `🚨 DIVERGÊNCIA DE SKU: O card exige ${cardSku}, porém a DANFE faturou ${otherPamqSkus.join(', ')}!`;
+            } else if (modelMatched) {
+                item_status = 'MATCH';
+                item_message = `✅ Modelo do equipamento localizado nos itens da DANFE.`;
+            }
+        }
+
+        // Auditoria cruzada de Voltagem (se a descrição do item mencionar voltagem explícita)
+        const expectedVolt = detectExpectedVoltageFromChecklist(order.checklist);
+        let voltage_status = 'OK';
+        let voltage_message = '';
+        if (expectedVolt && allItemsText) {
+            const mentions380 = /\b380\s*V\b/.test(allItemsText);
+            const mentions220 = /\b220\s*V\b/.test(allItemsText);
+            const mentions110 = /\b(110|127)\s*V\b/.test(allItemsText);
+
+            if (expectedVolt === '220V' && mentions380 && !mentions220) {
+                voltage_status = 'CONFLICT';
+                voltage_message = '🚨 CONFLITO DE VOLTAGEM: Checklist aprovou 220V, mas o item da DANFE especifica 380V!';
+            } else if (expectedVolt === '380V' && (mentions220 || mentions110) && !mentions380) {
+                voltage_status = 'CONFLICT';
+                voltage_message = '🚨 CONFLITO DE VOLTAGEM: Checklist aprovou 380V, mas o item da DANFE especifica 220V/110V!';
+            } else if (expectedVolt === '110V' && (mentions220 || mentions380) && !mentions110) {
+                voltage_status = 'CONFLICT';
+                voltage_message = '🚨 CONFLITO DE VOLTAGEM: Checklist aprovou 110V, mas o item da DANFE especifica 220V/380V!';
+            }
+        }
+
+        const requires_justification = (
+            cnpj_status === 'MISMATCH' ||
+            item_status === 'DIFFERENT_SKU' ||
+            voltage_status === 'CONFLICT'
+        );
+
+        return {
+            audited_at: new Date().toISOString(),
+            source: extracted.source,
+            cnpj_status,
+            cnpj_message,
+            expected_cnpj: order.client_cnpj || '',
+            extracted_cnpj: extracted.recipient_cnpj || '',
+            extracted_recipient_name: extracted.recipient_name || '',
+            item_status,
+            item_message,
+            voltage_status,
+            voltage_message,
+            expected_voltage: expectedVolt,
+            extracted_items: items,
+            extracted_carrier: extracted.carrier_name || '',
+            extracted_total_brl: extracted.total_value_brl || 0,
+            requires_justification
+        };
     }
 
     // Controle de acesso do ambiente piloto
@@ -752,14 +1208,21 @@ module.exports = function registerOrderChecklistTestModule({
     function hydrateOrderRow(row) {
         let checklist = {};
         let timeline = [];
+        let danfe_audit = null;
         try { checklist = JSON.parse(row.checklist_json || '{}'); } catch (e) { checklist = {}; }
         try { timeline = JSON.parse(row.timeline_json || '[]'); } catch (e) { timeline = []; }
+        try {
+            const parsedAudit = JSON.parse(row.danfe_audit_json || '{}');
+            if (parsedAudit && parsedAudit.audited_at) danfe_audit = parsedAudit;
+        } catch (e) { danfe_audit = null; }
 
         const health = evaluateChecklistHealth(row.checklist_profile, checklist);
         return {
             ...row,
             checklist,
             timeline,
+            danfe_audit,
+            has_danfe_file: !!String(row.danfe_filename || '').trim(),
             checklist_health: health
         };
     }
@@ -997,6 +1460,7 @@ module.exports = function registerOrderChecklistTestModule({
                 startup_completed = ?,
                 startup_tech_name = ?,
                 posvenda_notes = ?,
+                danfe_mismatch_justification = ?,
                 timeline_json = ?,
                 updated_at = ?
             WHERE id = ?`, [
@@ -1032,6 +1496,7 @@ module.exports = function registerOrderChecklistTestModule({
                 b.startup_completed !== undefined ? (b.startup_completed ? 1 : 0) : existing.startup_completed,
                 b.startup_tech_name !== undefined ? String(b.startup_tech_name).trim() : existing.startup_tech_name,
                 b.posvenda_notes !== undefined ? String(b.posvenda_notes).trim() : existing.posvenda_notes,
+                b.danfe_mismatch_justification !== undefined ? String(b.danfe_mismatch_justification).trim() : (existing.danfe_mismatch_justification || ''),
                 JSON.stringify(timeline),
                 nowIso,
                 id
@@ -1115,8 +1580,16 @@ module.exports = function registerOrderChecklistTestModule({
             else if (order.stage === 3) {
                 if (!String(order.nf_number || '').trim()) {
                     return res.status(400).json({
-                        error: 'Informe o Número da Nota Fiscal emitida antes de liberar para separação no Estoque.'
+                        error: 'Anexe a DANFE (PDF/XML) ou informe o Número da Nota Fiscal emitida antes de liberar para separação no Estoque.'
                     });
+                }
+                if (order.danfe_audit && order.danfe_audit.requires_justification) {
+                    const just = String(order.danfe_mismatch_justification || '').trim();
+                    if (just.length < 6) {
+                        return res.status(400).json({
+                            error: 'AUDITORIA DA DANFE: Há uma divergência detectada entre a Nota Fiscal e o Card (CNPJ, SKU ou Voltagem). Substitua pela DANFE correta ou registre a justificativa autorizada (ex: Faturamento via Leasing / Filial) antes de liberar ao Estoque.'
+                        });
+                    }
                 }
                 if (!order.payment_cleared) {
                     return res.status(400).json({
@@ -1125,7 +1598,7 @@ module.exports = function registerOrderChecklistTestModule({
                 }
                 extraSql = ', finance_approved_by = ?, finance_approved_at = ?';
                 extraParams.push(actor, nowIso);
-                milestoneText = `✅ FATURAMENTO & FINANCEIRO LIBERADOS: NF ${order.nf_number} emitida e condição financeira aprovada. Liberado para Estoque (Márcio) separar e expedir.`;
+                milestoneText = `✅ FATURAMENTO & FINANCEIRO LIBERADOS: NF ${order.nf_number}${order.has_danfe_file ? ' (DANFE anexada e auditada)' : ''} liberada para Estoque (Márcio) separar e expedir.${order.danfe_mismatch_justification ? ' Justificativa registrada: ' + order.danfe_mismatch_justification : ''}`;
             }
             // TRAVA ETAPA 4 -> ETAPA 5 (Estoque -> Pós-Venda / Entrega & Start)
             else if (order.stage === 4) {
@@ -1143,7 +1616,7 @@ module.exports = function registerOrderChecklistTestModule({
                 extraParams.push(actor, nowIso, nowIso.slice(0, 10));
                 milestoneText = `🚚 EXPEDIÇÃO CONCLUÍDA (Estoque): Máquina N/S ${order.serial_number} conferida fisicamente e despachada${order.carrier_name ? ' via ' + order.carrier_name : ''}. Passagem de bastão entregue ao Pós-Venda (Patrícia / Raiane).`;
             }
-            // TRAVA ETAPA 5 -> CONCLUÍDO (Pós-Venda)
+            // TRAVA ETAPA 5 -> CONCLUÍDO & ARQUIVADO AUTOMATICAMENTE NO HISTÓRICO (Pós-Venda)
             else if (order.stage === 5) {
                 if (!order.delivery_confirmed || !order.startup_completed) {
                     return res.status(400).json({
@@ -1152,7 +1625,9 @@ module.exports = function registerOrderChecklistTestModule({
                 }
                 nextStage = 5;
                 markCompleted = 1;
-                milestoneText = `🏁 CICLO 100% CONCLUÍDO (Pós-Venda): Equipamento entregue e start técnico realizado com sucesso${order.startup_tech_name ? ' (' + order.startup_tech_name + ')' : ''}.`;
+                extraSql = ', completed_at = ?';
+                extraParams.push(nowIso);
+                milestoneText = `🏁 CICLO 100% CONCLUÍDO (Pós-Venda): Equipamento entregue e start técnico realizado com sucesso${order.startup_tech_name ? ' (' + order.startup_tech_name + ')' : ''}. Card arquivado automaticamente em Histórico de Concluídos!`;
             }
 
             const timeline = Array.isArray(order.timeline) ? order.timeline : [];
@@ -1361,9 +1836,131 @@ module.exports = function registerOrderChecklistTestModule({
         }
     });
 
+    // UPLOAD & LEITURA AUTOMÁTICA DE DANFE (PDF / XML) NA ETAPA 3 COM AUDITORIA CRUZADA
+    app.post('/api/order-checklist-test/orders/:id/upload-danfe', authenticateToken, requirePilotAccess, danfeUpload.single('danfe_file'), async (req, res) => {
+        try {
+            const id = parseInt(req.params.id, 10);
+            const raw = await dbGet(`SELECT * FROM checklist_test_orders WHERE id = ?`, [id]);
+            if (!raw) return res.status(404).json({ error: 'Card não encontrado.' });
+            if (!req.file || !req.file.buffer) {
+                return res.status(400).json({ error: 'Selecione um arquivo PDF ou XML de Nota Fiscal (DANFE).' });
+            }
+
+            const origName = String(req.file.originalname || 'danfe.pdf');
+            const ext = origName.toLowerCase().endsWith('.xml') ? '.xml' : '.pdf';
+            const safeCode = String(raw.card_code || `order_${id}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+            const storedFilename = `${safeCode}_danfe_${Date.now()}${ext}`;
+            const fullPath = path.join(DANFE_DIR, storedFilename);
+
+            // Remove arquivo anterior caso esteja substituindo a DANFE
+            if (raw.danfe_filename) {
+                const oldPath = path.join(DANFE_DIR, path.basename(raw.danfe_filename));
+                if (fs.existsSync(oldPath)) {
+                    try { fs.unlinkSync(oldPath); } catch (e) {}
+                }
+            }
+            fs.writeFileSync(fullPath, req.file.buffer);
+
+            const order = hydrateOrderRow(raw);
+            const extracted = await extractDanfeData(req.file.buffer, origName);
+            const audit = auditDanfeAgainstOrder(order, extracted);
+
+            const nowIso = new Date().toISOString();
+            const actor = String((req.body && req.body.actor_label) || req.user.username || 'Financeiro');
+            const simRole = String((req.body && req.body.simulated_role) || 'Financeiro');
+
+            const newNfNumber = extracted.nf_number || raw.nf_number || '';
+            const newNfDate = extracted.nf_date || raw.nf_date || nowIso.slice(0, 10);
+            const newCarrier = raw.carrier_name || extracted.carrier_name || '';
+            const newCityUf = raw.client_city_uf || extracted.recipient_city_uf || '';
+            const newCnpj = (!String(raw.client_cnpj || '').trim() && extracted.recipient_cnpj)
+                ? extracted.recipient_cnpj
+                : raw.client_cnpj;
+
+            const timeline = Array.isArray(order.timeline) ? order.timeline : [];
+            const auditBadge = audit.requires_justification
+                ? `⚠️ DIVERGÊNCIA DETECTADA (${[audit.cnpj_status === 'MISMATCH' ? 'CNPJ diferente' : '', audit.item_status === 'DIFFERENT_SKU' ? 'SKU diferente' : '', audit.voltage_status === 'CONFLICT' ? 'Conflito de Voltagem' : ''].filter(Boolean).join(', ')})`
+                : '✅ Auditoria Cruzada OK (CNPJ e Equipamento compatíveis)';
+
+            timeline.push({
+                at: nowIso,
+                actor,
+                role: simRole,
+                type: audit.requires_justification ? 'RETURNED' : 'APPROVED',
+                text: `📄 DANFE ANEXADA & LIDA AUTOMATICAMENTE (${origName}): NF ${newNfNumber || 's/n'} • Emissão ${newNfDate}${extracted.carrier_name ? ' • Transp.: ' + extracted.carrier_name : ''} • ${auditBadge}.`
+            });
+
+            await dbRun(`UPDATE checklist_test_orders SET
+                nf_number = ?,
+                nf_date = ?,
+                carrier_name = ?,
+                client_city_uf = ?,
+                client_cnpj = ?,
+                danfe_filename = ?,
+                danfe_original_name = ?,
+                danfe_access_key = ?,
+                danfe_total_brl = ?,
+                danfe_audit_json = ?,
+                danfe_mismatch_justification = '',
+                timeline_json = ?,
+                updated_at = ?
+            WHERE id = ?`, [
+                newNfNumber,
+                newNfDate,
+                newCarrier,
+                newCityUf,
+                newCnpj,
+                storedFilename,
+                origName,
+                extracted.access_key || '',
+                Number(extracted.total_value_brl) || 0,
+                JSON.stringify(audit),
+                JSON.stringify(timeline),
+                nowIso,
+                id
+            ]);
+
+            const updated = await dbGet(`SELECT * FROM checklist_test_orders WHERE id = ?`, [id]);
+            res.json({
+                ok: true,
+                extracted,
+                audit,
+                order: hydrateOrderRow(updated)
+            });
+        } catch (err) {
+            console.error('[CHECKLIST TESTE] Erro em upload-danfe:', err);
+            res.status(500).json({ error: 'Erro ao processar arquivo da DANFE.' });
+        }
+    });
+
+    app.get('/api/order-checklist-test/orders/:id/danfe-file', authenticateToken, requirePilotAccess, async (req, res) => {
+        try {
+            const id = parseInt(req.params.id, 10);
+            const raw = await dbGet(`SELECT danfe_filename, danfe_original_name FROM checklist_test_orders WHERE id = ?`, [id]);
+            if (!raw || !raw.danfe_filename) {
+                return res.status(404).send('Nenhuma DANFE anexada a este pedido.');
+            }
+            const filePath = path.join(DANFE_DIR, path.basename(raw.danfe_filename));
+            if (!fs.existsSync(filePath)) {
+                return res.status(404).send('Arquivo de DANFE não localizado no disco.');
+            }
+            const isXml = filePath.toLowerCase().endsWith('.xml');
+            res.setHeader('Content-Type', isXml ? 'application/xml; charset=utf-8' : 'application/pdf');
+            res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(raw.danfe_original_name || raw.danfe_filename)}"`);
+            res.sendFile(filePath);
+        } catch (err) {
+            res.status(500).send('Erro ao abrir arquivo da DANFE.');
+        }
+    });
+
     app.delete('/api/order-checklist-test/orders/:id', authenticateToken, requirePilotAccess, async (req, res) => {
         try {
             const id = parseInt(req.params.id, 10);
+            const raw = await dbGet(`SELECT danfe_filename FROM checklist_test_orders WHERE id = ?`, [id]);
+            if (raw && raw.danfe_filename) {
+                const fp = path.join(DANFE_DIR, path.basename(raw.danfe_filename));
+                if (fs.existsSync(fp)) { try { fs.unlinkSync(fp); } catch (e) {} }
+            }
             await dbRun(`DELETE FROM checklist_test_orders WHERE id = ?`, [id]);
             res.json({ ok: true });
         } catch (err) {
@@ -1375,6 +1972,11 @@ module.exports = function registerOrderChecklistTestModule({
         try {
             const mode = String((req.body && req.body.mode) || 'SEED_DEMO').toUpperCase();
             if (mode === 'CLEAR_ALL') {
+                const filesRows = await dbAll(`SELECT danfe_filename FROM checklist_test_orders WHERE danfe_filename != ''`);
+                for (const r of filesRows) {
+                    const fp = path.join(DANFE_DIR, path.basename(r.danfe_filename));
+                    if (fs.existsSync(fp)) { try { fs.unlinkSync(fp); } catch (e) {} }
+                }
                 await dbRun(`DELETE FROM checklist_test_orders`);
             } else {
                 await seedDemoScenarios();
