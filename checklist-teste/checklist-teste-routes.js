@@ -319,9 +319,8 @@ module.exports = function registerOrderChecklistTestModule({
     const STAGES = [
         { stage: 1, key: 'COMERCIAL', title: '1. Venda & Checklist Técnico', ownerRole: 'COMERCIAL', ownerLabel: 'Consultor Comercial', color: '#38bdf8', sla: 'No fechamento' },
         { stage: 2, key: 'BACKOFFICE', title: '2. Conferência & Trava Pré-NF', ownerRole: 'BACKOFFICE', ownerLabel: 'Back Office (Rafaela)', color: '#a855f7', sla: 'Até 4h úteis' },
-        { stage: 3, key: 'FINANCEIRO', title: '3. Faturamento & Financeiro', ownerRole: 'FINANCEIRO', ownerLabel: 'Financeiro (Fernanda)', color: '#f59e0b', sla: 'Até 4h úteis' },
-        { stage: 4, key: 'ESTOQUE', title: '4. Separação & Expedição', ownerRole: 'ESTOQUE', ownerLabel: 'Estoque / Oficina (Márcio)', color: '#10b981', sla: '24h a 48h' },
-        { stage: 5, key: 'POSVENDA', title: '5. Entrega & Start Técnico', ownerRole: 'POSVENDA', ownerLabel: 'Pós-Venda (Patrícia / Raiane)', color: '#ec4899', sla: 'Acompanhamento' }
+        { stage: 3, key: 'FINANCEIRO', title: '3. Espelho Next & Faturamento', ownerRole: 'FINANCEIRO', ownerLabel: 'Financeiro (Fernanda)', color: '#f59e0b', sla: 'Até 4h úteis' },
+        { stage: 4, key: 'POSVENDA', title: '4. Pós-Venda & Start Técnico', ownerRole: 'POSVENDA', ownerLabel: 'Pós-Venda (Patrícia / Raiane)', color: '#ec4899', sla: 'Acompanhamento' }
     ];
 
     const OFFICIAL_SELLERS = [
@@ -559,6 +558,37 @@ module.exports = function registerOrderChecklistTestModule({
                     [new Date().toISOString()]
                 );
             }
+
+            // Migração idempotente para o fluxo enxuto de 4 etapas (Estoque opera 100% no NEXT ONE)
+            const mig4Flag = await dbGet(`SELECT setting_value FROM checklist_pilot_settings WHERE setting_key = 'migrated_4_stages_v1'`);
+            if (!mig4Flag) {
+                await dbRun(`UPDATE checklist_test_orders SET stage = 4 WHERE stage > 4`);
+                await dbRun(
+                    `INSERT OR REPLACE INTO checklist_pilot_settings (setting_key, setting_value, updated_at) VALUES ('migrated_4_stages_v1', '1', ?)`,
+                    [new Date().toISOString()]
+                );
+            }
+
+            // Pré-liberação automática da Patrícia (contato@tecfag.com.br) para validação do Pós-Venda
+            const patFlag = await dbGet(`SELECT setting_value FROM checklist_pilot_settings WHERE setting_key = 'seeded_patricia_pilot_v1'`);
+            if (!patFlag) {
+                let currentGuests = [];
+                const gRow = await dbGet(`SELECT setting_value FROM checklist_pilot_settings WHERE setting_key = 'pilot_guest_users_json'`);
+                if (gRow && gRow.setting_value) {
+                    try { currentGuests = JSON.parse(gRow.setting_value) || []; } catch (e) { currentGuests = []; }
+                }
+                if (!currentGuests.map((u) => String(u).toLowerCase()).includes('contato@tecfag.com.br')) {
+                    currentGuests.push('contato@tecfag.com.br');
+                }
+                await dbRun(
+                    `INSERT OR REPLACE INTO checklist_pilot_settings (setting_key, setting_value, updated_at) VALUES ('pilot_guest_users_json', ?, ?)`,
+                    [JSON.stringify(currentGuests), new Date().toISOString()]
+                );
+                await dbRun(
+                    `INSERT OR REPLACE INTO checklist_pilot_settings (setting_key, setting_value, updated_at) VALUES ('seeded_patricia_pilot_v1', '1', ?)`,
+                    [new Date().toISOString()]
+                );
+            }
         } catch (err) {
             console.error('[CHECKLIST TESTE DB] Erro ao inicializar tabelas:', err.message);
         }
@@ -720,7 +750,7 @@ module.exports = function registerOrderChecklistTestModule({
                 actor: 'Fernanda (Simulação)',
                 role: 'Financeiro',
                 type: 'APPROVED',
-                text: 'NF 0079612 emitida e pagamento confirmado. Liberado para Estoque (Márcio) separar e expedir.'
+                text: 'NF 0079612 emitida e pagamento confirmado. Estoque (Márcio) segue montagem, plaqueta de N/S e coleta no NEXT ONE; card liberado para Pós-Venda (Patrícia / Raiane).'
             }
         ];
 
@@ -796,7 +826,7 @@ module.exports = function registerOrderChecklistTestModule({
             serial_number, physical_voltage_checked, manual_checklist_packed, carrier_name, dispatch_date, stock_approved_by, stock_approved_at,
             pre_install_sent, delivery_confirmed, startup_completed, startup_tech_name,
             timeline_json, is_demo, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, 1, ?, 0, 1, ?, ?, ?, ?, 1, ?, ?, ?, 1, 1, ?, ?, ?, ?, 1, 1, 1, ?, ?, 1, ?, ?)`, [
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 4, 1, ?, 0, 1, ?, ?, ?, ?, 1, ?, ?, ?, 1, 1, ?, ?, ?, ?, 1, 1, 1, ?, ?, 1, ?, ?)`, [
             'CHK-PILOTO-004',
             '0088990',
             '0025710',
@@ -1665,6 +1695,26 @@ Retorne ESTRITAMENTE este JSON:
         );
     }
 
+    const USER_ALIAS_GROUPS = [
+        ['contato@tecfag.com.br', 'vendas6', 'vendas6@tecfag.com.br', 'patricia', 'patrícia'],
+        ['assistencia@tecfag.com.br', 'raiane', 'assistencia'],
+        ['apoiocomercial3@tecfag.com.br', 'rafaela', 'apoiocomercial3'],
+        ['financeiro3@tecfag.com.br', 'fernanda', 'financeiro3'],
+        ['almoxarifado2@tecfag.com.br', 'marcio', 'márcio', 'almoxarifado2'],
+        ['vendas9@tecfag.com.br', 'vendas9', 'vinicius', 'vinícius'],
+        ['projetos@grupo.tecfag.com.br', 'fernando', 'projetos']
+    ];
+
+    function expandGuestAliases(rawList) {
+        const expanded = new Set((rawList || []).map((u) => String(u || '').trim().toLowerCase()).filter(Boolean));
+        for (const group of USER_ALIAS_GROUPS) {
+            if (group.some((alias) => expanded.has(alias))) {
+                group.forEach((alias) => expanded.add(alias));
+            }
+        }
+        return expanded;
+    }
+
     async function getAllowedGuestUsers() {
         try {
             const row = await dbGet(`SELECT setting_value FROM checklist_pilot_settings WHERE setting_key = 'pilot_guest_users_json'`);
@@ -1676,19 +1726,26 @@ Retorne ESTRITAMENTE este JSON:
         return [];
     }
 
+    async function isGuestUserAuthorized(username) {
+        const uname = String(username || '').trim().toLowerCase();
+        if (!uname) return false;
+        const guests = await getAllowedGuestUsers();
+        const expanded = expandGuestAliases(guests);
+        return expanded.has(uname);
+    }
+
     async function requirePilotAccess(req, res, next) {
         if (isSuperAdminUser(req.user)) {
             req.isChecklistSuperAdmin = true;
             return next();
         }
-        const guests = await getAllowedGuestUsers();
         const uname = String((req.user && req.user.username) || '').trim().toLowerCase();
-        if (uname && guests.includes(uname)) {
+        if (await isGuestUserAuthorized(uname)) {
             req.isChecklistSuperAdmin = false;
             return next();
         }
         return res.status(403).json({
-            error: 'Ambiente Piloto em fase de testes restrito ao Administrador (Gilson).'
+            error: 'Ambiente Piloto em fase de testes restrito ao Administrador (Gilson) e convidados autorizados.'
         });
     }
 
@@ -1759,9 +1816,8 @@ Retorne ESTRITAMENTE este JSON:
     app.get('/api/order-checklist-test/badge-summary', authenticateToken, async (req, res) => {
         try {
             if (!isSuperAdminUser(req.user)) {
-                const guests = await getAllowedGuestUsers();
                 const uname = String((req.user && req.user.username) || '').trim().toLowerCase();
-                if (!uname || !guests.includes(uname)) {
+                if (!(await isGuestUserAuthorized(uname))) {
                     return res.json({ allowed: false, active_count: 0, blocked_count: 0 });
                 }
             }
@@ -1789,7 +1845,7 @@ Retorne ESTRITAMENTE este JSON:
                 blocked: active.filter((o) => o.is_blocked === 1).length,
                 pre_nf_pending: active.filter((o) => o.stage <= 2 && o.is_blocked === 0).length,
                 ready_for_nf: active.filter((o) => o.stage === 3 && o.is_blocked === 0).length,
-                in_dispatch_or_start: active.filter((o) => (o.stage === 4 || o.stage === 5) && o.is_blocked === 0).length,
+                in_dispatch_or_start: active.filter((o) => o.stage >= 4 && o.is_blocked === 0).length,
                 completed: orders.filter((o) => o.is_completed === 1).length
             };
 
@@ -2165,7 +2221,7 @@ Retorne ESTRITAMENTE este JSON:
                 extraParams.push(actor, nowIso);
                 milestoneText = '✅ VALIDAÇÃO PRÉ-NF APROVADA (Back Office): Documentação + Pré-requisitos técnicos 100% validados. Autorizada emissão da Nota Fiscal pelo Financeiro.';
             }
-            // TRAVA ETAPA 3 -> ETAPA 4 (Financeiro -> Estoque)
+            // TRAVA ETAPA 3 -> ETAPA 4 (Financeiro -> Pós-Venda; Estoque opera 100% no NEXT ONE)
             else if (order.stage === 3) {
                 if (order.mirror_audit && order.mirror_audit.overall_status === 'DIVERGENT') {
                     const mJust = String(order.mirror_override_justification || '').trim();
@@ -2177,50 +2233,35 @@ Retorne ESTRITAMENTE este JSON:
                 }
                 if (!String(order.nf_number || '').trim()) {
                     return res.status(400).json({
-                        error: 'Anexe a DANFE (PDF/XML) ou informe o Número da Nota Fiscal emitida antes de liberar para separação no Estoque.'
+                        error: 'Anexe a DANFE (PDF/XML) ou informe o Número da Nota Fiscal emitida antes de concluir o Faturamento.'
                     });
                 }
                 if (order.danfe_audit && order.danfe_audit.requires_justification) {
                     const just = String(order.danfe_mismatch_justification || '').trim();
                     if (just.length < 6) {
                         return res.status(400).json({
-                            error: 'AUDITORIA DA DANFE: Há uma divergência detectada entre a Nota Fiscal e o Card (CNPJ, SKU ou Voltagem). Substitua pela DANFE correta ou registre a justificativa autorizada (ex: Faturamento via Leasing / Filial) antes de liberar ao Estoque.'
+                            error: 'AUDITORIA DA DANFE: Há uma divergência detectada entre a Nota Fiscal e o Card (CNPJ, SKU ou Voltagem). Substitua pela DANFE correta ou registre a justificativa autorizada (ex: Faturamento via Leasing / Filial) antes de liberar.'
                         });
                     }
                 }
                 if (!order.payment_cleared) {
                     return res.status(400).json({
-                        error: 'Confirme a liberação financeira / condição de pagamento validada antes de enviar ao Estoque.'
+                        error: 'Confirme a liberação financeira / condição de pagamento validada antes de concluir a Etapa 3.'
                     });
                 }
+                nextStage = 4;
                 extraSql = ', finance_approved_by = ?, finance_approved_at = ?';
                 extraParams.push(actor, nowIso);
-                milestoneText = `✅ FATURAMENTO & FINANCEIRO LIBERADOS: NF ${order.nf_number}${order.has_danfe_file ? ' (DANFE anexada e auditada)' : ''} liberada para Estoque (Márcio) separar e expedir.${order.danfe_mismatch_justification ? ' Justificativa registrada: ' + order.danfe_mismatch_justification : ''}`;
+                milestoneText = `✅ FATURAMENTO & ESPELHO LIBERADOS: NF ${order.nf_number}${order.has_danfe_file ? ' (DANFE anexada e auditada)' : ''} emitida! Estoque (Márcio) segue montagem, plaqueta de N/S e coleta no NEXT ONE; card enviado para a Etapa 4 — Pós-Venda (Patrícia / Raiane).${order.danfe_mismatch_justification ? ' Justificativa registrada: ' + order.danfe_mismatch_justification : ''}`;
             }
-            // TRAVA ETAPA 4 -> ETAPA 5 (Estoque -> Pós-Venda / Entrega & Start)
-            else if (order.stage === 4) {
-                if (!String(order.serial_number || '').trim()) {
-                    return res.status(400).json({
-                        error: 'Informe o Número de Série físico da máquina separada antes de confirmar a expedição.'
-                    });
-                }
-                if (!order.physical_voltage_checked) {
-                    return res.status(400).json({
-                        error: 'Marque a confirmação de conferência física da máquina (voltagem na plaqueta / acessórios) antes de despachar.'
-                    });
-                }
-                extraSql = ', stock_approved_by = ?, stock_approved_at = ?, dispatch_date = COALESCE(NULLIF(dispatch_date, \'\'), ?)';
-                extraParams.push(actor, nowIso, nowIso.slice(0, 10));
-                milestoneText = `🚚 EXPEDIÇÃO CONCLUÍDA (Estoque): Máquina N/S ${order.serial_number} conferida fisicamente e despachada${order.carrier_name ? ' via ' + order.carrier_name : ''}. Passagem de bastão entregue ao Pós-Venda (Patrícia / Raiane).`;
-            }
-            // TRAVA ETAPA 5 -> CONCLUÍDO & ARQUIVADO AUTOMATICAMENTE NO HISTÓRICO (Pós-Venda)
-            else if (order.stage === 5) {
+            // TRAVA ETAPA 4 -> CONCLUÍDO & ARQUIVADO AUTOMATICAMENTE NO HISTÓRICO (Pós-Venda)
+            else if (order.stage >= 4) {
                 if (!order.delivery_confirmed || !order.startup_completed) {
                     return res.status(400).json({
                         error: 'Confirme a Entrega no Cliente e a conclusão da Orientação / Start Técnico para encerrar o fluxo.'
                     });
                 }
-                nextStage = 5;
+                nextStage = 4;
                 markCompleted = 1;
                 extraSql = ', completed_at = ?';
                 extraParams.push(nowIso);
@@ -2261,7 +2302,7 @@ Retorne ESTRITAMENTE este JSON:
                 return res.status(400).json({ error: 'Informe o motivo claro da devolução para a etapa anterior.' });
             }
 
-            const targetStage = Math.max(1, Math.min(5, parseInt(b.target_stage, 10) || (raw.stage - 1)));
+            const targetStage = Math.max(1, Math.min(4, parseInt(b.target_stage, 10) || (raw.stage - 1)));
             const nowIso = new Date().toISOString();
             const actor = String(b.actor_label || req.user.username || 'Admin');
             const simRole = String(b.simulated_role || 'Admin');
@@ -2836,6 +2877,9 @@ Retorne ESTRITAMENTE este JSON:
         try {
             const mode = String((req.body && req.body.mode) || 'SEED_DEMO').toUpperCase();
             if (mode === 'CLEAR_ALL') {
+                if (!req.isChecklistSuperAdmin) {
+                    return res.status(403).json({ error: 'Apenas o Administrador pode limpar todos os cards de teste.' });
+                }
                 const filesRows = await dbAll(`SELECT danfe_filename, proposal_filename, sales_order_filename FROM checklist_test_orders`);
                 for (const r of filesRows) {
                     [r.danfe_filename, r.proposal_filename, r.sales_order_filename].filter(Boolean).forEach((fn) => {

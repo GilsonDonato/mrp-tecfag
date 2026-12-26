@@ -205,11 +205,11 @@
             border-radius: 9px;
         }
 
-        /* 5-Column Kanban */
+        /* 4-Column Kanban (Zero retrabalho do Estoque — expedição segue no NEXT ONE) */
         .board {
             display: grid;
-            grid-template-columns: repeat(5, minmax(295px, 1fr));
-            gap: 12px;
+            grid-template-columns: repeat(4, minmax(300px, 1fr));
+            gap: 14px;
             overflow-x: auto;
             padding-bottom: 12px;
             align-items: start;
@@ -633,7 +633,7 @@
             <button class="btn btn-amber" onclick="resetDemoData('SEED_DEMO')" title="Recarregar os 3 cenários reais de demonstração (incluindo D Fazenda / DGF 500)">
                 <span>🔄</span> Restaurar 3 Exemplos
             </button>
-            <button class="btn btn-red" onclick="resetDemoData('CLEAR_ALL')" title="Apagar todos os cards de teste desta página">
+            <button class="btn btn-red" id="btn-clear-tests" style="display: none;" onclick="resetDemoData('CLEAR_ALL')" title="Apagar todos os cards de teste desta página">
                 <span>🧹</span> Limpar Testes
             </button>
             <button class="btn" id="btn-pilot-access" style="display: none;" onclick="openPilotAccessModal()" title="Escolher quem pode ver esta página piloto">
@@ -643,14 +643,31 @@
         </div>
     </div>
 
-    <!-- RESTRICTED GATE (Shown only if unauthenticated or unauthorized) -->
-    <div id="auth-gate" style="display: none; max-width: 520px; margin: 90px auto; background: #131b2e; border: 1px solid #334155; border-radius: 14px; padding: 28px; text-align: center;">
-        <div style="font-size: 2.3rem; margin-bottom: 10px;">🔒</div>
-        <h2 style="font-size: 1.15rem; margin-bottom: 8px;">Ambiente Piloto Restrito</h2>
-        <p id="auth-gate-msg" style="font-size: 0.84rem; color: #94a3b8; margin-bottom: 18px; line-height: 1.5;">
-            Faça login como Administrador no MRP principal para acessar a página teste de Checklist & Liberação.
-        </p>
-        <a href="/" class="btn btn-primary">Ir para Login do MRP</a>
+    <!-- RESTRICTED GATE / LOGIN DIRETO NA PÁGINA PILOTO -->
+    <div id="auth-gate" style="display: none; max-width: 470px; margin: 72px auto; background: #131b2e; border: 1px solid #334155; border-radius: 14px; padding: 28px; box-shadow: 0 20px 45px rgba(0,0,0,0.55);">
+        <div style="text-align: center; margin-bottom: 18px;">
+            <img src="/media/tecfag_logo_white.png" alt="Tecfag" style="height: 32px; margin-bottom: 12px;" onerror="this.style.display='none'">
+            <h2 style="font-size: 1.12rem; font-weight: 900; color: #f8fafc; margin-bottom: 6px;">Checklist Técnico & Liberação de Pedidos</h2>
+            <p id="auth-gate-msg" style="font-size: 0.8rem; color: #94a3b8; line-height: 1.45;">
+                Entre com seu login e senha do MRP para acessar o ambiente piloto de validação:
+            </p>
+        </div>
+        <form onsubmit="event.preventDefault(); doPilotDirectLogin();" style="display: flex; flex-direction: column; gap: 11px;">
+            <div class="field">
+                <label>Usuário ou E-mail Corporativo</label>
+                <input type="text" id="gate-login-user" class="input" placeholder="Ex: contato@tecfag.com.br" autocomplete="username" required>
+            </div>
+            <div class="field">
+                <label>Senha de Acesso</label>
+                <input type="password" id="gate-login-pass" class="input" placeholder="Digite sua senha..." autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary" id="btn-gate-login" style="justify-content: center; padding: 10px 14px; font-size: 0.85rem; margin-top: 4px;">
+                🔓 Entrar no Ambiente de Validação ➔
+            </button>
+        </form>
+        <div style="text-align: center; margin-top: 14px;">
+            <a href="/" style="color: #94a3b8; font-size: 0.74rem; text-decoration: none;">← Ou voltar para a tela inicial do MRP</a>
+        </div>
     </div>
 
     <!-- MAIN CONTENT -->
@@ -660,20 +677,19 @@
         <div class="sim-bar">
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <span style="font-size: 0.75rem; font-weight: 900; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px;">
-                    👁️ Simular Visão na Reunião:
+                    👁️ Simular Visão por Setor:
                 </span>
                 <div class="sim-pills" id="sim-role-pills">
                     <button class="sim-pill active" data-role="ADMIN" onclick="setSimulatedRole('ADMIN')">👑 Visão Geral (Gilson)</button>
                     <button class="sim-pill" data-role="COMERCIAL" onclick="setSimulatedRole('COMERCIAL')">💼 1. Comercial (Vendedor)</button>
                     <button class="sim-pill" data-role="BACKOFFICE" onclick="setSimulatedRole('BACKOFFICE')">📋 2. Back Office (Rafaela)</button>
                     <button class="sim-pill" data-role="FINANCEIRO" onclick="setSimulatedRole('FINANCEIRO')">💰 3. Financeiro (Fernanda)</button>
-                    <button class="sim-pill" data-role="ESTOQUE" onclick="setSimulatedRole('ESTOQUE')">📦 4. Estoque/Oficina (Márcio)</button>
-                    <button class="sim-pill" data-role="POSVENDA" onclick="setSimulatedRole('POSVENDA')">🎧 5. Pós-Venda (Patrícia/Raiane)</button>
+                    <button class="sim-pill" data-role="POSVENDA" onclick="setSimulatedRole('POSVENDA')">🎧 4. Pós-Venda (Patrícia/Raiane)</button>
                 </div>
             </div>
             <div class="sim-hint" id="sim-role-banner">
-                <span><strong>👑 Visão Geral (Diretoria / Gilson):</strong> Você enxerga todas as 5 etapas, travas Pré-NF e o motivo exato de qualquer bloqueio em tempo real.</span>
-                <span style="color: #94a3b8; font-size: 0.7rem;">Clique nos botões acima durante a reunião para demonstrar o papel de cada área.</span>
+                <span><strong>👑 Visão Geral (4 Etapas Enxutas):</strong> Pré-NF blindada + Espelho Proposta × Next + Pós-Venda conectado (enquanto montagem, plaqueta N/S e coleta seguem no NEXT ONE sem retrabalho do Estoque).</span>
+                <span style="color: #94a3b8; font-size: 0.7rem;">Clique nos botões acima para testar o papel de cada setor.</span>
             </div>
         </div>
 
@@ -683,7 +699,7 @@
                 <div>
                     <div class="kpi-label">Pedidos em Andamento</div>
                     <div class="kpi-val" style="color: #38bdf8;" id="val-total-active">0</div>
-                    <div class="kpi-sub">Fluxo ativo nas 5 etapas</div>
+                    <div class="kpi-sub">Fluxo ativo nas 4 etapas</div>
                 </div>
                 <span style="font-size: 1.5rem;">📊</span>
             </div>
@@ -725,7 +741,7 @@
         <div class="filter-row">
             <div style="display: inline-flex; background: rgba(11, 15, 25, 0.85); padding: 4px; border-radius: 9px; border: 1px solid var(--border); gap: 4px;">
                 <button type="button" class="btn btn-sm btn-primary" id="tab-btn-board" onclick="switchMainView('BOARD')">
-                    📋 Quadro Ativo (5 Etapas) <span id="tab-cnt-active" style="background:rgba(255,255,255,0.2); padding:1px 6px; border-radius:999px;">0</span>
+                    📋 Quadro Ativo (4 Etapas) <span id="tab-cnt-active" style="background:rgba(255,255,255,0.2); padding:1px 6px; border-radius:999px;">0</span>
                 </button>
                 <button type="button" class="btn btn-sm" id="tab-btn-archive" onclick="switchMainView('ARCHIVE')">
                     🗄️ Histórico de Concluídos <span id="tab-cnt-archive" style="background:rgba(16,185,129,0.2); color:#34d399; padding:1px 6px; border-radius:999px;">0</span>
@@ -751,7 +767,7 @@
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
                 <div>
                     <h3 style="font-size: 0.95rem; font-weight: 900; color: #f8fafc;">🗄️ Arquivo Histórico de Pedidos Concluídos (Pós-Start)</h3>
-                    <div style="font-size: 0.73rem; color: var(--muted);">Assim que o Pós-Venda conclui a Etapa 5 (Entrega + Start Técnico), o card sai automaticamente da Coluna 5 e fica guardado aqui para auditoria, garantia e assistência.</div>
+                    <div style="font-size: 0.73rem; color: var(--muted);">Assim que o Pós-Venda conclui a Etapa 4 (Entrega + Start Técnico), o card sai automaticamente da Coluna 4 e fica guardado aqui para auditoria, garantia e assistência.</div>
                 </div>
                 <button class="btn btn-sm btn-green" onclick="exportArchiveCsv()">📥 Exportar Excel (CSV)</button>
             </div>
@@ -1129,47 +1145,23 @@
                             </div>
                             <label style="display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: #f8fafc; font-weight: 700; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
                                 <input type="checkbox" id="det-payment-cleared">
-                                <span>✅ Pagamento / Crédito validado pelo Financeiro — Autorizado envio ao Estoque</span>
+                                <span>✅ Pagamento / Crédito validado pelo Financeiro — Liberar NF p/ Estoque (no NEXT ONE) e enviar card ao Pós-Venda</span>
                             </label>
                         </div>
 
-                        <!-- ETAPA 4 EXCLUSIVA: ESTOQUE / EXPEDIÇÃO (MÁRCIO) -->
-                        <div class="panel" id="panel-stage-4-estoque" style="display: none; border-color: rgba(16, 185, 129, 0.45);">
-                            <div class="panel-title" style="color: #34d399;">
-                                <span>📦 Etapa 4 — Separação Física & Expedição (Márcio / Estoque)</span>
+                        <!-- ETAPA 4 EXCLUSIVA: PÓS-VENDA & START TÉCNICO (PATRÍCIA & RAIANE) — ESTOQUE OPERA 100% NO NEXT ONE -->
+                        <div class="panel" id="panel-stage-4-posvenda" style="display: none; border-color: rgba(236, 72, 153, 0.45);">
+                            <div class="panel-title" style="color: #f472b6;">
+                                <span>🎧 Etapa 4 — Pós-Venda & Start Técnico (Patrícia / Raiane)</span>
                                 <span class="pill pill-blue" id="det-stage4-nf-pill">NF Liberada</span>
                             </div>
-                            <div class="form-grid-2">
-                                <div class="field">
-                                    <label>Número de Série Físico (Plaqueta da Máquina) *</label>
-                                    <input type="text" id="det-serial-number" class="input" placeholder="Ex: SN-DGF500-2026-089">
-                                </div>
-                                <div class="field">
-                                    <label>Transportadora / Modalidade de Envio</label>
-                                    <input type="text" id="det-carrier-name" class="input" placeholder="Ex: Braspress / Rodonaves / Retira Cliente">
-                                </div>
-                            </div>
-                            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
-                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.77rem; color: #f8fafc; font-weight: 700; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
-                                    <input type="checkbox" id="det-voltage-checked">
-                                    <span>✅ Plaqueta física conferida com a voltagem/configuração do Checklist Técnico + acessórios *</span>
-                                </label>
-                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: #cbd5e1; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
-                                    <input type="checkbox" id="det-checklist-packed">
-                                    <span>📄 Ficha de Checklist Técnico anexada junto à documentação da máquina</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- ETAPA 5 EXCLUSIVA: PÓS-VENDA / START (PATRÍCIA & RAIANE) -->
-                        <div class="panel" id="panel-stage-5-posvenda" style="display: none; border-color: rgba(236, 72, 153, 0.45);">
-                            <div class="panel-title" style="color: #f472b6;">
-                                <span>🎧 Etapa 5 — Entrega & Start Técnico (Patrícia / Raiane)</span>
+                            <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 8px; padding: 9px 11px; margin-bottom: 11px; font-size: 0.73rem; color: #d1fae5; line-height: 1.45;">
+                                📦 <strong>Integração sem Retrabalho c/ o Estoque:</strong> A montagem do pedido, criação da plaqueta com <strong>Nº de Série atrelado ao cliente</strong>, transportadora e assinatura do motorista continuam sendo executadas pela equipe do Márcio diretamente no <strong>ERP NEXT ONE</strong>. Aqui o Pós-Venda já recebe o <strong>Checklist Técnico + Proposta + DANFE</strong> prontos para orientar o cliente e conduzir o Start!
                             </div>
                             <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;">
                                 <label style="display: flex; align-items: center; gap: 8px; font-size: 0.76rem; color: #e2e8f0; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
                                     <input type="checkbox" id="det-pre-install-sent">
-                                    <span>📲 Orientação pré-chegada enviada ao cliente (preparação de tomada / compressor antes da entrega)</span>
+                                    <span>📲 Orientação pré-chegada enviada ao cliente (preparação de tomada / compressor conforme Checklist Técnico acima)</span>
                                 </label>
                                 <label style="display: flex; align-items: center; gap: 8px; font-size: 0.77rem; color: #f8fafc; font-weight: 700; cursor: pointer; padding: 8px 10px; background: rgba(15, 23, 42, 0.7); border-radius: 8px; border: 1px solid var(--border);">
                                     <input type="checkbox" id="det-delivery-confirmed">
@@ -1179,6 +1171,16 @@
                                     <input type="checkbox" id="det-startup-completed">
                                     <span>🚀 Start técnico / instrução operacional concluída com sucesso *</span>
                                 </label>
+                            </div>
+                            <div class="form-grid-2" style="margin-bottom: 8px;">
+                                <div class="field">
+                                    <label>Nº de Série (Opcional — ref. NEXT ONE)</label>
+                                    <input type="text" id="det-serial-number" class="input" placeholder="Ex: SN-DGF500-2026-089 (se desejar anotar)">
+                                </div>
+                                <div class="field">
+                                    <label>Transportadora (Preenchida pela DANFE ou opcional)</label>
+                                    <input type="text" id="det-carrier-name" class="input" placeholder="Ex: Rodonaves / Braspress">
+                                </div>
                             </div>
                             <div class="field">
                                 <label>Técnico / Analista Responsável pelo Start & Observação Pós-Venda</label>
@@ -1284,37 +1286,31 @@
                 actor: 'Gilson Donato',
                 roleLabel: 'Diretoria / Admin',
                 focusStage: 0,
-                text: '<strong>👑 Visão Geral (Gilson / Admin):</strong> Enxerga todas as 5 etapas, travas Pré-NF e o motivo real de cada bloqueio em uma única tela.'
+                text: '<strong>👑 Visão Geral (4 Etapas Enxutas):</strong> Enxerga todas as 4 etapas, travas Pré-NF, Espelho Proposta × Next e o motivo real de cada bloqueio em uma única tela.'
             },
             COMERCIAL: {
                 actor: 'Consultor Comercial (Simulação)',
                 roleLabel: 'Comercial',
                 focusStage: 1,
-                text: '<strong>💼 Visão Comercial (Etapa 1):</strong> Preenche o Checklist Técnico inteligente da máquina vendida. Se faltar ar comprimido ou tensão, o sistema já alerta na hora antes mesmo de ir ao Back Office.'
+                text: '<strong>💼 Visão Comercial (Etapa 1):</strong> Anexa a Proposta Assinada e preenche o Checklist Técnico inteligente da máquina vendida.'
             },
             BACKOFFICE: {
                 actor: 'Rafaela Lima (Simulação)',
                 roleLabel: 'Back Office',
                 focusStage: 2,
-                text: '<strong>📋 Visão Back Office — Rafaela (Etapa 2 / BARREIRA PRÉ-NF):</strong> Confere proposta, CNPJ e valida se o Checklist Técnico está 100% compatível. Só libera para a Fernanda faturar se não houver pendência.'
+                text: '<strong>📋 Visão Back Office — Rafaela (Etapa 2 / BARREIRA PRÉ-NF):</strong> Confere proposta, CNPJ e valida se o Checklist Técnico está 100% compatível antes de liberar para a Fernanda.'
             },
             FINANCEIRO: {
                 actor: 'Fernanda (Simulação)',
                 roleLabel: 'Financeiro',
                 focusStage: 3,
-                text: '<strong>💰 Visão Financeiro — Fernanda (Etapa 3):</strong> Só recebe pedidos já aprovados na Barreira Pré-NF! Emite a Nota Fiscal, valida pagamento e libera ao Estoque.'
-            },
-            ESTOQUE: {
-                actor: 'Márcio Floriano (Simulação)',
-                roleLabel: 'Estoque / Oficina',
-                focusStage: 4,
-                text: '<strong>📦 Visão Estoque/Oficina — Márcio (Etapa 4):</strong> Recebe pedido já com NF liberada e voltagem/configuração validada. Registra Nº de Série físico, confere plaqueta e despacha.'
+                text: '<strong>💰 Visão Financeiro — Fernanda (Etapa 3):</strong> Compara automaticamente Proposta Assinada × Pedido do Next, emite/anexa a DANFE e libera (Estoque segue no NEXT ONE e card vai ao Pós-Venda).'
             },
             POSVENDA: {
-                actor: 'Patrícia / Raiane (Simulação)',
+                actor: 'Patrícia / Raiane (Pós-Venda)',
                 roleLabel: 'Pós-Venda',
-                focusStage: 5,
-                text: '<strong>🎧 Visão Pós-Venda — Patrícia & Raiane (Etapa 5):</strong> Acompanha entrega, envia orientação pré-instalação ao cliente e conclui o Start Técnico.'
+                focusStage: 4,
+                text: '<strong>🎧 Visão Pós-Venda — Patrícia & Raiane (Etapa 4):</strong> Recebe o pedido já com NF emitida e Checklist Técnico validado na mão! Envia orientação pré-instalação, acompanha entrega e conclui o Start Técnico.'
             }
         };
 
@@ -1379,6 +1375,40 @@
             } catch (e) { return iso; }
         }
 
+        async function doPilotDirectLogin() {
+            const username = document.getElementById('gate-login-user').value.trim();
+            const password = document.getElementById('gate-login-pass').value;
+            const btn = document.getElementById('btn-gate-login');
+            const msgEl = document.getElementById('auth-gate-msg');
+            if (!username || !password) return;
+
+            btn.disabled = true;
+            btn.textContent = 'Autenticando...';
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.token) {
+                    throw new Error(data.error || 'Usuário ou senha inválidos.');
+                }
+                localStorage.setItem('tecfag_session_token', data.token);
+                if (data.user) {
+                    localStorage.setItem('tecfag_user_data', JSON.stringify(data.user));
+                }
+                document.getElementById('gate-login-pass').value = '';
+                await loadBootstrap();
+            } catch (err) {
+                msgEl.innerHTML = `<span style="color:#fca5a5; font-weight:700;">⚠️ ${escapeHtml(err.message)}</span>`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔓 Entrar no Ambiente de Validação ➔';
+            }
+        }
+
+        let _initialRoleApplied = false;
         async function loadBootstrap() {
             const token = getToken();
             if (!token) {
@@ -1399,7 +1429,19 @@
 
                 document.getElementById('auth-gate').style.display = 'none';
                 document.getElementById('app-content').style.display = 'block';
-                document.getElementById('btn-pilot-access').style.display = (STATE.user && STATE.user.isSuperAdmin) ? 'inline-flex' : 'none';
+                const isSuper = !!(STATE.user && STATE.user.isSuperAdmin);
+                document.getElementById('btn-pilot-access').style.display = isSuper ? 'inline-flex' : 'none';
+                const btnClear = document.getElementById('btn-clear-tests');
+                if (btnClear) btnClear.style.display = isSuper ? 'inline-flex' : 'none';
+
+                if (!_initialRoleApplied && STATE.user) {
+                    _initialRoleApplied = true;
+                    const uLow = String(STATE.user.username || '').toLowerCase();
+                    if (uLow === 'vendas6' || uLow === 'contato@tecfag.com.br' || uLow === 'patricia') {
+                        ROLE_DESCRIPTIONS.POSVENDA.actor = 'Patrícia';
+                        setSimulatedRole('POSVENDA');
+                    }
+                }
 
                 populateStaticDropdowns();
                 renderKpis();
@@ -1407,7 +1449,7 @@
             } catch (err) {
                 document.getElementById('app-content').style.display = 'none';
                 document.getElementById('auth-gate').style.display = 'block';
-                document.getElementById('auth-gate-msg').textContent = err.message || 'Acesso restrito ao Administrador.';
+                document.getElementById('auth-gate-msg').innerHTML = `<span style="color:#fca5a5;">${escapeHtml(err.message || 'Sessão expirada. Faça login novamente abaixo:')}</span>`;
             }
         }
 
@@ -1540,6 +1582,8 @@
                     shieldHtml = `<div class="pre-nf-shield">🛡️ BARREIRA PRÉ-NF: Bloqueia faturamento sem ar comprimido / tensão validados</div>`;
                 } else if (st.stage === 3) {
                     shieldHtml = `<div class="nf-gate-shield">🧾 SÓ ENTRA AQUI APÓS ETAPAS 1 E 2 100% APROVADAS</div>`;
+                } else if (st.stage === 4) {
+                    shieldHtml = `<div class="pre-nf-shield" style="background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.38); color:#a7f3d0;">📦 Montagem, Plaqueta N/S & Coleta seguem no NEXT ONE</div>`;
                 }
 
                 const cardsHtml = colOrders.length === 0
@@ -1862,7 +1906,7 @@
         }
 
         function applyProgressiveStagePanels(o) {
-            const st = o.is_completed ? 6 : (Number(o.stage) || 1);
+            const st = o.is_completed ? 5 : (Number(o.stage) || 1);
             const focusEl = document.getElementById('det-stage-focus-banner');
             const priorBox = document.getElementById('panel-prior-stages-summary');
             const priorContent = document.getElementById('det-prior-summary-content');
@@ -1872,17 +1916,15 @@
             const p1Chk = document.getElementById('panel-stage-1-checklist');
             const p2Bo = document.getElementById('panel-stage-2-backoffice');
             const p3Fin = document.getElementById('panel-stage-3-financeiro');
-            const p4Est = document.getElementById('panel-stage-4-estoque');
-            const p5Pos = document.getElementById('panel-stage-5-posvenda');
+            const p4Pos = document.getElementById('panel-stage-4-posvenda');
             const chkTitle = document.getElementById('det-checklist-panel-title');
 
             const focusMessages = {
                 1: '<strong>💼 FOCO EXCLUSIVO DA ETAPA 1 (Comercial):</strong> Anexe a <strong>Proposta Comercial Assinada (PDF)</strong> e preencha o Checklist Técnico da máquina. As etapas futuras ficam ocultas para não poluir a tela.',
                 2: '<strong>📋 FOCO EXCLUSIVO DA ETAPA 2 (Back Office / Rafaela):</strong> Confira a Proposta Comercial Assinada anexada, os dados comerciais e o Checklist Técnico preenchido na Etapa 1 antes de liberar para Faturamento.',
-                3: '<strong>💰 FOCO EXCLUSIVO DA ETAPA 3 (Financeiro / Fernanda):</strong> Passo 3.1: suba o <strong>Pedido de Venda do Next (PDF)</strong> para comparação espelho automática contra a Proposta Assinada. Passo 3.2: anexe a <strong>DANFE</strong> e libere ao Estoque.',
-                4: '<strong>📦 FOCO EXCLUSIVO DA ETAPA 4 (Estoque / Márcio):</strong> NF já emitida e liberada! Preencha abaixo apenas o Número de Série físico, conferência de plaqueta e dados de expedição.',
-                5: '<strong>🎧 FOCO EXCLUSIVO DA ETAPA 5 (Pós-Venda / Patrícia & Raiane):</strong> Equipamento expedido! Registre abaixo apenas o acompanhamento de entrega e conclusão do Start Técnico.',
-                6: '<strong>🏁 PEDIDO 100% CONCLUÍDO:</strong> Todas as 5 etapas foram validadas e finalizadas com sucesso.'
+                3: '<strong>💰 FOCO EXCLUSIVO DA ETAPA 3 (Financeiro / Fernanda):</strong> Passo 3.1: suba o <strong>Pedido de Venda do Next (PDF)</strong> para comparação espelho automática contra a Proposta Assinada. Passo 3.2: anexe a <strong>DANFE</strong> e libere.',
+                4: '<strong>🎧 FOCO EXCLUSIVO DA ETAPA 4 (Pós-Venda / Patrícia & Raiane):</strong> NF já emitida (montagem, plaqueta N/S e coleta seguem no NEXT ONE). Aqui você já tem o Checklist Técnico e a DANFE prontos para orientar a pré-instalação e concluir o Start Técnico!',
+                5: '<strong>🏁 PEDIDO 100% CONCLUÍDO:</strong> Todas as 4 etapas foram validadas e finalizadas com sucesso.'
             };
             focusEl.innerHTML = focusMessages[st] || focusMessages[1];
 
@@ -1921,7 +1963,7 @@
                     ${o.has_proposal_file ? `<a href="/api/order-checklist-test/orders/${o.id}/doc/proposal?token=${encodeURIComponent(getToken())}" target="_blank" class="btn btn-sm btn-ghost" style="padding:3px 8px; font-size:0.68rem;">📄 Proposta Assinada ↗</a>` : ''}
                     ${o.has_sales_order_file ? `<a href="/api/order-checklist-test/orders/${o.id}/doc/sales-order?token=${encodeURIComponent(getToken())}" target="_blank" class="btn btn-sm btn-ghost" style="padding:3px 8px; font-size:0.68rem;">📑 Pedido Next ↗</a>` : ''}
                     ${o.has_danfe_file ? `<a href="/api/order-checklist-test/orders/${o.id}/danfe-file?token=${encodeURIComponent(getToken())}" target="_blank" class="btn btn-sm btn-primary" style="padding:3px 9px; font-size:0.68rem;">📄 Abrir / Imprimir DANFE Anexada ↗</a>` : ''}
-                    ${st >= 5 && o.serial_number ? `<span class="pill pill-purple">📦 Etapa 4: N/S ${escapeHtml(o.serial_number)}${o.carrier_name ? ' • ' + escapeHtml(o.carrier_name) : ''}</span>` : ''}
+                    ${o.serial_number ? `<span class="pill pill-purple">📦 N/S ${escapeHtml(o.serial_number)}${o.carrier_name ? ' • ' + escapeHtml(o.carrier_name) : ''}</span>` : ''}
                 </div>`;
 
                 priorContent.innerHTML = `
@@ -1938,8 +1980,7 @@
             // Cada etapa operacional aparece SOMENTE na sua vez (jamais mostra etapas futuras!)
             p2Bo.style.display = (st === 2) ? 'block' : 'none';
             p3Fin.style.display = (st === 3 || (STATE.showPriorDetailsExpanded && st > 3)) ? 'block' : 'none';
-            p4Est.style.display = (st === 4 || (STATE.showPriorDetailsExpanded && st > 4)) ? 'block' : 'none';
-            p5Pos.style.display = (st >= 5) ? 'block' : 'none';
+            p4Pos.style.display = (st >= 4) ? 'block' : 'none';
 
             const nfPill4 = document.getElementById('det-stage4-nf-pill');
             if (nfPill4) {
@@ -2031,8 +2072,6 @@
 
             document.getElementById('det-serial-number').value = o.serial_number || '';
             document.getElementById('det-carrier-name').value = o.carrier_name || '';
-            document.getElementById('det-voltage-checked').checked = !!o.physical_voltage_checked;
-            document.getElementById('det-checklist-packed').checked = !!o.manual_checklist_packed;
 
             document.getElementById('det-pre-install-sent').checked = !!o.pre_install_sent;
             document.getElementById('det-delivery-confirmed').checked = !!o.delivery_confirmed;
@@ -2053,9 +2092,8 @@
                 const labels = {
                     1: '✅ Concluir Checklist (Comercial) & Enviar p/ Back Office ➔',
                     2: '🛡️ Aprovar Validação Pré-NF (Rafaela) & Liberar Faturamento ➔',
-                    3: '🧾 Confirmar NF / DANFE (Fernanda) & Liberar p/ Estoque ➔',
-                    4: '🚚 Confirmar N/S e Expedição (Márcio) & Enviar p/ Pós-Venda ➔',
-                    5: '🏁 Confirmar Entrega e Start (Arquivar em Concluídos)'
+                    3: '🧾 Confirmar Espelho e DANFE (Fernanda) & Enviar p/ Pós-Venda ➔',
+                    4: '🏁 Confirmar Entrega e Start (Arquivar em Concluídos)'
                 };
                 advBtn.textContent = labels[o.stage] || '✅ Avançar Etapa ➔';
             }
@@ -2187,8 +2225,6 @@
                 mirror_override_justification: document.getElementById('det-mirror-justification').value.trim(),
                 serial_number: document.getElementById('det-serial-number').value.trim(),
                 carrier_name: document.getElementById('det-carrier-name').value.trim(),
-                physical_voltage_checked: document.getElementById('det-voltage-checked').checked,
-                manual_checklist_packed: document.getElementById('det-checklist-packed').checked,
                 pre_install_sent: document.getElementById('det-pre-install-sent').checked,
                 delivery_confirmed: document.getElementById('det-delivery-confirmed').checked,
                 startup_completed: document.getElementById('det-startup-completed').checked,
@@ -2205,7 +2241,7 @@
             if (orderId) {
                 window._justMovedCardTimer = setTimeout(() => {
                     STATE.justMovedOrderId = null;
-                    renderKanban();
+                    renderCurrentView();
                 }, 4800);
             }
         }
@@ -2257,10 +2293,9 @@
                 } else {
                     const nextStage = Number(movedOrder.stage) || 2;
                     const handoffMessages = {
-                        2: `✅ Etapa 1 concluída! Card ${movedOrder.card_code || ''} enviado para a Coluna 2 (Back Office / Rafaela abrir).`,
-                        3: `🛡️ Validação Pré-NF aprovada! Card ${movedOrder.card_code || ''} enviado para a Coluna 3 (Faturamento / Fernanda abrir).`,
-                        4: `🧾 NF / DANFE liberada! Card ${movedOrder.card_code || ''} enviado para a Coluna 4 (Estoque / Márcio abrir).`,
-                        5: `🚚 Expedição confirmada! Card ${movedOrder.card_code || ''} enviado para a Coluna 5 (Pós-Venda / Patrícia & Raiane abrir).`
+                        2: `✅ Etapa 1 concluída! Card ${movedOrder.card_code || ''} fechado e enviado para a Coluna 2 (Back Office / Rafaela abrir).`,
+                        3: `🛡️ Validação Pré-NF aprovada! Card ${movedOrder.card_code || ''} fechado e enviado para a Coluna 3 (Faturamento / Fernanda abrir).`,
+                        4: `🧾 NF / DANFE liberada! Estoque segue no NEXT ONE e card ${movedOrder.card_code || ''} foi enviado para a Coluna 4 (Pós-Venda / Patrícia & Raiane abrir).`
                     };
                     showToast(handoffMessages[nextStage] || res.message || 'Etapa concluída e enviada ao próximo setor!');
                 }
@@ -2921,8 +2956,8 @@
                 <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-top:26px; text-align:center; font-size:11px;">
                     <div style="border-top:1px solid #475569; padding-top:6px;"><strong>1. Comercial</strong><br>${escapeHtml(o.seller_name || '')}</div>
                     <div style="border-top:1px solid #475569; padding-top:6px;"><strong>2. Back Office Pré-NF</strong><br>${escapeHtml(o.backoffice_approved_by || 'Pendente')}</div>
-                    <div style="border-top:1px solid #475569; padding-top:6px;"><strong>3. Financeiro</strong><br>${escapeHtml(o.finance_approved_by || 'Pendente')}</div>
-                    <div style="border-top:1px solid #475569; padding-top:6px;"><strong>4. Estoque / Conferência</strong><br>${escapeHtml(o.stock_approved_by || 'Pendente')}</div>
+                    <div style="border-top:1px solid #475569; padding-top:6px;"><strong>3. Faturamento</strong><br>${escapeHtml(o.finance_approved_by || 'Pendente')}</div>
+                    <div style="border-top:1px solid #475569; padding-top:6px;"><strong>4. Pós-Venda / Start</strong><br>${escapeHtml(o.startup_tech_name || (o.is_completed ? 'Concluído' : 'Em andamento'))}</div>
                 </div>
             `;
             window.print();
