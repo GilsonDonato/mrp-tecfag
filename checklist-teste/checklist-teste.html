@@ -306,6 +306,15 @@
             border-color: rgba(16, 185, 129, 0.5);
             opacity: 0.92;
         }
+        @keyframes cardHandoffPulse {
+            0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.75); border-color: #38bdf8; transform: scale(1.015); }
+            60% { box-shadow: 0 0 22px 4px rgba(16, 185, 129, 0.45); border-color: #10b981; transform: scale(1); }
+            100% { box-shadow: none; }
+        }
+        .order-card.just-moved {
+            animation: cardHandoffPulse 2.4s ease-out 2;
+            border-color: #38bdf8;
+        }
         .card-top {
             display: flex;
             align-items: center;
@@ -1586,7 +1595,7 @@
             if (o.proposta_next) refs.push(`Prop. ${o.proposta_next}`);
 
             return `
-                <div class="order-card ${o.is_blocked ? 'blocked' : ''} ${o.is_completed ? 'completed-card' : ''}" onclick="openOrderDetail(${o.id})">
+                <div class="order-card ${o.is_blocked ? 'blocked' : ''} ${o.is_completed ? 'completed-card' : ''} ${STATE.justMovedOrderId === o.id ? 'just-moved' : ''}" onclick="openOrderDetail(${o.id})">
                     <div class="card-top">
                         <span class="card-code">${escapeHtml(o.card_code)}</span>
                         <span class="card-refs">${escapeHtml(refs.join(' • ') || 'Sem nº pedido')}</span>
@@ -2190,6 +2199,17 @@
             };
         }
 
+        function markJustMovedCard(orderId) {
+            STATE.justMovedOrderId = orderId || null;
+            clearTimeout(window._justMovedCardTimer);
+            if (orderId) {
+                window._justMovedCardTimer = setTimeout(() => {
+                    STATE.justMovedOrderId = null;
+                    renderKanban();
+                }, 4800);
+            }
+        }
+
         async function saveCurrentOrder(showFeedback = true) {
             if (!STATE.activeOrderId) return false;
             try {
@@ -2198,9 +2218,11 @@
                     method: 'PUT',
                     body: JSON.stringify(payload)
                 });
-                await loadBootstrap();
-                populateOrderDetailModal(res.order);
-                if (showFeedback) showToast('Alterações salvas com sucesso!');
+                if (showFeedback) {
+                    await loadBootstrap();
+                    populateOrderDetailModal(res.order);
+                    showToast('Alterações salvas com sucesso!');
+                }
                 return true;
             } catch (err) {
                 showToast(err.message, true);
@@ -2222,13 +2244,25 @@
                         simulated_role: simInfo.roleLabel
                     })
                 });
+
+                // Fecha o card imediatamente na passagem de bastão para o próximo setor abrir na sua coluna
+                const movedOrder = res.order || {};
+                closeModal('modal-order-detail');
+                STATE.activeOrderId = null;
+                markJustMovedCard(movedOrder.id);
                 await loadBootstrap();
-                if (res.order && res.order.is_completed) {
-                    closeModal('modal-order-detail');
-                    showToast('🏁 Start concluído! O pedido saiu da Coluna 5 e foi arquivado automaticamente em "🗄️ Histórico de Concluídos".');
+
+                if (movedOrder.is_completed) {
+                    showToast('🏁 Start concluído! Card fechado e arquivado automaticamente em "🗄️ Histórico de Concluídos".');
                 } else {
-                    populateOrderDetailModal(res.order);
-                    showToast(res.message || 'Etapa avançada com sucesso!');
+                    const nextStage = Number(movedOrder.stage) || 2;
+                    const handoffMessages = {
+                        2: `✅ Etapa 1 concluída! Card ${movedOrder.card_code || ''} enviado para a Coluna 2 (Back Office / Rafaela abrir).`,
+                        3: `🛡️ Validação Pré-NF aprovada! Card ${movedOrder.card_code || ''} enviado para a Coluna 3 (Faturamento / Fernanda abrir).`,
+                        4: `🧾 NF / DANFE liberada! Card ${movedOrder.card_code || ''} enviado para a Coluna 4 (Estoque / Márcio abrir).`,
+                        5: `🚚 Expedição confirmada! Card ${movedOrder.card_code || ''} enviado para a Coluna 5 (Pós-Venda / Patrícia & Raiane abrir).`
+                    };
+                    showToast(handoffMessages[nextStage] || res.message || 'Etapa concluída e enviada ao próximo setor!');
                 }
             } catch (err) {
                 showToast(err.message, true);
@@ -2455,9 +2489,11 @@
                         simulated_role: simInfo.roleLabel
                     })
                 });
+                closeModal('modal-order-detail');
+                STATE.activeOrderId = null;
+                markJustMovedCard(res.order ? res.order.id : null);
                 await loadBootstrap();
-                populateOrderDetailModal(res.order);
-                showToast('🚨 Divergência registrada! O pedido foi travado e devolvido para a Etapa 2 (Back Office / Comercial) corrigir no Next.');
+                showToast('🚨 Divergência registrada! Card fechado e devolvido para a Coluna 2 (Back Office / Comercial) corrigir no Next.');
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -2658,9 +2694,11 @@
                         simulated_role: simInfo.roleLabel
                     })
                 });
+                closeModal('modal-order-detail');
+                STATE.activeOrderId = null;
+                markJustMovedCard(res.order ? res.order.id : null);
                 await loadBootstrap();
-                populateOrderDetailModal(res.order);
-                showToast('Pedido devolvido para a etapa anterior com registro na linha do tempo.');
+                showToast(`↩️ Pedido devolvido para a Coluna ${order.stage - 1} com registro na linha do tempo.`);
             } catch (err) {
                 showToast(err.message, true);
             }
