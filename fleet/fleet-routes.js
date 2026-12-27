@@ -639,6 +639,8 @@ module.exports = function registerFleetModule({
             fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN yard_parked_since_at TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN gps_yard_arrival_at TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN forgotten_checkin_at TEXT", () => {});
+            fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN gps_distance_km REAL", () => {});
+            fleetDb.run("ALTER TABLE fleet_trips ADD COLUMN km_divergence_reason TEXT", () => {});
             fleetDb.run("ALTER TABLE fleet_vehicles ADD COLUMN tank_liters REAL DEFAULT 44", () => {});
             fleetDb.run("ALTER TABLE fleet_fuel_logs ADD COLUMN payment_method TEXT DEFAULT 'POSTO_CONVENIADO_NOTINHA'", () => {});
 
@@ -1348,6 +1350,20 @@ module.exports = function registerFleetModule({
                 }
             }
 
+            // Backfill automático de gps_distance_km nas viagens já encerradas que possuem telemetria 4G
+            const tripsMissingGpsKm = await fAll(
+                `SELECT id, vehicle_id, checkout_at, checkin_at
+                 FROM fleet_trips
+                 WHERE status = 'CLOSED' AND checkin_at IS NOT NULL AND gps_distance_km IS NULL
+                 ORDER BY id DESC LIMIT 120`
+            );
+            for (const tr of tripsMissingGpsKm) {
+                const g = await computeGpsPolylineDistance(tr.vehicle_id, tr.checkout_at, tr.checkin_at, tr.id);
+                if (g.pointsCount >= 2) {
+                    await fRun('UPDATE fleet_trips SET gps_distance_km = ? WHERE id = ?', [g.gpsKm, tr.id]);
+                }
+            }
+
             // Limpeza única e idempotente dos 2 registros de teste iniciais ("teste" — Pirassununga e Juiz de Fora)
             const cleanedFlag = await fGet("SELECT value FROM fleet_settings WHERE key = 'cleanup_gilson_tests_20261215'");
             if (!cleanedFlag) {
@@ -1640,6 +1656,85 @@ module.exports = function registerFleetModule({
             }
         }
         return { locked: false, lockHours };
+    }
+
+    // Calcula a distância real percorrida no trajeto 4G (soma poligonal Haversine filtrando deriva estacionária)
+    async function computeGpsPolylineDistance(vehicleId, fromIso, toIso, tripId = null) {
+        if (!vehicleId || !fromIso) return { gpsKm: 0, pointsCount: 0 };
+        const endIso = toIso || new Date().toISOString();
+        const pts = tripId
+            ? await fAll(
+                `SELECT recorded_at, lat, lng, speed_kmh
+                 FROM fleet_telemetry_points
+                 WHERE source LIKE 'TRACKER_%'
+                   AND (trip_id = ? OR (vehicle_id = ? AND recorded_at >= ? AND recorded_at <= ?))
+                 ORDER BY recorded_at ASC`,
+                [tripId, vehicleId, fromIso, endIso]
+            )
+            : await fAll(
+                `SELECT recorded_at, lat, lng, speed_kmh
+                 FROM fleet_telemetry_points
+                 WHERE vehicle_id = ? AND source LIKE 'TRACKER_%'
+                   AND recorded_at >= ? AND recorded_at <= ?
+                 ORDER BY recorded_at ASC`,
+                [vehicleId, fromIso, endIso]
+            );
+
+        let sumMeters = 0;
+        let prev = null;
+        for (const p of pts) {
+            if (prev) {
+                if (p.recorded_at === prev.recorded_at && p.lat === prev.lat && p.lng === prev.lng) continue;
+                const dist = haversineMeters(prev.lat, prev.lng, p.lat, p.lng);
+                if (dist !== null && dist >= 0) {
+                    const dtSec = Math.max(1, (new Date(p.recorded_at).getTime() - new Date(prev.recorded_at).getTime()) / 1000);
+                    const impliedKmh = (dist / dtSec) * 3.6;
+                    const moving = dist >= 12 || (Number(p.speed_kmh) || 0) >= 3 || (Number(prev.speed_kmh) || 0) >= 3;
+                    if (impliedKmh <= 220 && moving) {
+                        sumMeters += dist;
+                    }
+                }
+            }
+            prev = p;
+        }
+        return {
+            gpsKm: Math.round((sumMeters / 1000) * 10) / 10,
+            pointsCount: pts.length
+        };
+    }
+
+    // Avalia se o KM digitado pelo motorista diverge da rodagem real medida pelo rastreador 4G
+    function evaluateKmDivergenceAgainst4G({ startKm, typedEndKm, gpsKm, pointsCount }) {
+        const sKm = Number(startKm) || 0;
+        const eKm = Number(typedEndKm) || 0;
+        const typedDistKm = eKm - sKm;
+        const cleanGpsKm = Math.max(0, Math.round((Number(gpsKm) || 0) * 10) / 10);
+        const ptsCount = Number(pointsCount) || 0;
+        const has4gData = ptsCount >= 2 || cleanGpsKm >= 1.0;
+        const toleranceKm = Math.max(2.2, Math.round(cleanGpsKm * 0.18 * 10) / 10);
+        const diffKm = Math.round((typedDistKm - cleanGpsKm) * 10) / 10;
+        const absDiffKm = Math.round(Math.abs(diffKm) * 10) / 10;
+        const expectedEndKm = sKm + Math.round(cleanGpsKm);
+
+        const isExtremeTypo = typedDistKm > 2500;
+        const is4gDivergent = has4gData && (cleanGpsKm >= 1.5 || typedDistKm >= 4) && absDiffKm > toleranceKm;
+        const isDivergent = is4gDivergent || isExtremeTypo;
+
+        return {
+            isDivergent,
+            isExtremeTypo,
+            is4gDivergent,
+            has4gData,
+            startKm: sKm,
+            typedEndKm: eKm,
+            typedDistKm,
+            gpsKm: cleanGpsKm,
+            pointsCount: ptsCount,
+            toleranceKm,
+            diffKm,
+            absDiffKm,
+            expectedEndKm
+        };
     }
 
     // Recalcula auditoria automática "Orçado vs Rodado Real / Horário Real GPS 4G" e saldo de cupons
@@ -2819,6 +2914,48 @@ module.exports = function registerFleetModule({
                 error: `O KM informado (${kmNum.toLocaleString('pt-BR')} km) é menor que o último KM registrado deste veículo (${veh.current_km.toLocaleString('pt-BR')} km). Confira o painel.`
             });
         }
+
+        // Auditoria 4G na Retirada: barra erro grosseiro de dígito extra (ex: zero a mais) ou salto incompatível com o carro parado no pátio
+        if (veh.current_km > 0 && !prevForgottenTrip) {
+            const checkoutJumpKm = kmNum - veh.current_km;
+            if (checkoutJumpKm > 5000) {
+                cleanupUploadedFiles(req.files);
+                return res.status(400).json({
+                    error: `⚠️ Possível dígito a mais no KM Inicial! Você digitou ${kmNum.toLocaleString('pt-BR')} km, mas o último registro deste carro era ${veh.current_km.toLocaleString('pt-BR')} km (+${checkoutJumpKm.toLocaleString('pt-BR')} km). Confira os números no painel.`
+                });
+            }
+            const lastClosed = await fGet(
+                `SELECT checkin_at, distance_km, gps_distance_km FROM fleet_trips
+                 WHERE vehicle_id = ? AND status = 'CLOSED' AND checkin_at IS NOT NULL
+                 ORDER BY id DESC LIMIT 1`,
+                [veh.id]
+            );
+            const untrackedGps = lastClosed
+                ? await computeGpsPolylineDistance(veh.id, lastClosed.checkin_at, new Date().toISOString(), null)
+                : { gpsKm: 0, pointsCount: 0 };
+            const prevShortfall = (lastClosed && lastClosed.gps_distance_km > (lastClosed.distance_km || 0))
+                ? Math.max(0, lastClosed.gps_distance_km - (lastClosed.distance_km || 0))
+                : 0;
+            const allowedJump = Math.max(25, Math.round((untrackedGps.gpsKm + prevShortfall) * 1.35) + 12);
+            const confirmedCheckoutDiv = String(req.body.confirm_km_divergence || '') === '1';
+            if (checkoutJumpKm > allowedJump && !confirmedCheckoutDiv) {
+                cleanupUploadedFiles(req.files);
+                const expStart = veh.current_km + Math.round(untrackedGps.gpsKm);
+                return res.status(422).json({
+                    code: 'KM_DIVERGENCE_4G',
+                    error: `⚠️ Atenção ao KM Inicial! Você digitou ${kmNum.toLocaleString('pt-BR')} km (+${checkoutJumpKm.toLocaleString('pt-BR')} km acima do último fechamento de ${veh.current_km.toLocaleString('pt-BR')} km), mas o rastreador 4G registrou apenas ${untrackedGps.gpsKm.toFixed(1).replace('.', ',')} km desde a última entrega. Confira se não digitou um número errado!`,
+                    kmAudit: {
+                        mode: 'CHECKOUT',
+                        isDivergent: true,
+                        startKm: veh.current_km,
+                        typedEndKm: kmNum,
+                        typedDistKm: checkoutJumpKm,
+                        gpsKm: untrackedGps.gpsKm,
+                        expectedEndKm: expStart
+                    }
+                });
+            }
+        }
         if (!destination || !String(destination).trim()) {
             cleanupUploadedFiles(req.files);
             return res.status(400).json({ error: 'Informe o cliente e cidade / destino da viagem.' });
@@ -3094,6 +3231,32 @@ module.exports = function registerFleetModule({
         });
     }));
 
+    // 4B. Resumo em tempo real da quilometragem medida pelo Rastreador 4G na viagem ativa (para validação ao vivo no celular)
+    router.get('/trips/:id/gps-km-summary', authenticateFleet, asyncSafe(async (req, res) => {
+        const trip = await fGet('SELECT * FROM fleet_trips WHERE id = ?', [req.params.id]);
+        if (!trip) return res.status(404).json({ error: 'Viagem não encontrada.' });
+        const nowIso = trip.checkin_at || new Date().toISOString();
+        const gTotal = await computeGpsPolylineDistance(trip.vehicle_id, trip.checkout_at, nowIso, trip.id);
+        const evalSample = evaluateKmDivergenceAgainst4G({
+            startKm: trip.start_km,
+            typedEndKm: trip.start_km + Math.round(gTotal.gpsKm),
+            gpsKm: gTotal.gpsKm,
+            pointsCount: gTotal.pointsCount
+        });
+        res.json({
+            success: true,
+            trip_id: trip.id,
+            vehicle_id: trip.vehicle_id,
+            start_km: trip.start_km,
+            overnight_km: trip.overnight_km || null,
+            gps_distance_km: gTotal.gpsKm,
+            points_count: gTotal.pointsCount,
+            has_4g_data: evalSample.has4gData,
+            tolerance_km: evalSample.toleranceKm,
+            expected_end_km: evalSample.expectedEndKm
+        });
+    }));
+
     // 5. PERNOITE EM CASA (Chegada tarde da noite: foto do painel aceso + KM noturno + pino GPS)
     router.post('/trips/:id/overnight', authenticateFleet, fleetUpload.single('photo_overnight_panel'), asyncSafe(async (req, res) => {
         const disk = checkDiskSafetyBreaker();
@@ -3112,7 +3275,7 @@ module.exports = function registerFleetModule({
             return res.status(403).json({ error: 'Apenas o motorista responsável pela retirada ou um gestor pode registrar o pernoite.' });
         }
 
-        const { overnight_km, overnight_fuel_level, overnight_notes, lat, lng } = req.body;
+        const { overnight_km, overnight_fuel_level, overnight_notes, lat, lng, confirm_km_divergence, km_divergence_reason } = req.body;
         const kmNum = parseInt(overnight_km);
         if (isNaN(kmNum) || kmNum < trip.start_km) {
             cleanupUploadedFiles(req.file ? [req.file] : []);
@@ -3125,6 +3288,29 @@ module.exports = function registerFleetModule({
         }
 
         const now = new Date().toISOString();
+        const ovGps = await computeGpsPolylineDistance(trip.vehicle_id, trip.checkout_at, now, trip.id);
+        const ovEval = evaluateKmDivergenceAgainst4G({
+            startKm: trip.start_km,
+            typedEndKm: kmNum,
+            gpsKm: ovGps.gpsKm,
+            pointsCount: ovGps.pointsCount
+        });
+        if (ovEval.typedDistKm > 5000) {
+            cleanupUploadedFiles([req.file]);
+            return res.status(400).json({
+                error: `⚠️ Possível dígito a mais! Você digitou ${kmNum.toLocaleString('pt-BR')} km (+${ovEval.typedDistKm.toLocaleString('pt-BR')} km). Confira os números no painel.`
+            });
+        }
+        const ovConfirmed = String(confirm_km_divergence || '') === '1';
+        const ovReasonClean = String(km_divergence_reason || '').trim();
+        if (ovEval.isDivergent && (!ovConfirmed || ovReasonClean.length < 4)) {
+            cleanupUploadedFiles([req.file]);
+            return res.status(422).json({
+                code: 'KM_DIVERGENCE_4G',
+                error: `⚠️ Quilometragem de Pernoite divergente do Rastreador 4G! Você digitou ${kmNum.toLocaleString('pt-BR')} km (+${ovEval.typedDistKm.toLocaleString('pt-BR')} km), mas o rastreador 4G mediu ${ovEval.gpsKm.toFixed(1).replace('.', ',')} km reais percorridos (painel esperado próximo de ${ovEval.expectedEndKm.toLocaleString('pt-BR')} km). Confira o odômetro no painel e corrija o KM!`,
+                kmAudit: Object.assign({ mode: 'OVERNIGHT' }, ovEval)
+            });
+        }
         const photoUrl = `/uploads_frota/${req.file.filename}`;
         const parsedLat = lat && !isNaN(parseFloat(lat)) ? parseFloat(lat) : null;
         const parsedLng = lng && !isNaN(parseFloat(lng)) ? parseFloat(lng) : null;
@@ -3199,7 +3385,8 @@ module.exports = function registerFleetModule({
 
         const {
             end_km, end_fuel_level, end_cleanliness,
-            end_damage_reported, end_damage_notes, lat, lng
+            end_damage_reported, end_damage_notes, lat, lng,
+            confirm_km_divergence, km_divergence_reason
         } = req.body;
 
         const kmNum = parseInt(end_km);
@@ -3212,6 +3399,29 @@ module.exports = function registerFleetModule({
         }
 
         const now = new Date().toISOString();
+        const gpsAudit = await computeGpsPolylineDistance(trip.vehicle_id, trip.checkout_at, now, trip.id);
+        const kmEval = evaluateKmDivergenceAgainst4G({
+            startKm: trip.start_km,
+            typedEndKm: kmNum,
+            gpsKm: gpsAudit.gpsKm,
+            pointsCount: gpsAudit.pointsCount
+        });
+        if (kmEval.typedDistKm > 5000) {
+            cleanupUploadedFiles(req.files);
+            return res.status(400).json({
+                error: `⚠️ Possível dígito a mais no KM Final! Você digitou ${kmNum.toLocaleString('pt-BR')} km (+${kmEval.typedDistKm.toLocaleString('pt-BR')} km). Confira os números no painel do veículo.`
+            });
+        }
+        const confirmedDiv = String(confirm_km_divergence || '') === '1';
+        const divReasonClean = String(km_divergence_reason || '').trim();
+        if (kmEval.isDivergent && (!confirmedDiv || divReasonClean.length < 4)) {
+            cleanupUploadedFiles(req.files);
+            return res.status(422).json({
+                code: 'KM_DIVERGENCE_4G',
+                error: `⚠️ Quilometragem Final divergente do Trajeto Real 4G! Você digitou ${kmNum.toLocaleString('pt-BR')} km (+${kmEval.typedDistKm.toLocaleString('pt-BR')} km rodado), mas o rastreador 4G registrou ${kmEval.gpsKm.toFixed(1).replace('.', ',')} km reais percorridos nesta viagem (o painel deveria estar próximo de ${kmEval.expectedEndKm.toLocaleString('pt-BR')} km). Confira o odômetro no painel e corrija o KM Final!`,
+                kmAudit: Object.assign({ mode: 'CHECKIN' }, kmEval)
+            });
+        }
         const slotLabels = {
             photo_panel: 'Painel na Entrega / KM Final',
             photo_front: 'Frente + Lateral Esq. (Entrega)',
@@ -3251,6 +3461,8 @@ module.exports = function registerFleetModule({
                 checkin_at = ?,
                 end_km = ?,
                 distance_km = ?,
+                gps_distance_km = ?,
+                km_divergence_reason = ?,
                 overnight_to_yard_km = ?,
                 end_fuel_level = ?,
                 end_cleanliness = ?,
@@ -3262,12 +3474,32 @@ module.exports = function registerFleetModule({
                 has_damage = ?
              WHERE id = ?`,
             [
-                now, kmNum, distanceKm, overnightToYardKm,
+                now, kmNum, distanceKm,
+                kmEval.has4gData ? kmEval.gpsKm : null,
+                kmEval.isDivergent && divReasonClean ? divReasonClean : null,
+                overnightToYardKm,
                 isNaN(fuelLvl) ? 50 : fuelLvl, end_cleanliness || 'LIMPO',
                 endDamage, end_damage_notes ? String(end_damage_notes).trim() : null,
                 JSON.stringify(photos), parsedLat, parsedLng, totalHasDamage, trip.id
             ]
         );
+
+        if (kmEval.isDivergent) {
+            await fRun(
+                `INSERT INTO fleet_alerts (vehicle_id, trip_id, plate, alert_type, severity, title, description, driver_name, created_at)
+                 VALUES (?, ?, ?, 'KM_DIVERGENCE_4G', ?, ?, ?, ?, ?)`,
+                [
+                    trip.vehicle_id,
+                    trip.id,
+                    trip.plate,
+                    kmEval.absDiffKm >= 15 ? 'CRITICAL' : 'WARNING',
+                    `📡 Divergência KM Painel x 4G (${trip.plate}): Digitou +${distanceKm} km vs. ${kmEval.gpsKm.toFixed(1).replace('.', ',')} km no 4G`,
+                    `${trip.driver_name} encerrou a viagem p/ "${trip.destination}" informando ${trip.start_km.toLocaleString('pt-BR')} ➔ ${kmNum.toLocaleString('pt-BR')} km (+${distanceKm} km), mas o rastreador 4G mediu ${kmEval.gpsKm.toFixed(1).replace('.', ',')} km reais (esperado ~${kmEval.expectedEndKm.toLocaleString('pt-BR')} km). Justificativa do condutor: "${divReasonClean || 'Não informada'}".`,
+                    trip.driver_name,
+                    now
+                ]
+            );
+        }
 
         await fRun(
             `UPDATE fleet_vehicles SET

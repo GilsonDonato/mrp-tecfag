@@ -690,6 +690,7 @@
         let _quoteTimer = null;
         let pendingExpensePhotos = {}; // advanceId -> Blob
         let pendingReturnPixPhotos = {}; // advanceId -> Blob
+        let liveTripGpsSummary = null; // { trip_id, start_km, gps_distance_km, tolerance_km, expected_end_km, has_4g_data }
 
         const EXPENSE_CATEGORY_LABELS = {
             COMBUSTIVEL: '⛽ Combustível',
@@ -806,7 +807,11 @@
             }
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                throw new Error(data.error || 'Falha na comunicação com o servidor.');
+                const err = new Error(data.error || 'Falha na comunicação com o servidor.');
+                err.status = res.status;
+                err.code = data.code || null;
+                err.kmAudit = data.kmAudit || null;
+                throw err;
             }
             return data;
         }
@@ -1356,8 +1361,9 @@
 
                     <div class="form-group">
                         <label>KM Atual no Painel *</label>
-                        <input type="number" id="co-start-km" class="input" inputmode="numeric" value="${v.current_km > 0 ? v.current_km : ''}" min="${v.current_km || 0}" placeholder="Ex: 48250" required>
-                        <div class="hint">Último KM deste carro: ${(v.current_km || 0).toLocaleString('pt-BR')} km</div>
+                        <input type="number" id="co-start-km" class="input" inputmode="numeric" value="${v.current_km > 0 ? v.current_km : ''}" min="${v.current_km || 0}" placeholder="Ex: 48250" oninput="document.getElementById('co-km-divergence-box').style.display='none'" required>
+                        <div class="hint">Último KM deste carro: ${(v.current_km || 0).toLocaleString('pt-BR')} km — <strong>confira no painel antes de confirmar!</strong></div>
+                        <div id="co-km-divergence-box" style="display:none;margin-top:8px;"></div>
                     </div>
 
                     <div class="form-group">
@@ -1515,6 +1521,7 @@
                             <label>KM Final no Painel (Chegada na Tecfag) *</label>
                             <input type="number" id="ci-end-km" class="input" inputmode="numeric" min="${minReturnKm}" placeholder="Ex: ${minReturnKm + 45}" oninput="updateLiveDistance(${v.active_start_km || 0})" required>
                             <div class="hint" id="ci-live-dist-hint">KM na saída: ${(v.active_start_km || 0).toLocaleString('pt-BR')} km</div>
+                            <div id="ci-km-divergence-box" style="display:none;margin-top:9px;"></div>
                         </div>
 
                         <div class="form-group">
@@ -1581,7 +1588,9 @@
 
                         <div class="form-group">
                             <label>KM Atual ao Estacionar em Casa *</label>
-                            <input type="number" id="ov-km" class="input" inputmode="numeric" min="${v.active_start_km || 0}" placeholder="Ex: ${(v.active_start_km || 0) + 120}" required>
+                            <input type="number" id="ov-km" class="input" inputmode="numeric" min="${v.active_start_km || 0}" placeholder="Ex: ${(v.active_start_km || 0) + 120}" oninput="updateLiveOvernightDistance(${v.active_start_km || 0})" required>
+                            <div class="hint" id="ov-live-dist-hint">KM na saída: ${(v.active_start_km || 0).toLocaleString('pt-BR')} km</div>
+                            <div id="ov-km-divergence-box" style="display:none;margin-top:9px;"></div>
                         </div>
 
                         <div class="form-group">
@@ -1681,6 +1690,113 @@
                     ${subFormHtml}
                 </div>
             `;
+
+            if (v.current_trip_id && (activeSubMode === 'CHECKIN' || activeSubMode === 'OVERNIGHT')) {
+                fetchLiveTripGpsSummary(v.current_trip_id, v.active_start_km || 0);
+            }
+        }
+
+        async function fetchLiveTripGpsSummary(tripId, startKm) {
+            try {
+                const s = await apiFetch(`/api/fleet/trips/${tripId}/gps-km-summary`);
+                if (s && s.success) {
+                    liveTripGpsSummary = s;
+                    if (activeSubMode === 'CHECKIN') updateLiveDistance(startKm);
+                    else if (activeSubMode === 'OVERNIGHT') updateLiveOvernightDistance(startKm);
+                }
+            } catch (e) {}
+        }
+
+        function buildDivergenceAlertHtml(prefix, inputId, startKm, typedEndKm, gpsKm, expectedEndKm) {
+            const typedDist = typedEndKm - startKm;
+            const gpsFmt = Number(gpsKm || 0).toFixed(1).replace('.', ',');
+            return `
+                <div style="background:rgba(239,68,68,0.16);border:1.8px solid #ef4444;border-radius:11px;padding:12px;color:#fee2e2;font-size:0.78rem;line-height:1.48;box-shadow:0 0 18px rgba(239,68,68,0.2);">
+                    <div style="font-size:0.86rem;font-weight:900;color:#fca5a5;margin-bottom:5px;">
+                        🚨 Quilometragem Divergente do Rastreador 4G!
+                    </div>
+                    <div>• <strong>Você digitou:</strong> <code>${typedEndKm.toLocaleString('pt-BR')} km</code> (<strong>+${typedDist.toLocaleString('pt-BR')} km</strong> rodado)</div>
+                    <div>• <strong>Trajeto real medido pelo 4G:</strong> <strong style="color:#fde68a;">${gpsFmt} km</strong> (painel esperado próximo de <strong style="color:#6ee7b7;">${expectedEndKm.toLocaleString('pt-BR')} km</strong>)</div>
+                    <div style="margin-top:7px;color:#fecaca;font-weight:700;">
+                        👉 Confira novamente os números no odômetro do veículo e corrija o KM acima!
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px;">
+                        <button type="button" class="btn-sm" onclick="applyExpected4gKm('${inputId}', ${expectedEndKm}, ${startKm}, '${prefix}')" style="background:#10b981;color:#052e16;border:none;font-weight:900;padding:7px 11px;font-size:0.75rem;">
+                            📡 Usar KM do Rastreador 4G (${expectedEndKm.toLocaleString('pt-BR')} km)
+                        </button>
+                    </div>
+                    <details id="${prefix}-div-details" style="margin-top:9px;background:rgba(11,15,25,0.65);border:1px dashed rgba(248,113,113,0.45);border-radius:8px;padding:7px 9px;">
+                        <summary style="cursor:pointer;color:#fde68a;font-size:0.73rem;font-weight:800;">
+                            ⚠️ O painel físico do carro realmente marca ${typedEndKm.toLocaleString('pt-BR')} km? Justificar p/ Gestão
+                        </summary>
+                        <div style="margin-top:7px;">
+                            <input type="text" id="${prefix}-km-div-reason" class="input" placeholder="Ex: Visor LCD do painel apagado / Ajustando KM anterior" style="font-size:0.78rem;padding:8px 10px;">
+                            <div style="font-size:0.69rem;color:#cbd5e1;margin-top:4px;">Ao justificar e finalizar, um alerta de auditoria será enviado automaticamente para a Gestão de Frota.</div>
+                        </div>
+                    </details>
+                </div>
+            `;
+        }
+
+        function applyExpected4gKm(inputId, expectedKm, startKm, prefix) {
+            const inp = document.getElementById(inputId);
+            if (!inp) return;
+            inp.value = expectedKm;
+            if (prefix === 'ci') updateLiveDistance(startKm);
+            else if (prefix === 'ov') updateLiveOvernightDistance(startKm);
+        }
+
+        function evaluateLocal4gDivergence(startKm, val, boxId, hintEl, prefix, inputId) {
+            const box = document.getElementById(boxId);
+            if (isNaN(val) || val < startKm) {
+                if (hintEl) hintEl.textContent = `KM na saída: ${startKm.toLocaleString('pt-BR')} km`;
+                if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+                return;
+            }
+            const typedDist = val - startKm;
+            const s = (liveTripGpsSummary && selectedVehicle && liveTripGpsSummary.trip_id === selectedVehicle.current_trip_id)
+                ? liveTripGpsSummary
+                : null;
+
+            if (typedDist > 2500) {
+                if (hintEl) hintEl.innerHTML = `KM na saída: ${startKm.toLocaleString('pt-BR')} km • <strong style="color:#f87171;">⚠️ +${typedDist.toLocaleString('pt-BR')} km (verifique se há dígito a mais!)</strong>`;
+                return;
+            }
+
+            if (s && s.has_4g_data) {
+                const gpsKm = Number(s.gps_distance_km) || 0;
+                const tol = Math.max(2.2, Number(s.tolerance_km) || 2.2);
+                const absDiff = Math.abs(typedDist - gpsKm);
+                const expectedEnd = startKm + Math.round(gpsKm);
+                if ((gpsKm >= 1.5 || typedDist >= 4) && absDiff > tol) {
+                    if (hintEl) {
+                        hintEl.innerHTML = `KM na saída: ${startKm.toLocaleString('pt-BR')} km • <strong style="color:#f87171;">Digitado: +${typedDist.toLocaleString('pt-BR')} km (4G mediu ${gpsKm.toFixed(1).replace('.', ',')} km)</strong>`;
+                    }
+                    if (box) {
+                        const prevReason = document.getElementById(prefix + '-km-div-reason')?.value || '';
+                        const wasOpen = document.getElementById(prefix + '-div-details')?.open || false;
+                        box.innerHTML = buildDivergenceAlertHtml(prefix, inputId, startKm, val, gpsKm, expectedEnd);
+                        box.style.display = 'block';
+                        if (prevReason) {
+                            const rInp = document.getElementById(prefix + '-km-div-reason');
+                            const det = document.getElementById(prefix + '-div-details');
+                            if (rInp) rInp.value = prevReason;
+                            if (det && wasOpen) det.open = true;
+                        }
+                    }
+                    return;
+                }
+                if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+                if (hintEl) {
+                    hintEl.innerHTML = `KM na saída: ${startKm.toLocaleString('pt-BR')} km • <strong style="color:#34d399;">Trecho: +${typedDist.toLocaleString('pt-BR')} km ✅ (Confere c/ 4G: ${gpsKm.toFixed(1).replace('.', ',')} km)</strong>`;
+                }
+                return;
+            }
+
+            if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+            if (hintEl) {
+                hintEl.innerHTML = `KM na saída: ${startKm.toLocaleString('pt-BR')} km • <strong style="color:#34d399;">Trecho rodado: +${typedDist.toLocaleString('pt-BR')} km</strong>`;
+            }
         }
 
         function switchSubMode(mode) {
@@ -1692,12 +1808,13 @@
         function updateLiveDistance(startKm) {
             const val = parseInt(document.getElementById('ci-end-km')?.value);
             const hint = document.getElementById('ci-live-dist-hint');
-            if (!hint) return;
-            if (!isNaN(val) && val >= startKm) {
-                hint.innerHTML = `KM na saída: ${startKm.toLocaleString('pt-BR')} km • <strong style="color:#34d399;">Trecho rodado: +${(val - startKm).toLocaleString('pt-BR')} km</strong>`;
-            } else {
-                hint.textContent = `KM na saída: ${startKm.toLocaleString('pt-BR')} km`;
-            }
+            evaluateLocal4gDivergence(startKm, val, 'ci-km-divergence-box', hint, 'ci', 'ci-end-km');
+        }
+
+        function updateLiveOvernightDistance(startKm) {
+            const val = parseInt(document.getElementById('ov-km')?.value);
+            const hint = document.getElementById('ov-live-dist-hint');
+            evaluateLocal4gDivergence(startKm, val, 'ov-km-divergence-box', hint, 'ov', 'ov-km');
         }
 
         function selectFuelPill(prefix, val, btn) {
@@ -1871,6 +1988,9 @@
                 if (document.getElementById('co-takeover-flag')?.value === '1') {
                     fd.append('takeover_forgotten', '1');
                 }
+                if (document.getElementById('co-confirm-km-div')?.checked) {
+                    fd.append('confirm_km_divergence', '1');
+                }
                 if (gps.lat !== null) { fd.append('lat', gps.lat); fd.append('lng', gps.lng); }
 
                 ['photo_panel', 'photo_front', 'photo_rear', 'photo_interior'].forEach(slot => {
@@ -1883,6 +2003,24 @@
                 compressedPhotos = {};
                 await loadAppContext();
             } catch (err) {
+                if (err.code === 'KM_DIVERGENCE_4G' && err.kmAudit) {
+                    const box = document.getElementById('co-km-divergence-box');
+                    if (box) {
+                        const ka = err.kmAudit;
+                        box.style.display = 'block';
+                        box.innerHTML = `
+                            <div style="background:rgba(239,68,68,0.16);border:1.8px solid #ef4444;border-radius:11px;padding:12px;color:#fee2e2;font-size:0.78rem;line-height:1.48;">
+                                <div style="font-weight:900;color:#fca5a5;margin-bottom:4px;">🚨 Atenção ao KM Inicial Digitado!</div>
+                                <div>${escapeHtml(err.message)}</div>
+                                <label style="display:flex;align-items:center;gap:8px;margin-top:9px;background:rgba(11,15,25,0.65);padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:800;color:#fde68a;font-size:0.75rem;">
+                                    <input type="checkbox" id="co-confirm-km-div" style="width:17px;height:17px;">
+                                    Confirmo que conferi o painel do carro e ele realmente marca ${Number(ka.typedEndKm || 0).toLocaleString('pt-BR')} km
+                                </label>
+                            </div>
+                        `;
+                        document.getElementById('co-start-km')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                }
                 showToast(err.message, true);
                 btn.disabled = false;
                 btn.textContent = '🚀 Confirmar Retirada e Assumir Veículo';
@@ -1905,15 +2043,34 @@
                 fd.append('overnight_km', document.getElementById('ov-km').value);
                 fd.append('overnight_fuel_level', document.getElementById('ov-fuel-val').value);
                 fd.append('overnight_notes', document.getElementById('ov-notes').value.trim());
+                const ovReason = (document.getElementById('ov-km-div-reason')?.value || '').trim();
+                if (ovReason.length >= 4) {
+                    fd.append('confirm_km_divergence', '1');
+                    fd.append('km_divergence_reason', ovReason);
+                }
                 if (gps.lat !== null) { fd.append('lat', gps.lat); fd.append('lng', gps.lng); }
                 fd.append('photo_overnight_panel', compressedPhotos.photo_overnight_panel, 'overnight_panel.jpg');
 
                 const res = await apiFetch(`/api/fleet/trips/${selectedVehicle.current_trip_id}/overnight`, { method: 'POST', body: fd });
                 showToast(res.message);
                 compressedPhotos = {};
+                liveTripGpsSummary = null;
                 activeSubMode = 'CHECKIN';
                 await loadAppContext();
             } catch (err) {
+                if (err.code === 'KM_DIVERGENCE_4G' && err.kmAudit) {
+                    const ka = err.kmAudit;
+                    liveTripGpsSummary = {
+                        trip_id: selectedVehicle.current_trip_id,
+                        start_km: ka.startKm,
+                        gps_distance_km: ka.gpsKm,
+                        tolerance_km: ka.toleranceKm,
+                        expected_end_km: ka.expectedEndKm,
+                        has_4g_data: true
+                    };
+                    updateLiveOvernightDistance(ka.startKm);
+                    document.getElementById('ov-km')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
                 showToast(err.message, true);
                 btn.disabled = false;
                 btn.textContent = '🌙 Confirmar Veículo Estacionado em Pernoite';
@@ -1938,6 +2095,11 @@
                 fd.append('end_cleanliness', document.getElementById('ci-clean-val').value);
                 fd.append('end_damage_reported', document.getElementById('ci-has-damage').value);
                 fd.append('end_damage_notes', document.getElementById('ci-damage-notes').value);
+                const ciReason = (document.getElementById('ci-km-div-reason')?.value || '').trim();
+                if (ciReason.length >= 4) {
+                    fd.append('confirm_km_divergence', '1');
+                    fd.append('km_divergence_reason', ciReason);
+                }
                 if (gps.lat !== null) { fd.append('lat', gps.lat); fd.append('lng', gps.lng); }
 
                 ['photo_panel', 'photo_front', 'photo_rear', 'photo_interior'].forEach(slot => {
@@ -1947,12 +2109,26 @@
                 const res = await apiFetch(`/api/fleet/trips/${selectedVehicle.current_trip_id}/checkin`, { method: 'POST', body: fd });
                 showToast(res.message);
                 compressedPhotos = {};
+                liveTripGpsSummary = null;
                 selectedVehicle = null;
                 if (res.has_travel_advance) {
                     activeMainTab = 'CONTAS';
                 }
                 await loadAppContext();
             } catch (err) {
+                if (err.code === 'KM_DIVERGENCE_4G' && err.kmAudit) {
+                    const ka = err.kmAudit;
+                    liveTripGpsSummary = {
+                        trip_id: selectedVehicle.current_trip_id,
+                        start_km: ka.startKm,
+                        gps_distance_km: ka.gpsKm,
+                        tolerance_km: ka.toleranceKm,
+                        expected_end_km: ka.expectedEndKm,
+                        has_4g_data: true
+                    };
+                    updateLiveDistance(ka.startKm);
+                    document.getElementById('ci-end-km')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
                 showToast(err.message, true);
                 btn.disabled = false;
                 btn.textContent = '✅ Finalizar Viagem e Devolver ao Pátio';

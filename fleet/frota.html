@@ -2159,6 +2159,13 @@
                         </td>
                         <td>
                             <strong>${t.distance_km !== null && t.distance_km !== undefined ? `+${t.distance_km.toLocaleString('pt-BR')} km` : '-'}</strong><br>
+                            ${t.gps_distance_km !== null && t.gps_distance_km !== undefined ? (() => {
+                                const gKm = Number(t.gps_distance_km) || 0;
+                                const dKm = Number(t.distance_km) || 0;
+                                const tol = Math.max(2.2, gKm * 0.18);
+                                const isDiv = t.status === 'CLOSED' && (gKm >= 1.5 || dKm >= 4) && Math.abs(dKm - gKm) > tol;
+                                return `<span style="display:inline-block;margin:2px 0;font-size:0.71rem;font-weight:800;color:${isDiv ? '#fca5a5' : '#38bdf8'};background:${isDiv ? 'rgba(239,68,68,0.18)' : 'rgba(14,165,233,0.12)'};border:1px solid ${isDiv ? 'rgba(239,68,68,0.5)' : 'rgba(56,189,248,0.3)'};padding:1px 6px;border-radius:5px;" title="Quilometragem real medida pelo rastreador 4G">${isDiv ? '⚠️' : '📡'} 4G: ${gKm.toFixed(1).replace('.', ',')} km</span><br>`;
+                            })() : ''}
                             <span style="font-size:0.72rem;color:${(t.max_speed_kmh || 0) > 110 ? '#f87171' : 'var(--muted)'};">Máx: ${Math.round(t.max_speed_kmh || 0)} km/h</span>
                         </td>
                         <td>${dmgBadge}</td>
@@ -2231,7 +2238,11 @@
                         ${t.checkin_at ? `
                             <div style="font-size:0.8rem;line-height:1.55;color:#cbd5e1;">
                                 <div><strong>Data/Hora:</strong> ${fmtDt(t.checkin_at)}</div>
-                                <div><strong>KM Final:</strong> ${(t.end_km || 0).toLocaleString('pt-BR')} km (<strong>+${(t.distance_km || 0).toLocaleString('pt-BR')} km rodados</strong>)</div>
+                                <div><strong>KM Final (Digitado):</strong> ${(t.end_km || 0).toLocaleString('pt-BR')} km (<strong>+${(t.distance_km || 0).toLocaleString('pt-BR')} km rodados</strong>)</div>
+                                ${t.gps_distance_km !== null && t.gps_distance_km !== undefined ? `
+                                    <div><strong>Trajeto Real Rastreador 4G:</strong> <span style="color:#38bdf8;font-weight:800;">📡 ${Number(t.gps_distance_km).toFixed(1).replace('.', ',')} km</span> (KM esperado no painel: <strong>${((t.start_km || 0) + Math.round(Number(t.gps_distance_km) || 0)).toLocaleString('pt-BR')} km</strong>)</div>
+                                ` : ''}
+                                ${t.km_divergence_reason ? `<div style="color:#fbbf24;margin-top:2px;"><strong>⚠️ Justificativa de divergência de KM:</strong> "${t.km_divergence_reason}"</div>` : ''}
                                 <div><strong>Combustível na entrega:</strong> ${t.end_fuel_level}% • <strong>Limpeza:</strong> ${t.end_cleanliness || '-'}</div>
                                 <div><strong>Velocidade Máxima Registrada:</strong> ${Math.round(t.max_speed_kmh || 0)} km/h</div>
                                 ${t.end_damage_reported ? `<div style="color:#f87171;margin-top:4px;"><strong>🚨 Ocorrência na entrega:</strong> ${t.end_damage_notes || 'Sim'}</div>` : `<div style="color:#34d399;">✅ Entregue sem novas avarias apontadas</div>`}
@@ -2264,6 +2275,11 @@
                             <input type="text" id="adj-km-reason" class="input" placeholder="Ex: Faltou 1 dígito na digitação do odômetro">
                         </div>
                         <button type="button" class="btn btn-amber" onclick="saveTripKmAdjustment(${t.id}, '${t.status}')">💾 Recalcular KM</button>
+                        ${t.status === 'CLOSED' && t.gps_distance_km > 0 ? `
+                            <button type="button" class="btn" style="border-color:rgba(56,189,248,0.5);color:#7dd3fc;" onclick="document.getElementById('adj-end-km').value=${(t.start_km || 0) + Math.round(Number(t.gps_distance_km) || 0)};document.getElementById('adj-km-reason').value='Ajustado conforme trajeto real do rastreador 4G (${Number(t.gps_distance_km).toFixed(1).replace('.', ',')} km)';">
+                                📡 Usar KM do 4G (${((t.start_km || 0) + Math.round(Number(t.gps_distance_km) || 0)).toLocaleString('pt-BR')} km)
+                            </button>
+                        ` : ''}
                     </div>
                     ${t.manager_notes ? `<div style="margin-top:8px;font-size:0.73rem;color:var(--muted);">📝 Histórico de auditoria: ${t.manager_notes}</div>` : ''}
                 </div>
