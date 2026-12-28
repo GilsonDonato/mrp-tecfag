@@ -55,257 +55,36 @@ module.exports = function registerOrderChecklistTestModule({
         return cachedProducts;
     }
 
-    // Perfis de Checklist Técnico Obrigatório por Família de Máquina
-    const CHECKLIST_PROFILES = {
-        PNEUMATICA_ENVASE: {
-            id: 'PNEUMATICA_ENVASE',
-            label: '💨 Máquina Pneumática / Envasadora & Dosadora',
-            shortBadge: '💨 Pneumática / Envase',
-            color: '#38bdf8',
-            description: 'Equipamentos com atuadores/pistões pneumáticos (ex: linha DGF, DGF2, ABF, dosadoras pastosos/líquidos) que exigem rede de ar comprimido.',
-            items: [
-                {
-                    id: 'ar_comprimido',
-                    label: 'Infraestrutura de Ar Comprimido (Compressor no Cliente)',
-                    critical: true,
-                    type: 'select',
-                    help: 'Obrigatório para funcionamento do cilindro pneumático (mínimo típico: 6 a 8 bar / vazão compatível). Equipamento NÃO acompanha compressor.',
-                    options: [
-                        { value: '', label: 'Selecione a situação validada com o cliente...' },
-                        { value: 'POSSUI_COMPATIVEL', label: '✅ Cliente JÁ POSSUI compressor / linha de ar compatível (≥ 6 bar validado)', status: 'OK' },
-                        { value: 'VAI_ADQUIRIR_CIENTE', label: '✅ Cliente CIENTE por escrito — adquirirá compressor compatível antes da entrega', status: 'OK' },
-                        { value: 'NAO_POSSUI_BLOQUEAR', label: '❌ Cliente NÃO possui ar comprimido / Ainda não validado (TRAVAR PRÉ-NF)', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'tensao_eletrica',
-                    label: 'Tensão Elétrica no Local de Instalação',
-                    critical: true,
-                    type: 'select',
-                    help: 'Importante principalmente quando há funil com mixer/aquecimento ou painel eletrônico.',
-                    options: [
-                        { value: '', label: 'Selecione a tensão confirmada...' },
-                        { value: '220V_MONO', label: '✅ 220V Monofásico confirmado', status: 'OK' },
-                        { value: '110V_MONO', label: '✅ 110V / 127V Monofásico confirmado', status: 'OK' },
-                        { value: '100_PNEUMATICA', label: '✅ 100% Pneumática (não requer tomada elétrica)', status: 'OK' },
-                        { value: 'PENDENTE_TENSAO', label: '❌ Tensão ainda não confirmada com o cliente', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'produto_viscosidade',
-                    label: 'Produto Envasado, Viscosidade, Temperatura e Particulados (Sementes/Pedaços)',
-                    critical: true,
-                    type: 'text',
-                    placeholder: 'Ex: Molho de pimenta com sementes pequenas, envase a frio, faixa 200ml a 500ml (validado bico compatível).'
-                },
-                {
-                    id: 'modo_alimentacao_succao',
-                    label: 'Modo de Alimentação / Altura de Sucção',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Selecione o modo de abastecimento...' },
-                        { value: 'FUNIL_PADRAO', label: '✅ Abastecimento direto no funil superior padrão da máquina', status: 'OK' },
-                        { value: 'SUCCAO_VALIDADA', label: '✅ Sucção por mangueira / desnível (altura e viscosidade validadas tecnicamente)', status: 'OK' },
-                        { value: 'FUNIL_AQUECIDO_MIXER', label: '✅ Funil com Mixer / Aquecimento especificado no pedido', status: 'OK' },
-                        { value: 'SUCCAO_NAO_VALIDADA', label: '❌ Cliente pediu sucção especial ainda sem validação técnica', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'formalizacao_cliente',
-                    label: 'Formalização Escrita na Proposta / Conversa com o Cliente',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Confirme a formalização...' },
-                        { value: 'FORMALIZADO_OK', label: '✅ Requisitos técnicos constam na proposta aprovada / mensagem confirmada pelo cliente', status: 'OK' },
-                        { value: 'NAO_FORMALIZADO', label: '❌ Falta formalizar ciência por escrito com o cliente', status: 'BLOCKING' }
-                    ]
-                }
-            ]
-        },
-        ELETRICA_INDUSTRIAL_TERMICA: {
-            id: 'ELETRICA_INDUSTRIAL_TERMICA',
-            label: '⚡ Máquina Elétrica Industrial / Térmica (Túneis, Seladoras L, Empacotadoras)',
-            shortBadge: '⚡ Industrial / Térmica',
-            color: '#f59e0b',
-            description: 'Equipamentos de maior carga elétrica/térmica (Túneis de Encolhimento, Seladoras em L BF/FQL, Empacotadoras FZL, Indução).',
-            items: [
-                {
-                    id: 'rede_trifasica_tensao',
-                    label: 'Tensão e Fase da Rede Elétrica do Cliente',
-                    critical: true,
-                    type: 'select',
-                    help: 'Crítico: evitar envio de máquina 380V Trifásica para cliente 220V (ou vice-versa).',
-                    options: [
-                        { value: '', label: 'Selecione a rede confirmada...' },
-                        { value: '220V_TRIFASICO', label: '✅ 220V Trifásico confirmado com cliente/eletricista', status: 'OK' },
-                        { value: '380V_TRIFASICO', label: '✅ 380V Trifásico confirmado com cliente/eletricista', status: 'OK' },
-                        { value: '220V_MONOFASICO', label: '✅ 220V Monofásico confirmado (compatível com o modelo vendido)', status: 'OK' },
-                        { value: 'INCOMPATIVEL_OU_PENDENTE', label: '❌ Rede incompatível ou ainda não confirmada pelo cliente', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'potencia_disjuntor',
-                    label: 'Potência Instalada (kW), Disjuntor e Cabeamento Dedicado',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Selecione...' },
-                        { value: 'QUADRO_SUPORTA_OK', label: '✅ Cliente ciente da potência (kW/Amperagem) e possui quadro compatível', status: 'OK' },
-                        { value: 'QUADRO_PENDENTE', label: '❌ Cliente ainda não validou carga elétrica / disjuntor', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'ar_comprimido_aux',
-                    label: 'Necessidade de Ar Comprimido neste Modelo',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Selecione...' },
-                        { value: 'NAO_UTILIZA_AR', label: '✅ Este modelo é 100% elétrico/mecânico (não utiliza ar comprimido)', status: 'OK' },
-                        { value: 'USA_AR_E_CLIENTE_POSSUI', label: '✅ Modelo pneumático e cliente possui compressor compatível (≥ 6 bar)', status: 'OK' },
-                        { value: 'USA_AR_E_CLIENTE_NAO_TEM', label: '❌ Modelo exige ar comprimido e cliente NÃO possui compressor', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'dimensoes_embalagem_filme',
-                    label: 'Dimensões do Produto + Tipo/Largura de Filme (POF / PVC / PE / BOPP)',
-                    critical: true,
-                    type: 'text',
-                    placeholder: 'Ex: Caixa 240x160x80mm, filme POF 19 micras dobrado 400mm — validado na boca do túnel.'
-                },
-                {
-                    id: 'espaco_acesso_fisico',
-                    label: 'Espaço Físico, Portas de Acesso e Descarregamento',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Selecione...' },
-                        { value: 'ESPACO_VALIDADO', label: '✅ Dimensões da máquina e acesso/descarregamento conferidos com o cliente', status: 'OK' },
-                        { value: 'ESPACO_PENDENTE', label: '❌ Risco físico / Acesso ainda não conferido', status: 'BLOCKING' }
-                    ]
-                }
-            ]
-        },
-        AUTOMACAO_LINHA_PERSONNALITE: {
-            id: 'AUTOMACAO_LINHA_PERSONNALITE',
-            label: '🤖 Linha Automática / Personnalité / Encapsuladora / Rotuladora Auto',
-            shortBadge: '🤖 Automação / Personnalité',
-            color: '#a855f7',
-            description: 'Equipamentos industriais de alta precisão (Rotuladoras ARLB, Encapsuladoras Fusion/NJP, Formadoras, Linhas Integradas).',
-            items: [
-                {
-                    id: 'rede_eletrica_aterramento',
-                    label: 'Tensão Industrial, Trifásico e Aterramento Estabilizado',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Selecione...' },
-                        { value: 'REDE_220_TRI_ATERRADA', label: '✅ 220V Trifásico + Aterramento dedicado confirmados', status: 'OK' },
-                        { value: 'REDE_380_TRI_ATERRADA', label: '✅ 380V Trifásico + Aterramento dedicado confirmados', status: 'OK' },
-                        { value: 'REDE_220_MONO_ATERRADA', label: '✅ 220V Monofásico + Aterramento confirmados (compatível c/ máquina)', status: 'OK' },
-                        { value: 'REDE_PENDENTE', label: '❌ Infraestrutura elétrica/aterramento pendente de validação', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'ar_comprimido_tratado',
-                    label: 'Rede de Ar Comprimido Seco/Filtrado (Pressão bar & Vazão PCM)',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Selecione...' },
-                        { value: 'AR_TRATADO_OK', label: '✅ Compressor + secador/filtro com vazão compatível confirmados no cliente', status: 'OK' },
-                        { value: 'NAO_USA_AR', label: '✅ Equipamento não utiliza ar comprimido', status: 'OK' },
-                        { value: 'AR_INSUFICIENTE_OU_AUSENTE', label: '❌ Cliente sem compressor/vazão suficiente (TRAVAR PRÉ-NF)', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'amostras_fisicas',
-                    label: 'Amostras Físicas do Cliente (Frascos / Rótulos / Cápsulas / Embalagens)',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Selecione...' },
-                        { value: 'AMOSTRAS_APROVADAS', label: '✅ Amostras recebidas/testadas ou gabarito técnico 100% aprovado', status: 'OK' },
-                        { value: 'DISPENSA_TECNICA', label: '✅ Dispensado formalmente pela engenharia (produto padrão)', status: 'OK' },
-                        { value: 'AGUARDANDO_AMOSTRAS', label: '❌ Pendente envio/teste de amostras críticas antes de liberar', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'cadencia_aplicacao',
-                    label: 'Aplicação Exata, Formato da Embalagem e Cadência Acordada (un/min)',
-                    critical: true,
-                    type: 'text',
-                    placeholder: 'Ex: Frasco cilíndrico PET 250ml, rótulo BOPP autoadesivo envolvente, meta 45 frascos/min.'
-                },
-                {
-                    id: 'start_treinamento',
-                    label: 'Modalidade de Start-up Técnico e Treinamento Alinhada',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Selecione...' },
-                        { value: 'START_PRESENCIAL_ACORDADO', label: '✅ Start-up presencial previsto em proposta (custos/regras alinhados)', status: 'OK' },
-                        { value: 'START_REMOTO_VIDEO', label: '✅ Start-up assistido remoto por vídeo alinhado com o cliente', status: 'OK' },
-                        { value: 'START_NAO_ALINHADO', label: '❌ Expectativa de instalação/start não alinhada com o cliente', status: 'BLOCKING' }
-                    ]
-                }
-            ]
-        },
-        PADRAO_SEMIAUTOMATICA: {
-            id: 'PADRAO_SEMIAUTOMATICA',
-            label: '🔧 Semiautomática Elétrica Padrão (Seladoras Contínuas, Datadores, Vácuo, Caixas)',
-            shortBadge: '🔧 Semiautomática Padrão',
-            color: '#10b981',
-            description: 'Equipamentos elétricos semiautomáticos (FRD1000, Datadores MY380/HP, Seladoras a Vácuo DZ/VM, Fechadoras de Caixa FXJ).',
-            items: [
-                {
-                    id: 'tensao_padrao',
-                    label: 'Voltagem Confirmada para Separação Correta no Estoque',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Selecione a voltagem...' },
-                        { value: '220V', label: '✅ 220V Monofásico confirmado', status: 'OK' },
-                        { value: '110V', label: '✅ 110V / 127V Monofásico confirmado', status: 'OK' },
-                        { value: '220V_TRI', label: '✅ 220V Trifásico confirmado', status: 'OK' },
-                        { value: '380V_TRI', label: '✅ 380V Trifásico confirmado', status: 'OK' },
-                        { value: 'NAO_CONFIRMADO', label: '❌ Voltagem não confirmada com o cliente', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'ar_comprimido_check',
-                    label: 'Verificação Rápida: Este modelo exige Ar Comprimido?',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: 'NAO_EXIGE_AR', label: '✅ Não exige ar comprimido (100% elétrica)', status: 'OK' },
-                        { value: 'EXIGE_E_POSSUI', label: '✅ Exige ar comprimido e cliente confirmou possuir compressor', status: 'OK' },
-                        { value: 'EXIGE_E_NAO_POSSUI', label: '❌ Exige ar comprimido e cliente NÃO possui compressor', status: 'BLOCKING' }
-                    ]
-                },
-                {
-                    id: 'embalagem_aplicacao',
-                    label: 'Tipo/Medida da Embalagem e Produto do Cliente',
-                    critical: true,
-                    type: 'text',
-                    placeholder: 'Ex: Caixa de papelão 40x30x25cm até 18kg (1.000 caixas/dia), fita adesiva 48mm.'
-                },
-                {
-                    id: 'ciencia_insumos',
-                    label: 'Insumos / Consumíveis e Condições de Uso Orientados ao Cliente',
-                    critical: true,
-                    type: 'select',
-                    options: [
-                        { value: '', label: 'Selecione...' },
-                        { value: 'ORIENTADO_OK', label: '✅ Cliente orientado sobre insumos e operação padrão do equipamento', status: 'OK' },
-                        { value: 'PENDENTE_ORIENTACAO', label: '❌ Pendente orientar cliente sobre insumos/limitações', status: 'BLOCKING' }
-                    ]
-                }
-            ]
-        }
+    // =========================================================================
+    // CATÁLOGO OFICIAL DOS 65 CHECKLISTS DE PRÉ-VENDA TECFAG (29 CATEGORIAS — 100% SEM PAPEL)
+    // Extraídos diretamente dos formulários .docx oficiais (Checklists Ordenadas)
+    // =========================================================================
+    const OFFICIAL_CATALOG_PATH = path.join(__dirname, 'official-checklists-catalog.json');
+    const rawCatalogData = JSON.parse(fs.readFileSync(OFFICIAL_CATALOG_PATH, 'utf8'));
+    const OFFICIAL_TEMPLATES_LIST = Array.isArray(rawCatalogData.templates) ? rawCatalogData.templates : [];
+
+    const CHECKLIST_PROFILES = {};
+    for (const tpl of OFFICIAL_TEMPLATES_LIST) {
+        CHECKLIST_PROFILES[tpl.id] = tpl;
+    }
+
+    const OFFICIAL_CATEGORIES = [...new Set(OFFICIAL_TEMPLATES_LIST.map((t) => t.category))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    const DEFAULT_TEMPLATE_ID = 'TPL_SELADORAS_SELADORA_CONTINUA_FR_FRD_FRM_SCI_E_SF';
+    const LEGACY_PROFILE_ALIASES = {
+        PNEUMATICA_ENVASE: 'TPL_ENVASADORAS_ENVASADORA_SEMIAUTOMATICA_PARA_PRODUTOS_PASTOSOS_DGF',
+        ELETRICA_INDUSTRIAL_TERMICA: 'TPL_SELADORAS_SELADORA_EM_L_AUTOMATICA_COM_TUNEL_DE_ENCOLHIMENTO_ASS',
+        AUTOMACAO_LINHA_PERSONNALITE: 'TPL_ROTULADORAS_ROTULADORA_AUTOMATICA_COM_TUNEL_UV_SSL200_UBM',
+        PADRAO_SEMIAUTOMATICA: 'TPL_FECHADORAS_E_SELADORAS_DE_CAIXAS_SELADORA_FECHADORA_DE_CAIXAS_AS'
     };
+
+    function resolveOfficialProfileId(candidateId) {
+        if (candidateId && CHECKLIST_PROFILES[candidateId]) return candidateId;
+        if (candidateId && LEGACY_PROFILE_ALIASES[candidateId] && CHECKLIST_PROFILES[LEGACY_PROFILE_ALIASES[candidateId]]) {
+            return LEGACY_PROFILE_ALIASES[candidateId];
+        }
+        return CHECKLIST_PROFILES[DEFAULT_TEMPLATE_ID] ? DEFAULT_TEMPLATE_ID : OFFICIAL_TEMPLATES_LIST[0].id;
+    }
 
     const BLOCK_CATEGORIES = [
         { code: 'INFRA_AR_COMPRIMIDO', label: '💨 Falta de Ar Comprimido / Compressor no Cliente', color: '#ef4444', defaultOwner: 'Comercial + Gerência (Vinícius) + Pós-Venda' },
@@ -342,61 +121,134 @@ module.exports = function registerOrderChecklistTestModule({
         { name: 'Vinicius Vidotti (Gerente Comercial)', email: 'vendas9@tecfag.com.br', division: 'Gerência' }
     ];
 
-    function detectProfileFromProduct(sku, name, group) {
+    // Índice pré-ordenado dos códigos de modelo (do mais específico/longo para o mais curto) para matching instantâneo nos 65 templates
+    const SORTED_MODEL_TOKEN_INDEX = [];
+    for (const tpl of OFFICIAL_TEMPLATES_LIST) {
+        for (const rawTok of (tpl.modelTokens || [])) {
+            const cleanTok = String(rawTok || '').toUpperCase().trim();
+            const compactTok = cleanTok.replace(/[^A-Z0-9]/g, '');
+            if (compactTok.length >= 2) {
+                SORTED_MODEL_TOKEN_INDEX.push({
+                    templateId: tpl.id,
+                    rawTok: cleanTok,
+                    compactTok,
+                    len: compactTok.length
+                });
+            }
+        }
+    }
+    SORTED_MODEL_TOKEN_INDEX.sort((a, b) => b.len - a.len);
+
+    function normalizeSearchStem(str) {
+        return String(str || '')
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toUpperCase();
+    }
+
+    function detectProfileFromProduct(sku, name, group, vendorCode = '') {
         const s = String(sku || '').toUpperCase().trim();
-        const text = `${s} ${String(name || '')} ${String(group || '')}`.toUpperCase();
+        const rawText = `${s} ${String(vendorCode || '')} ${String(name || '')} ${String(group || '')}`;
+        const text = normalizeSearchStem(rawText);
 
         const isSparePart = s.startsWith('PAAC') || s.startsWith('PAPC') ||
             /(FITA TEFLON|CINTO TEFLON|RESISTENCIA|CORREIA DENTADA|ACRILICO|MOLA DO|MANIPULO|CARCACA|AMORTECEDOR)/.test(text);
 
-        let profileId = 'PADRAO_SEMIAUTOMATICA';
-        if (/(DGF|ENVASAD|ENV\.\s*SEMI|DOSAD|PISTAO|PNEUMAT|\bABF|ENCHIMENTO DE LIQUID|PASTOS)/.test(text)) {
-            profileId = 'PNEUMATICA_ENVASE';
-        } else if (/(ENCAPSUL|FUSION|NJP|ROTULAD|ARLB|ACLB|LINHA AUTOMATICA|ENCARTUCH|BZH|PALET|ROBO|PERSONNALIT)/.test(text)) {
-            profileId = 'AUTOMACAO_LINHA_PERSONNALITE';
-        } else if (/(TUNEL|ECOLHIMENTO|ENCOLHIMENTO|BF650|BF850|FQL|EMPACOTAD|EMP\.\s*AUTOM|FZL|INDUCAO|FL2000|TERMOFORM)/.test(text)) {
-            profileId = 'ELETRICA_INDUSTRIAL_TERMICA';
+        // 1) Match exato de código/prefixo de modelo (ex: MY-380, DGF500 -> DGF, BF650 -> BF, FXJ6050 -> FXJ, FRD1000 -> FRD, FQL450A)
+        const words = text.split(/[^A-Z0-9]+/).filter(Boolean);
+        let matchedId = '';
+
+        for (const entry of SORTED_MODEL_TOKEN_INDEX) {
+            const tok = entry.compactTok;
+            if (tok.length >= 4) {
+                if (words.some((w) => w === tok || w.startsWith(tok)) || text.replace(/[^A-Z0-9]/g, '').includes(tok)) {
+                    matchedId = entry.templateId;
+                    break;
+                }
+            } else {
+                // Tokens curtos de 2-3 letras (BF, FL, DZ, SW, FXJ, DGF, FRD): exige início de código de modelo seguido de dígito ou palavra exata
+                const prefixDigitRe = new RegExp(`\\b${tok}[-\\s]?\\d`, 'i');
+                if (words.includes(tok) || prefixDigitRe.test(text)) {
+                    matchedId = entry.templateId;
+                    break;
+                }
+            }
         }
 
+        // 2) Fallback semântico por palavras-chave contra os títulos dos 65 formulários oficiais
+        if (!matchedId) {
+            const stopWords = new Set(['PARA', 'COM', 'SEM', 'POR', 'DOS', 'DAS', 'TIPO', 'ACO', 'INOX']);
+            const queryTokens = words.filter((w) => w.length >= 4 && !stopWords.has(w));
+            let bestScore = 0;
+            for (const tpl of OFFICIAL_TEMPLATES_LIST) {
+                const tplHay = normalizeSearchStem(`${tpl.category} ${tpl.subCategory} ${tpl.fileTitle} ${tpl.docTitle}`);
+                let score = 0;
+                for (const qt of queryTokens) {
+                    const stem = qt.slice(0, Math.min(qt.length, 6));
+                    if (tplHay.includes(qt)) score += 3;
+                    else if (stem.length >= 5 && tplHay.includes(stem)) score += 2;
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    matchedId = tpl.id;
+                }
+            }
+        }
+
+        const profileId = resolveOfficialProfileId(matchedId || DEFAULT_TEMPLATE_ID);
         return {
             profileId,
             isSparePart,
-            eligibilityTag: isSparePart ? 'ISENTO_PECA_INSUMO' : 'ELEGIVEL_CHECKLIST_5_ETAPAS'
+            eligibilityTag: isSparePart ? 'ISENTO_PECA_INSUMO' : 'ELEGIVEL_CHECKLIST_65_OFICIAIS'
         };
     }
 
-    function evaluateChecklistHealth(profileId, checklistAnswers) {
-        const profile = CHECKLIST_PROFILES[profileId] || CHECKLIST_PROFILES.PADRAO_SEMIAUTOMATICA;
+    function normalizeAnswerString(val) {
+        if (Array.isArray(val)) {
+            return val.map((x) => String(x || '').trim()).filter(Boolean).join(', ');
+        }
+        return String(val == null ? '' : val).trim();
+    }
+
+    function evaluateChecklistHealth(profileId, checklistAnswers, isRepeatPurchase = false) {
+        const resolvedId = resolveOfficialProfileId(profileId);
+        const profile = CHECKLIST_PROFILES[resolvedId];
         const answers = (checklistAnswers && typeof checklistAnswers === 'object') ? checklistAnswers : {};
+        const repeatMode = !!isRepeatPurchase;
 
         let totalMandatory = 0;
         let answeredOk = 0;
         let blockingItems = [];
         let missingItems = [];
 
-        for (const item of profile.items) {
-            if (!item.critical) continue;
-            totalMandatory++;
-            const val = String(answers[item.id] || '').trim();
-            if (!val) {
-                missingItems.push(item.label);
-                continue;
-            }
-            if (item.type === 'select' && Array.isArray(item.options)) {
-                const opt = item.options.find((o) => o.value === val);
-                if (!opt || !opt.value) {
-                    missingItems.push(item.label);
-                } else if (opt.status === 'BLOCKING') {
-                    blockingItems.push({ id: item.id, label: item.label, answerLabel: opt.label });
-                } else {
-                    answeredOk++;
+        const sections = Array.isArray(profile.sections) ? profile.sections : [];
+        for (const sec of sections) {
+            for (const field of (sec.fields || [])) {
+                const isMandatoryNow = repeatMode ? !!field.alwaysRequiredOnRepeat : !!field.required;
+                const rawAns = answers[field.id];
+                const strVal = normalizeAnswerString(rawAns);
+                const valNorm = normalizeSearchStem(strVal);
+
+                // Verifica trava crítica de incompatibilidade (ex: AR COMPRIMIDO DISPONÍVEL? = Não) mesmo se estiver preenchido!
+                if (field.blocksOnNo && (valNorm === 'NAO' || /^NAO\b/.test(valNorm))) {
+                    if (isMandatoryNow) totalMandatory++;
+                    blockingItems.push({
+                        id: field.id,
+                        label: field.label,
+                        sectionTitle: sec.title,
+                        answerLabel: 'Não possui Ar Comprimido disponível (Exige compressor p/ liberar NF)'
+                    });
+                    continue;
                 }
-            } else {
-                if (val.length < 3) {
-                    missingItems.push(item.label);
-                } else {
-                    answeredOk++;
+
+                if (!isMandatoryNow) continue;
+                totalMandatory++;
+
+                if (!strVal) {
+                    missingItems.push(field.label);
+                    continue;
                 }
+
+                answeredOk++;
             }
         }
 
@@ -409,12 +261,63 @@ module.exports = function registerOrderChecklistTestModule({
 
         return {
             status,
+            isRepeatPurchase: repeatMode,
             totalMandatory,
             answeredOk,
             blockingItems,
             missingItems,
             percent: totalMandatory > 0 ? Math.round((answeredOk / totalMandatory) * 100) : 100
         };
+    }
+
+    // Gerador auxiliar de preenchimento realista para os cards de demonstração usando os campos reais dos 65 templates
+    function buildDemoAnswersForOfficialTemplate(profileId, customOverridesByLabelRegex = []) {
+        const tpl = CHECKLIST_PROFILES[resolveOfficialProfileId(profileId)];
+        const ans = {};
+        if (!tpl || !Array.isArray(tpl.sections)) return ans;
+
+        for (const sec of tpl.sections) {
+            for (const f of (sec.fields || [])) {
+                let matchedCustom = false;
+                for (const rule of customOverridesByLabelRegex) {
+                    if (rule.re.test(f.label)) {
+                        ans[f.id] = rule.value;
+                        matchedCustom = true;
+                        break;
+                    }
+                }
+                if (matchedCustom) continue;
+
+                if (f.type === 'choice' && Array.isArray(f.options) && f.options.length > 0) {
+                    // Por padrão escolhe a opção positiva ("Sim" quando for Ar Comprimido, ou primeira opção válida)
+                    if (f.blocksOnNo) {
+                        ans[f.id] = f.options.find((o) => /^sim$/i.test(o)) || f.options[0];
+                    } else if (/AQUECIMENTO|ESPUMA|LIMITA[ÇC][ÃA]O|NR12|DIFERENTES/i.test(f.label)) {
+                        ans[f.id] = f.options.find((o) => /^n[ãa]o$/i.test(o)) || f.options[0];
+                    } else {
+                        ans[f.id] = f.options[0];
+                    }
+                } else if (f.type === 'multichoice' && Array.isArray(f.options) && f.options.length > 0) {
+                    if (/INTEGRA[ÇC][ÃA]O/i.test(f.label)) {
+                        const indep = f.options.find((o) => /n[ãa]o|independente/i.test(o));
+                        ans[f.id] = [indep || f.options[0]];
+                    } else {
+                        ans[f.id] = [f.options[0]];
+                    }
+                } else if (f.required || f.alwaysRequiredOnRepeat) {
+                    if (/TENS[ÃA]O|VOLTAGEM/i.test(f.label)) ans[f.id] = '220V Monofásico';
+                    else if (/DIMENS/i.test(f.label)) ans[f.id] = '220 x 140 x 85 mm (padrão validado)';
+                    else if (/TOLER[ÂA]NCIA/i.test(f.label)) ans[f.id] = '± 2%';
+                    else if (/TEMPO\s+DE\s+TRABALHO/i.test(f.label)) ans[f.id] = '8 horas/dia';
+                    else if (/PRODU[ÇC][ÃA]O\s+DI[ÁA]RIA/i.test(f.label)) ans[f.id] = '2.500 unidades/dia';
+                    else if (/PRODUTIVIDADE|RITMO/i.test(f.label)) ans[f.id] = '35 unidades/min';
+                    else if (/QUANTIDADE\s+M[ÍI]NIMA/i.test(f.label)) ans[f.id] = '100';
+                    else if (/QUANTIDADE\s+M[ÁA]XIMA/i.test(f.label)) ans[f.id] = '500';
+                    else ans[f.id] = 'Validado conforme proposta comercial';
+                }
+            }
+        }
+        return ans;
     }
 
     // Conexão SQLite Isolada
@@ -462,7 +365,8 @@ module.exports = function registerOrderChecklistTestModule({
                 machine_sku TEXT DEFAULT '',
                 machine_name TEXT NOT NULL,
                 machine_qty INTEGER DEFAULT 1,
-                checklist_profile TEXT NOT NULL DEFAULT 'PNEUMATICA_ENVASE',
+                checklist_profile TEXT NOT NULL DEFAULT 'TPL_ENVASADORAS_ENVASADORA_SEMIAUTOMATICA_PARA_PRODUTOS_PASTOSOS_DGF',
+                is_repeat_purchase INTEGER NOT NULL DEFAULT 0,
                 checklist_json TEXT NOT NULL DEFAULT '{}',
                 checklist_notes TEXT DEFAULT '',
                 stage INTEGER NOT NULL DEFAULT 1,
@@ -531,7 +435,8 @@ module.exports = function registerOrderChecklistTestModule({
                 `ALTER TABLE checklist_test_orders ADD COLUMN sales_order_extracted_json TEXT DEFAULT '{}'`,
                 `ALTER TABLE checklist_test_orders ADD COLUMN mirror_audit_json TEXT DEFAULT '{}'`,
                 `ALTER TABLE checklist_test_orders ADD COLUMN mirror_override_justification TEXT DEFAULT ''`,
-                `ALTER TABLE checklist_test_orders ADD COLUMN completed_at TEXT DEFAULT ''`
+                `ALTER TABLE checklist_test_orders ADD COLUMN completed_at TEXT DEFAULT ''`,
+                `ALTER TABLE checklist_test_orders ADD COLUMN is_repeat_purchase INTEGER NOT NULL DEFAULT 0`
             ];
             for (const sql of alterCols) {
                 try { await dbRun(sql); } catch (e) {}
@@ -589,32 +494,150 @@ module.exports = function registerOrderChecklistTestModule({
                     [new Date().toISOString()]
                 );
             }
+
+            // Migração idempotente para os 65 Formulários Oficiais Digitais (atualiza os cards demo e adiciona o caso real Top-Print / MY-380 enviado pela Patrícia)
+            const mig65Flag = await dbGet(`SELECT setting_value FROM checklist_pilot_settings WHERE setting_key = 'migrated_65_official_templates_v1'`);
+            if (!mig65Flag) {
+                await upgradeExistingDemoCardsToOfficial65();
+                await dbRun(
+                    `INSERT OR REPLACE INTO checklist_pilot_settings (setting_key, setting_value, updated_at) VALUES ('migrated_65_official_templates_v1', '1', ?)`,
+                    [new Date().toISOString()]
+                );
+            }
         } catch (err) {
             console.error('[CHECKLIST TESTE DB] Erro ao inicializar tabelas:', err.message);
         }
+    }
+
+    async function seedTopPrintMy380Card() {
+        const now = new Date();
+        const iso = (offsetHours) => new Date(now.getTime() + offsetHours * 3600 * 1000).toISOString();
+        const tplMy380 = 'TPL_DATADORAS_DATADOR_AUTOMATICO_CONTINUO_MY_380';
+        const my380Checklist = {
+            s3_cor_da_impressao_1: 'Preta',
+            s5_operacao_prevista_1: 'Independente',
+            s6_amostras_para_teste_1: 'Não',
+            s6_tem_modelo_de_impressao_2: 'Não',
+            s7_tensao_disponivel_na_rede_1: '220V',
+            s7_rede_eletrica_2: 'Monofásica',
+            s8_seguranca_exigida_nr12_1: 'Não',
+            s8_acesso_facilitado_para_manutencao_2: 'Sim',
+            s8_suporte_necessario_3: ['Dispensa (Cliente já opera)'],
+            s8_observacoes_4: 'Recompra: cliente já opera o mesmo equipamento MY-380 na planta.'
+        };
+        const my380Timeline = [
+            {
+                at: iso(-3),
+                actor: 'Beatriz Ribeiro',
+                role: 'Comercial',
+                type: 'CREATED',
+                text: 'Checklist Oficial Digital "Datador Automático Contínuo (MY-380)" preenchido 100% sem papel com modo 🔄 Recompra ativo (Tensão 220V Monofásica, NR12 e Suporte confirmados).'
+            }
+        ];
+
+        await dbRun(`DELETE FROM checklist_test_orders WHERE proposta_next = '0026025' AND client_name LIKE 'TOP-PRINT%'`);
+        const code = await generateNextCardCode();
+        await dbRun(`INSERT INTO checklist_test_orders (
+            card_code, erp_order_number, proposta_next, client_name, client_cnpj,
+            client_contact_name, client_contact_phone, client_city_uf,
+            seller_name, seller_email, order_value_brl, payment_terms,
+            machine_sku, machine_name, machine_qty, checklist_profile, is_repeat_purchase, checklist_json, checklist_notes,
+            stage, is_completed, is_blocked,
+            timeline_json, is_demo, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 1, 0, 0, ?, 1, ?, ?)`, [
+            code,
+            '',
+            '0026025',
+            'TOP-PRINT DATADORES LTDA',
+            '28.450.190/0001-84',
+            'Depto. Compras Top-Print',
+            '(11) 99120-4500',
+            'São Paulo / SP',
+            'Beatriz Ribeiro',
+            'vendas7@tecfag.com.br',
+            5490.00,
+            'Boleto 28 dias',
+            'PAMQIPSA002',
+            'Datador Automático Contínuo Tinta Sólida - MY-380',
+            1,
+            tplMy380,
+            JSON.stringify(my380Checklist),
+            'Exemplo real enviado pela Patrícia convertido para 100% digital sem papel (com Modo Recompra inteligente).',
+            JSON.stringify(my380Timeline),
+            iso(-3),
+            iso(-1)
+        ]);
+    }
+
+    async function upgradeExistingDemoCardsToOfficial65() {
+        const tplDgf = 'TPL_ENVASADORAS_ENVASADORA_SEMIAUTOMATICA_PARA_PRODUTOS_PASTOSOS_DGF';
+        const tplBf = 'TPL_SELADORAS_SELADORA_EM_L_AUTOMATICA_COM_TUNEL_DE_ENCOLHIMENTO_ASS';
+        const tplFxj = 'TPL_FECHADORAS_E_SELADORAS_DE_CAIXAS_SELADORA_FECHADORA_DE_CAIXAS_AS';
+        const tplFrd = 'TPL_SELADORAS_SELADORA_CONTINUA_FR_FRD_FRM_SCI_E_SF';
+
+        const rows = await dbAll(`SELECT id, card_code, stage, is_blocked, checklist_profile, machine_sku, machine_name FROM checklist_test_orders`);
+        for (const r of rows) {
+            if (r.card_code === 'CHK-PILOTO-001') {
+                const ans1 = buildDemoAnswersForOfficialTemplate(tplDgf, [
+                    { re: /NOME\s*\/\s*TIPO\s+DE\s+PRODUTO/i, value: 'Molho de pimenta artesanal com sementes e condimentos' },
+                    { re: /CARACTER[ÍI]STICA/i, value: ['Viscoso', 'Com partículas'] },
+                    { re: /PART[ÍI]CULAS\s+S[ÓO]LIDAS/i, value: 'Sim' },
+                    { re: /AR\s+COMPRIMIDO\s+DISPON[ÍI]VEL/i, value: r.stage >= 3 ? 'Sim' : 'Não' },
+                    { re: /TENS[ÃA]O/i, value: '220V Monofásico' }
+                ]);
+                await dbRun(`UPDATE checklist_test_orders SET checklist_profile = ?, checklist_json = ? WHERE id = ?`, [tplDgf, JSON.stringify(ans1), r.id]);
+            } else if (r.card_code === 'CHK-PILOTO-002') {
+                const ans2 = buildDemoAnswersForOfficialTemplate(tplBf, [
+                    { re: /NOME\s*\/\s*TIPO\s+DE\s+PRODUTO/i, value: 'Frascos químicos em bandeja coletiva 320x220x160mm' },
+                    { re: /TENS[ÃA]O/i, value: '380V Trifásico' },
+                    { re: /AR\s+COMPRIMIDO\s+DISPON[ÍI]VEL/i, value: 'Sim' },
+                    { re: /PRESS[ÃA]O/i, value: '8 bar estabilizado' }
+                ]);
+                await dbRun(`UPDATE checklist_test_orders SET checklist_profile = ?, checklist_json = ? WHERE id = ?`, [tplBf, JSON.stringify(ans2), r.id]);
+            } else if (r.card_code === 'CHK-PILOTO-003') {
+                const ans3 = buildDemoAnswersForOfficialTemplate(tplFxj, [
+                    { re: /TENS[ÃA]O/i, value: '220V Monofásico' }
+                ]);
+                await dbRun(`UPDATE checklist_test_orders SET checklist_profile = ?, checklist_json = ? WHERE id = ?`, [tplFxj, JSON.stringify(ans3), r.id]);
+            } else if (r.card_code === 'CHK-PILOTO-004') {
+                const ans4 = buildDemoAnswersForOfficialTemplate(tplFrd, [
+                    { re: /TENS[ÃA]O/i, value: '220V Monofásico' }
+                ]);
+                await dbRun(`UPDATE checklist_test_orders SET checklist_profile = ?, checklist_json = ? WHERE id = ?`, [tplFrd, JSON.stringify(ans4), r.id]);
+            } else if (!CHECKLIST_PROFILES[r.checklist_profile]) {
+                const det = detectProfileFromProduct(r.machine_sku, r.machine_name, '');
+                const autoAns = buildDemoAnswersForOfficialTemplate(det.profileId);
+                await dbRun(`UPDATE checklist_test_orders SET checklist_profile = ?, checklist_json = ? WHERE id = ?`, [det.profileId, JSON.stringify(autoAns), r.id]);
+            }
+        }
+        await seedTopPrintMy380Card();
     }
 
     async function seedDemoScenarios() {
         const now = new Date();
         const iso = (offsetHours) => new Date(now.getTime() + offsetHours * 3600 * 1000).toISOString();
 
+        const tplDgf = 'TPL_ENVASADORAS_ENVASADORA_SEMIAUTOMATICA_PARA_PRODUTOS_PASTOSOS_DGF';
+        const tplBf = 'TPL_SELADORAS_SELADORA_EM_L_AUTOMATICA_COM_TUNEL_DE_ENCOLHIMENTO_ASS';
+        const tplFxj = 'TPL_FECHADORAS_E_SELADORAS_DE_CAIXAS_SELADORA_FECHADORA_DE_CAIXAS_AS';
+
         await dbRun(`DELETE FROM checklist_test_orders WHERE is_demo = 1 OR card_code IN ('CHK-PILOTO-001', 'CHK-PILOTO-002', 'CHK-PILOTO-003', 'CHK-PILOTO-004')`);
 
-        // CENÁRIO 1: O caso real simulado da D FAZENDA ALIMENTOS (DGF 500) — Retido ANTES da NF na Etapa 2!
-        const demo1Checklist = {
-            ar_comprimido: 'NAO_POSSUI_BLOQUEAR',
-            tensao_eletrica: '220V_MONO',
-            produto_viscosidade: 'Molho de pimenta com sementes e condimentos (envase 200ml a 500ml)',
-            modo_alimentacao_succao: 'SUCCAO_VALIDADA',
-            formalizacao_cliente: 'NAO_FORMALIZADO'
-        };
+        // CENÁRIO 1: Caso real simulado da D FAZENDA ALIMENTOS (DGF 500) — Formulário Oficial "Envasadora Pastosos (DGF e DGF2)" retido na Etapa 2 por Ar Comprimido = Não!
+        const demo1Checklist = buildDemoAnswersForOfficialTemplate(tplDgf, [
+            { re: /NOME\s*\/\s*TIPO\s+DE\s+PRODUTO/i, value: 'Molho de pimenta artesanal com sementes e condimentos' },
+            { re: /CARACTER[ÍI]STICA/i, value: ['Viscoso', 'Com partículas'] },
+            { re: /PART[ÍI]CULAS\s+S[ÓO]LIDAS/i, value: 'Sim' },
+            { re: /AR\s+COMPRIMIDO\s+DISPON[ÍI]VEL/i, value: 'Não' },
+            { re: /TENS[ÃA]O/i, value: '220V Monofásico' }
+        ]);
         const demo1Timeline = [
             {
                 at: iso(-28),
                 actor: 'Denise Gomes',
                 role: 'Comercial',
                 type: 'CREATED',
-                text: 'Pedido 0088871 enviado para passagem de bastão (Envasadora Semiautomática DGF 500 — PAMQLQAU003).'
+                text: 'Pedido 0088871 enviado para passagem de bastão com o Checklist Oficial Digital "Envasadora Semiautomática para Produtos Pastosos (DGF e DGF2)".'
             },
             {
                 at: iso(-24),
@@ -622,7 +645,7 @@ module.exports = function registerOrderChecklistTestModule({
                 role: 'Back Office',
                 type: 'BLOCKED',
                 category: '💨 Falta de Ar Comprimido / Compressor no Cliente',
-                text: 'TRAVA PRÉ-NF ACIONADA: Equipamento DGF 500 é pneumático (exige compressor mín. 6 bar) e requisito de ar comprimido não foi confirmado com o cliente. Faturamento suspenso preventivamente. Acionados: Vendedor + Vinícius Vidotti (Gerência Comercial) + Pós-Venda.'
+                text: 'TRAVA PRÉ-NF ACIONADA: No bloco 7 (Infraestrutura) do Checklist Oficial DGF/DGF2 consta "AR COMPRIMIDO DISPONÍVEL? = Não" (máquina exige 6 bar). Faturamento suspenso preventivamente antes de emitir NF.'
             }
         ];
 
@@ -649,12 +672,12 @@ module.exports = function registerOrderChecklistTestModule({
             'PAMQLQAU003',
             'Envasadora Semiautomática de Líquidos Pastosos (50-500 ml) - DGF500',
             1,
-            'PNEUMATICA_ENVASE',
+            tplDgf,
             JSON.stringify(demo1Checklist),
-            'Cláusula aprovada p/ sucção a 1 metro de altura e produto com sementes; pendente confirmação de aquisição do compressor pelo cliente.',
+            'Cláusula aprovada p/ sucção a 1 metro de altura e produto com sementes; pendente confirmação de aquisição do compressor 6 bar pelo cliente.',
             2,
             'INFRA_AR_COMPRIMIDO',
-            'DGF 500 exige ar comprimido (6 bar) e cliente informou não possuir compressor instalado. Nota Fiscal travada preventivamente até alinhamento Comercial + Pós-Venda com o cliente.',
+            'DGF 500 exige ar comprimido (6 bar) e no Checklist Oficial consta que o cliente NÃO possui compressor instalado. Nota Fiscal travada preventivamente até alinhamento Comercial + Pós-Venda.',
             'Comercial (Vinícius Vidotti / Denise) + Pós-Venda (Patrícia)',
             'Rafaela Lima (Back Office)',
             iso(-24),
@@ -663,28 +686,27 @@ module.exports = function registerOrderChecklistTestModule({
             iso(-2)
         ]);
 
-        // CENÁRIO 2: Máquina Industrial Trifásica 100% Validada nas Etapas 1 e 2 -> Pronta p/ Fernanda Faturar (Etapa 3)
-        const demo2Checklist = {
-            rede_trifasica_tensao: '380V_TRIFASICO',
-            potencia_disjuntor: 'QUADRO_SUPORTA_OK',
-            ar_comprimido_aux: 'USA_AR_E_CLIENTE_POSSUI',
-            dimensoes_embalagem_filme: 'Frascos químicos em bandeja 320x220x160mm, filme termoencolhível PE/POF validado.',
-            espaco_acesso_fisico: 'ESPACO_VALIDADO'
-        };
+        // CENÁRIO 2: Seladora em L Automática BF650 (Formulário Oficial ASS, BF, BSF e FQL) -> Na Etapa 3 (Fernanda)
+        const demo2Checklist = buildDemoAnswersForOfficialTemplate(tplBf, [
+            { re: /NOME\s*\/\s*TIPO\s+DE\s+PRODUTO/i, value: 'Frascos químicos em bandeja 320x220x160mm' },
+            { re: /TENS[ÃA]O/i, value: '380V Trifásico' },
+            { re: /AR\s+COMPRIMIDO\s+DISPON[ÍI]VEL/i, value: 'Sim' },
+            { re: /PRESS[ÃA]O/i, value: '8 bar estabilizado' }
+        ]);
         const demo2Timeline = [
             {
                 at: iso(-18),
                 actor: 'Beatriz Ribeiro',
                 role: 'Comercial',
                 type: 'STAGE',
-                text: 'Checklist Técnico Industrial 100% preenchido e assinado (Rede 380V Trifásica + Compressor 8 bar confirmados).'
+                text: 'Checklist Oficial Digital "Seladora em L Automática (ASS, BF, BSF e FQL)" 100% preenchido sem papel (380V Trifásico + Ar 8 bar confirmados).'
             },
             {
                 at: iso(-6),
                 actor: 'Rafaela Lima (Simulação)',
                 role: 'Back Office',
                 type: 'APPROVED',
-                text: 'Documentação comercial, CNPJ, proposta 0025825 e pré-requisitos técnicos conferidos. Liberado para Faturamento (Financeiro).'
+                text: 'Documentação comercial, CNPJ, proposta 0025825 e 8 seções do Checklist Oficial conferidos. Liberado para Faturamento (Fernanda).'
             }
         ];
 
@@ -713,7 +735,7 @@ module.exports = function registerOrderChecklistTestModule({
             'PAMQSLTU009',
             'Conjunto Seladora L Automática BF650 + Túnel de Encolhimento',
             1,
-            'ELETRICA_INDUSTRIAL_TERMICA',
+            tplBf,
             JSON.stringify(demo2Checklist),
             'Requer conferência de configuração 380V Trifásico na bancada da oficina antes de embalar.',
             'Rafaela Lima',
@@ -723,20 +745,17 @@ module.exports = function registerOrderChecklistTestModule({
             iso(-5)
         ]);
 
-        // CENÁRIO 3: Já Faturado (NF Emitida após Checklist OK) -> Na Etapa 4 (Estoque / Márcio) p/ Separação e Série
-        const demo3Checklist = {
-            tensao_padrao: '220V',
-            ar_comprimido_check: 'NAO_EXIGE_AR',
-            embalagem_aplicacao: 'Caixas de papelão 42x32x28cm (aprox. 1.000 caixas/dia), fita BOPP 48mm.',
-            ciencia_insumos: 'ORIENTADO_OK'
-        };
+        // CENÁRIO 3: Fechadora de Caixas FXJ6050 (Formulário Oficial AS, FX-AT, FXJ e SPG) -> Na Etapa 4 (Pós-Venda / Patrícia & Raiane)
+        const demo3Checklist = buildDemoAnswersForOfficialTemplate(tplFxj, [
+            { re: /TENS[ÃA]O/i, value: '220V Monofásico' }
+        ]);
         const demo3Timeline = [
             {
                 at: iso(-30),
                 actor: 'Beatriz Ribeiro',
                 role: 'Comercial',
                 type: 'STAGE',
-                text: 'Checklist concluído sem restrições (220V Monofásico, 100% elétrica).'
+                text: 'Checklist Oficial Digital "Seladora Fechadora de Caixas (AS, FX-AT, FXJ e SPG)" concluído sem restrições (220V Monofásico).'
             },
             {
                 at: iso(-22),
@@ -779,7 +798,7 @@ module.exports = function registerOrderChecklistTestModule({
             'PAMQFCAU001',
             'Seladora Semiautomática de Caixas - FXJ6050',
             1,
-            'PADRAO_SEMIAUTOMATICA',
+            tplFxj,
             JSON.stringify(demo3Checklist),
             'Cliente já possui outra fechadora Tecfag; confirmar adesivo 220V antes do despacho.',
             'Rafaela Lima',
@@ -793,25 +812,23 @@ module.exports = function registerOrderChecklistTestModule({
             iso(-3)
         ]);
 
+        await seedTopPrintMy380Card();
         await seedCompletedArchiveDemo();
     }
 
     async function seedCompletedArchiveDemo() {
         const now = new Date();
         const iso = (offsetHours) => new Date(now.getTime() + offsetHours * 3600 * 1000).toISOString();
+        const tplFrd = 'TPL_SELADORAS_SELADORA_CONTINUA_FR_FRD_FRM_SCI_E_SF';
         await dbRun(`DELETE FROM checklist_test_orders WHERE card_code = 'CHK-PILOTO-004'`);
 
-        const demo4Checklist = {
-            tensao_padrao: '220V',
-            ar_comprimido_check: 'NAO_EXIGE_AR',
-            embalagem_aplicacao: 'Sachês laminados de queijo ralado 50g e 100g (selagem horizontal contínua c/ datador).',
-            ciencia_insumos: 'ORIENTADO_OK'
-        };
+        const demo4Checklist = buildDemoAnswersForOfficialTemplate(tplFrd, [
+            { re: /TENS[ÃA]O/i, value: '220V Monofásico' }
+        ]);
         const demo4Timeline = [
-            { at: iso(-96), actor: 'Evelyn Silveira', role: 'Comercial', type: 'STAGE', text: 'Checklist Técnico 100% validado (220V Monofásico).' },
+            { at: iso(-96), actor: 'Evelyn Silveira', role: 'Comercial', type: 'STAGE', text: 'Checklist Oficial Digital "Seladora Contínua (FR, FRD, FRM, SCI e SF)" 100% validado.' },
             { at: iso(-88), actor: 'Rafaela Lima (Simulação)', role: 'Back Office', type: 'APPROVED', text: 'Validação Pré-NF aprovada.' },
-            { at: iso(-76), actor: 'Fernanda (Simulação)', role: 'Financeiro', type: 'APPROVED', text: 'DANFE NF 0079488 anexada, auditada (CNPJ e SKU conferidos) e liberada ao Estoque.' },
-            { at: iso(-60), actor: 'Márcio Floriano (Simulação)', role: 'Estoque', type: 'APPROVED', text: 'Máquina N/S SN-FRD1000-2026-442 conferida em 220V e expedida via Braspress.' },
+            { at: iso(-76), actor: 'Fernanda (Simulação)', role: 'Financeiro', type: 'APPROVED', text: 'DANFE NF 0079488 anexada, auditada e liberada.' },
             { at: iso(-24), actor: 'Raiane (Simulação)', role: 'Pós-Venda', type: 'COMPLETED', text: '🏁 Entrega confirmada e Start Técnico por vídeo concluído com sucesso. Card arquivado automaticamente no Histórico de Concluídos.' }
         ];
 
@@ -832,7 +849,7 @@ module.exports = function registerOrderChecklistTestModule({
             '0025710',
             'LATICINIOS SERRA DOURADA LTDA',
             '24.618.440/0001-12',
-            ' Rodrigo Almeida',
+            'Rodrigo Almeida',
             '(35) 99811-4420',
             'Pouso Alegre / MG',
             'Evelyn Silveira',
@@ -842,7 +859,7 @@ module.exports = function registerOrderChecklistTestModule({
             'PAMQSLAU004',
             'Seladora Automática Contínua Inox com Datador - FRD1000',
             1,
-            'PADRAO_SEMIAUTOMATICA',
+            tplFrd,
             JSON.stringify(demo4Checklist),
             'Exemplo de pedido concluído que saiu automaticamente da Coluna 5 para não acumular cards no quadro operacional.',
             iso(-24),
@@ -1105,10 +1122,10 @@ module.exports = function registerOrderChecklistTestModule({
     }
 
     function detectExpectedVoltageFromChecklist(checklistObj) {
-        const vals = Object.values(checklistObj || {}).join(' ').toUpperCase();
-        if (vals.includes('380V')) return '380V';
-        if (vals.includes('110V') || vals.includes('127V')) return '110V';
-        if (vals.includes('220V')) return '220V';
+        const vals = Object.values(checklistObj || {}).flat().join(' ').toUpperCase();
+        if (/\b380\s*V?\b/.test(vals)) return '380V';
+        if (/\b(110|127)\s*V?\b/.test(vals)) return '110V';
+        if (/\b220\s*V?\b/.test(vals)) return '220V';
         return '';
     }
 
@@ -1775,9 +1792,12 @@ Retorne ESTRITAMENTE este JSON:
             if (ma && ma.audited_at) mirror_audit = ma;
         } catch (e) { mirror_audit = null; }
 
-        const health = evaluateChecklistHealth(row.checklist_profile, checklist);
+        const resolvedProfId = resolveOfficialProfileId(row.checklist_profile);
+        const health = evaluateChecklistHealth(resolvedProfId, checklist, !!row.is_repeat_purchase);
         return {
             ...row,
+            checklist_profile: resolvedProfId,
+            is_repeat_purchase: row.is_repeat_purchase ? 1 : 0,
             checklist,
             timeline,
             danfe_audit,
@@ -1856,6 +1876,7 @@ Retorne ESTRITAMENTE este JSON:
                     isSuperAdmin: !!req.isChecklistSuperAdmin
                 },
                 stages: STAGES,
+                categories: OFFICIAL_CATEGORIES,
                 templates: CHECKLIST_PROFILES,
                 blockCategories: BLOCK_CATEGORIES,
                 sellers: OFFICIAL_SELLERS,
@@ -1875,7 +1896,7 @@ Retorne ESTRITAMENTE este JSON:
         if (!q) {
             const top = catalog.filter((p) => String(p.sku || '').startsWith('PAMQ')).slice(0, 25).map((p) => ({
                 ...p,
-                ...detectProfileFromProduct(p.sku, p.name, p.group)
+                ...detectProfileFromProduct(p.sku, p.name, p.group, p.vendorCode)
             }));
             return res.json({ items: top });
         }
@@ -1890,7 +1911,7 @@ Retorne ESTRITAMENTE este JSON:
             if (matchesTerms || (qCompact.length >= 3 && hayCompact.includes(qCompact))) {
                 matches.push({
                     ...p,
-                    ...detectProfileFromProduct(p.sku, p.name, p.group)
+                    ...detectProfileFromProduct(p.sku, p.name, p.group, p.vendorCode)
                 });
                 if (matches.length >= 35) break;
             }
@@ -1932,7 +1953,7 @@ Retorne ESTRITAMENTE este JSON:
             const firstIt = (Array.isArray(extracted.items) && extracted.items[0]) || {};
             const finalSku = (matchedProduct && matchedProduct.sku) || firstIt.sku || '';
             const finalMachineName = (matchedProduct && matchedProduct.name) || firstIt.description || '';
-            const profileInfo = detectProfileFromProduct(finalSku, finalMachineName, matchedProduct ? matchedProduct.group : '');
+            const profileInfo = detectProfileFromProduct(finalSku, finalMachineName, matchedProduct ? matchedProduct.group : '', matchedProduct ? matchedProduct.vendorCode : '');
 
             res.json({
                 ok: true,
@@ -1972,7 +1993,8 @@ Retorne ESTRITAMENTE este JSON:
             const cardCode = await generateNextCardCode();
             const nowIso = new Date().toISOString();
             const detected = detectProfileFromProduct(b.machine_sku, machineName, '');
-            const profileId = CHECKLIST_PROFILES[b.checklist_profile] ? b.checklist_profile : detected.profileId;
+            const profileId = resolveOfficialProfileId(CHECKLIST_PROFILES[b.checklist_profile] ? b.checklist_profile : detected.profileId);
+            const isRepeat = b.is_repeat_purchase ? 1 : 0;
             const checklistObj = (b.checklist && typeof b.checklist === 'object') ? b.checklist : {};
             const actorName = String(b.actor_label || req.user.username || 'Admin').trim();
 
@@ -1996,7 +2018,7 @@ Retorne ESTRITAMENTE este JSON:
                     actor: actorName,
                     role: String(b.simulated_role || 'Comercial'),
                     type: 'CREATED',
-                    text: `Card ${cardCode} criado na Etapa 1 (${machineName}${b.machine_sku ? ' • ' + b.machine_sku : ''})${propFilename ? ' com Proposta Comercial Assinada anexada (' + propOrigName + ')' : ''}.`
+                    text: `Card ${cardCode} criado na Etapa 1 (${machineName}${b.machine_sku ? ' • ' + b.machine_sku : ''})${isRepeat ? ' [🔄 Modo Recompra]' : ''}${propFilename ? ' com Proposta Comercial Assinada anexada (' + propOrigName + ')' : ''}.`
                 }
             ];
 
@@ -2004,11 +2026,11 @@ Retorne ESTRITAMENTE este JSON:
                 card_code, erp_order_number, proposta_next, client_name, client_cnpj,
                 client_contact_name, client_contact_phone, client_city_uf,
                 seller_name, seller_email, order_value_brl, payment_terms,
-                machine_sku, machine_name, machine_qty, checklist_profile, checklist_json, checklist_notes,
+                machine_sku, machine_name, machine_qty, checklist_profile, is_repeat_purchase, checklist_json, checklist_notes,
                 proposal_filename, proposal_original_name, proposal_extracted_json,
                 requires_workshop_sat, stage, is_completed, is_blocked,
                 timeline_json, is_demo, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, ?, 0, ?, ?)`, [
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 0, ?, 0, ?, ?)`, [
                 cardCode,
                 String(b.erp_order_number || '').trim(),
                 String(b.proposta_next || '').trim(),
@@ -2025,6 +2047,7 @@ Retorne ESTRITAMENTE este JSON:
                 machineName,
                 Math.max(1, parseInt(b.machine_qty, 10) || 1),
                 profileId,
+                isRepeat,
                 JSON.stringify(checklistObj),
                 String(b.checklist_notes || '').trim(),
                 propFilename,
@@ -2052,7 +2075,8 @@ Retorne ESTRITAMENTE este JSON:
 
             const b = req.body || {};
             const nowIso = new Date().toISOString();
-            const profileId = CHECKLIST_PROFILES[b.checklist_profile] ? b.checklist_profile : existing.checklist_profile;
+            const profileId = resolveOfficialProfileId(CHECKLIST_PROFILES[b.checklist_profile] ? b.checklist_profile : existing.checklist_profile);
+            const isRepeat = b.is_repeat_purchase !== undefined ? (b.is_repeat_purchase ? 1 : 0) : (existing.is_repeat_purchase ? 1 : 0);
             const checklistObj = (b.checklist && typeof b.checklist === 'object')
                 ? b.checklist
                 : JSON.parse(existing.checklist_json || '{}');
@@ -2086,6 +2110,7 @@ Retorne ESTRITAMENTE este JSON:
                 machine_name = ?,
                 machine_qty = ?,
                 checklist_profile = ?,
+                is_repeat_purchase = ?,
                 checklist_json = ?,
                 checklist_notes = ?,
                 backoffice_approved = ?,
@@ -2123,6 +2148,7 @@ Retorne ESTRITAMENTE este JSON:
                 b.machine_name !== undefined ? String(b.machine_name).trim() : existing.machine_name,
                 b.machine_qty !== undefined ? Math.max(1, parseInt(b.machine_qty, 10) || 1) : existing.machine_qty,
                 profileId,
+                isRepeat,
                 JSON.stringify(checklistObj),
                 b.checklist_notes !== undefined ? String(b.checklist_notes).trim() : existing.checklist_notes,
                 b.backoffice_approved !== undefined ? (b.backoffice_approved ? 1 : 0) : existing.backoffice_approved,
