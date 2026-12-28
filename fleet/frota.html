@@ -1999,8 +1999,11 @@
             leafletMap.fitBounds(coords, { padding: [40, 40], maxZoom: 16 });
 
             const drivers = (data.matchingTrips || []).map(t => `${t.driver_name} (${t.destination})`).join(' • ') || 'Sem check-in vinculado no período';
+            const distLabel = (data.summary && data.summary.routeDistanceKm !== undefined)
+                ? ` • 📏 Trajeto 4G: <strong style="color:#38bdf8;">${Number(data.summary.routeDistanceKm).toFixed(1).replace('.', ',')} km</strong>`
+                : '';
             strip.innerHTML = `
-                <span>🚗 <strong>${veh ? veh.name : ''} (${veh ? veh.plate : ''})</strong>${optionalTripId ? ` • <span class="badge b-blue">Viagem #${optionalTripId}</span>` : ''} • Pontos GPS: <strong>${data.summary.pointsCount}</strong></span>
+                <span>🚗 <strong>${veh ? veh.name : ''} (${veh ? veh.plate : ''})</strong>${optionalTripId ? ` • <span class="badge b-blue">Viagem #${optionalTripId}</span>` : ''}${distLabel} • Pontos GPS: <strong>${data.summary.pointsCount}</strong></span>
                 <span>⚡ Velocidade Máxima: <strong style="color:${data.summary.maxSpeedKmh > limitKmh ? '#f87171' : '#34d399'};">${data.summary.maxSpeedKmh} km/h</strong> (Limite: ${limitKmh} km/h)</span>
                 <span>👤 Condutor(es): <strong>${drivers}</strong></span>
             `;

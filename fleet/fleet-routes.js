@@ -5333,9 +5333,28 @@ module.exports = function registerFleetModule({
             );
         }
 
+        // Se houver pontos reais de alta precisão do rastreador 4G, ignora os pontos aproximados de antena/Wi-Fi do celular (*_MOBILE)
+        // para não criar linhas retas falsas no mapa ao desenhar o trajeto rua a rua
+        const hasTracker4gPoints = points.some(p => String(p.source || '').startsWith('TRACKER_'));
+        if (hasTracker4gPoints) {
+            points = points.filter(p => String(p.source || '').startsWith('TRACKER_'));
+        }
+
         let maxSpeed = 0;
+        let sumMeters = 0;
+        let prevPt = null;
         points.forEach(p => {
             if ((p.speed_kmh || 0) > maxSpeed) maxSpeed = p.speed_kmh;
+            if (prevPt && !(p.recorded_at === prevPt.recorded_at && p.lat === prevPt.lat && p.lng === prevPt.lng)) {
+                const dist = haversineMeters(prevPt.lat, prevPt.lng, p.lat, p.lng);
+                if (dist !== null && dist >= 0) {
+                    const dtSec = Math.max(1, (new Date(p.recorded_at).getTime() - new Date(prevPt.recorded_at).getTime()) / 1000);
+                    const impliedKmh = (dist / dtSec) * 3.6;
+                    const moving = dist >= 12 || (Number(p.speed_kmh) || 0) >= 3 || (Number(prevPt.speed_kmh) || 0) >= 3;
+                    if (impliedKmh <= 220 && moving) sumMeters += dist;
+                }
+            }
+            prevPt = p;
         });
 
         res.json({
@@ -5344,6 +5363,7 @@ module.exports = function registerFleetModule({
             matchingTrips,
             summary: {
                 pointsCount: points.length,
+                routeDistanceKm: Math.round((sumMeters / 1000) * 10) / 10,
                 maxSpeedKmh: Math.round(maxSpeed * 10) / 10,
                 firstAt: points.length > 0 ? points[0].recorded_at : null,
                 lastAt: points.length > 0 ? points[points.length - 1].recorded_at : null
