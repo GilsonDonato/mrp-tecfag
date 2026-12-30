@@ -270,6 +270,16 @@ module.exports = function registerCustomerVoiceTestModule({
             `);
 
             await vRun(`
+                CREATE TABLE IF NOT EXISTS voice_guide_feedback (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    author_username TEXT NOT NULL,
+                    author_persona TEXT DEFAULT '',
+                    message TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            `);
+
+            await vRun(`
                 CREATE TABLE IF NOT EXISTS voice_tickets (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     ticket_code TEXT UNIQUE NOT NULL,
@@ -348,6 +358,91 @@ module.exports = function registerCustomerVoiceTestModule({
         const u = String(user.username || '').toLowerCase().trim();
         const r = String(user.role || '').toUpperCase().trim();
         return u === 'admin' || u === 'gilson' || u === 'gilson@tecfag.com.br' || r === 'ALL' || r === 'ADMIN';
+    }
+
+    function detectUserGuidePersona(user) {
+        const u = String((user && user.username) || '').toLowerCase().trim();
+        if (isSuperAdminUser(user)) {
+            return { persona: 'GESTAO', greetingName: 'Gilson', roleBadge: 'Diretoria & Gestão' };
+        }
+        if (u === 'vendas9' || u === 'vendas9@tecfag.com.br' || u.includes('vinicius')) {
+            return { persona: 'GESTAO', greetingName: 'Vinícius', roleBadge: 'Gerência Comercial' };
+        }
+        if (u.includes('recep') || u.includes('portaria') || u.includes('telefon')) {
+            return { persona: 'RECEPCAO', greetingName: 'Recepção', roleBadge: 'Portaria & Atendimento' };
+        }
+        if (u === 'contato@tecfag.com.br' || u === 'vendas6' || u.includes('patricia')) {
+            return { persona: 'SETOR', greetingName: 'Patrícia', roleBadge: 'Pós-Venda & Assistência' };
+        }
+        if (u.startsWith('assistencia') || u.includes('raiane')) {
+            return { persona: 'SETOR', greetingName: 'Raiane', roleBadge: 'Assistência Técnica' };
+        }
+        if (u.startsWith('financeiro') || u.includes('fernanda')) {
+            return { persona: 'SETOR', greetingName: 'Fernanda', roleBadge: 'Financeiro & Faturamento' };
+        }
+        if (u.startsWith('apoiocomercial') || u.includes('rafaela')) {
+            return { persona: 'SETOR', greetingName: 'Rafaela', roleBadge: 'Back Office Comercial' };
+        }
+        if (u.startsWith('almoxarifado') || u.includes('marcio')) {
+            return { persona: 'SETOR', greetingName: 'Márcio', roleBadge: 'Logística & Estoque' };
+        }
+        if (u.startsWith('projetos') || u.includes('fernando')) {
+            return { persona: 'SETOR', greetingName: 'Fernando', roleBadge: 'Engenharia & Projetos' };
+        }
+        const matchedSeller = OFFICIAL_SELLERS.find((s) =>
+            s.email.toLowerCase() === u || s.email.toLowerCase().split('@')[0] === u
+        );
+        if (matchedSeller) {
+            const first = matchedSeller.name.split(/\s+/)[0];
+            return { persona: 'VENDEDOR', greetingName: first, roleBadge: 'Consultor Comercial' };
+        }
+        const fallbackName = u ? (u.split('@')[0].charAt(0).toUpperCase() + u.split('@')[0].slice(1)) : 'Equipe';
+        return { persona: 'VENDEDOR', greetingName: fallbackName, roleBadge: 'Consultor Comercial' };
+    }
+
+    async function getEfficiencyCounters() {
+        try {
+            const row = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'efficiency_counters_v1'`);
+            if (row && row.setting_val) {
+                const parsed = JSON.parse(row.setting_val);
+                return {
+                    raiox_runs: Number(parsed.raiox_runs) || 0,
+                    scripts_copied: Number(parsed.scripts_copied) || 0,
+                    tours_completed: Number(parsed.tours_completed) || 0
+                };
+            }
+        } catch (e) {}
+        return { raiox_runs: 0, scripts_copied: 0, tours_completed: 0 };
+    }
+
+    async function incrementEfficiencyCounter(field) {
+        const cur = await getEfficiencyCounters();
+        if (Object.prototype.hasOwnProperty.call(cur, field)) {
+            cur[field] = (Number(cur[field]) || 0) + 1;
+            await vRun(
+                `INSERT OR REPLACE INTO voice_pilot_settings (setting_key, setting_val, updated_at) VALUES ('efficiency_counters_v1', ?, ?)`,
+                [JSON.stringify(cur), new Date().toISOString()]
+            );
+        }
+        return cur;
+    }
+
+    function computeEfficiencyStats(tickets, counters) {
+        const list = Array.isArray(tickets) ? tickets : [];
+        const c = counters || { raiox_runs: 0, scripts_copied: 0, tours_completed: 0 };
+        const structuredDispatches = list.filter((t) => Number(t.stage) >= 2 || !!t.is_resolved).length;
+        const linkedRaioXCount = list.filter((t) => String(t.linked_mrp_ref || '').trim().length > 0).length;
+        const totalRaioX = Math.max(linkedRaioXCount, linkedRaioXCount + (Number(c.raiox_runs) || 0));
+        const totalScripts = Math.max(list.filter((t) => !!t.is_resolved).length, (Number(c.scripts_copied) || 0) + list.filter((t) => !!t.is_resolved).length);
+        const totalMinutesSaved = (totalRaioX * 5) + (structuredDispatches * 6) + (totalScripts * 3);
+        return {
+            raiox_queries: totalRaioX,
+            structured_dispatches: structuredDispatches,
+            scripts_copied: totalScripts,
+            tours_completed: Number(c.tours_completed) || 0,
+            total_actions_automated: totalRaioX + structuredDispatches + totalScripts,
+            total_minutes_saved: totalMinutesSaved
+        };
     }
 
     function canAccessVoicePilot(user) {
@@ -1001,6 +1096,27 @@ module.exports = function registerCustomerVoiceTestModule({
         res.sendFile(pdfPath);
     });
 
+    const ALLOWED_GUIDE_AUDIOS = new Set([
+        'guia_vendedor.mp3',
+        'guia_recepcao.mp3',
+        'guia_setor.mp3',
+        'guia_gestao.mp3'
+    ]);
+
+    app.get(['/sou-sua-voz/audio/:file', '/eu-sou-sua-voz/audio/:file'], (req, res) => {
+        const fname = path.basename(String(req.params.file || ''));
+        if (!ALLOWED_GUIDE_AUDIOS.has(fname)) {
+            return res.status(404).send('Áudio não encontrado.');
+        }
+        const audioPath = path.join(__dirname, 'audio', fname);
+        if (!fs.existsSync(audioPath)) {
+            return res.status(404).send('Áudio não encontrado.');
+        }
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.sendFile(audioPath);
+    });
+
     app.get('/api/customer-voice-test/badge-summary', authenticateToken, async (req, res) => {
         try {
             const allowed = canAccessVoicePilot(req.user);
@@ -1039,11 +1155,22 @@ module.exports = function registerCustomerVoiceTestModule({
                 resolved_count: resolved.length
             };
 
+            const isSuper = isSuperAdminUser(req.user);
+            const personaInfo = detectUserGuidePersona(req.user);
+            const counters = await getEfficiencyCounters();
+            const efficiencyStats = computeEfficiencyStats(tickets, counters);
+            const feedbackRows = isSuper
+                ? await vAll(`SELECT * FROM voice_guide_feedback ORDER BY id DESC LIMIT 25`)
+                : await vAll(`SELECT * FROM voice_guide_feedback WHERE LOWER(author_username) = ? ORDER BY id DESC LIMIT 10`, [String(req.user.username || '').toLowerCase()]);
+
             res.json({
                 user: {
                     username: req.user.username,
                     role: req.user.role,
-                    isSuperAdmin: isSuperAdminUser(req.user)
+                    isSuperAdmin: isSuper,
+                    detectedPersona: personaInfo.persona,
+                    greetingName: personaInfo.greetingName,
+                    roleBadge: personaInfo.roleBadge
                 },
                 stages: STAGES,
                 departments: DEPARTMENTS,
@@ -1053,6 +1180,8 @@ module.exports = function registerCustomerVoiceTestModule({
                 sellers: OFFICIAL_SELLERS,
                 guestUsers: [...pilotGuestUsers],
                 summary,
+                efficiencyStats,
+                guideFeedback: feedbackRows,
                 disciplineScorecard: buildSellerDisciplineScorecard(tickets),
                 tickets
             });
@@ -1064,6 +1193,9 @@ module.exports = function registerCustomerVoiceTestModule({
     // Motor Raio-X em 3 Segundos (Projetos + Importações/EADI + Peças SOL-PEC + 65 Checklists + Argumentos)
     app.get('/api/customer-voice-test/raio-x', authenticateToken, requireVoicePilotAccess, async (req, res) => {
         try {
+            if (String(req.query.track || '') === '1') {
+                await incrementEfficiencyCounter('raiox_runs');
+            }
             const data = await runCustomerRaioX({
                 q: req.query.q || '',
                 client: req.query.client || '',
@@ -1072,6 +1204,58 @@ module.exports = function registerCustomerVoiceTestModule({
                 ref: req.query.ref || ''
             });
             res.json(data);
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    // Contador de economia de tempo real (Mensagens copiadas / Tours concluídos)
+    app.post('/api/customer-voice-test/track-efficiency', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            const action = String((req.body && req.body.action) || '').toUpperCase();
+            let counters = await getEfficiencyCounters();
+            if (action === 'COPY_WHATSAPP') counters = await incrementEfficiencyCounter('scripts_copied');
+            else if (action === 'TOUR_COMPLETED') counters = await incrementEfficiencyCounter('tours_completed');
+            else if (action === 'RAIOX') counters = await incrementEfficiencyCounter('raiox_runs');
+            const rows = await vAll(`SELECT * FROM voice_tickets`);
+            res.json({ ok: true, efficiencyStats: computeEfficiencyStats(rows, counters) });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    // Canal Anti-Burocracia ("Achou algum passo burocrático? Sugira simplificar em 1 frase")
+    app.post('/api/customer-voice-test/guide-feedback', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            const msg = String((req.body && req.body.message) || '').trim();
+            const persona = String((req.body && req.body.persona) || '').trim();
+            if (msg.length < 3) {
+                return res.status(400).json({ error: 'Escreva sua sugestão em pelo menos uma frase curta.' });
+            }
+            const nowIso = new Date().toISOString();
+            const uname = String((req.user && req.user.username) || 'equipe');
+            await vRun(
+                `INSERT INTO voice_guide_feedback (author_username, author_persona, message, created_at) VALUES (?, ?, ?, ?)`,
+                [uname, persona, msg.slice(0, 500), nowIso]
+            );
+            const isSuper = isSuperAdminUser(req.user);
+            const feedbackRows = isSuper
+                ? await vAll(`SELECT * FROM voice_guide_feedback ORDER BY id DESC LIMIT 25`)
+                : await vAll(`SELECT * FROM voice_guide_feedback WHERE LOWER(author_username) = ? ORDER BY id DESC LIMIT 10`, [uname.toLowerCase()]);
+            res.json({ ok: true, guideFeedback: feedbackRows });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    app.delete('/api/customer-voice-test/guide-feedback/:id', authenticateToken, async (req, res) => {
+        try {
+            if (!isSuperAdminUser(req.user)) {
+                return res.status(403).json({ error: 'Apenas o Administrador pode remover sugestões.' });
+            }
+            await vRun(`DELETE FROM voice_guide_feedback WHERE id = ?`, [req.params.id]);
+            const feedbackRows = await vAll(`SELECT * FROM voice_guide_feedback ORDER BY id DESC LIMIT 25`);
+            res.json({ ok: true, guideFeedback: feedbackRows });
         } catch (err) {
             res.status(500).json({ error: err.message });
         }
