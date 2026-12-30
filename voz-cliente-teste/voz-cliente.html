@@ -3,661 +3,651 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Eu Sou Sua Voz Aqui (Piloto) | Tecfag MRP</title>
+    <title>Eu Sou Sua Voz Aqui | Tecfag MRP</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg-dark: #090d16;
-            --bg-panel: #111827;
-            --bg-card: #172033;
-            --border: rgba(148, 163, 184, 0.18);
-            --text: #f8fafc;
+            --bg: #0b0f19;
+            --surface: #111827;
+            --card: #161f30;
+            --card-hover: #1b263b;
+            --border: rgba(148, 163, 184, 0.14);
+            --border-strong: rgba(148, 163, 184, 0.26);
+            --text: #f1f5f9;
             --muted: #94a3b8;
-            --accent: #10b981;
-            --blue: #38bdf8;
+            --subtle: #64748b;
+            --primary: #0ea5e9;
+            --green: #10b981;
             --amber: #f59e0b;
             --red: #ef4444;
-            --purple: #a855f7;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.08), transparent 40%),
-                        radial-gradient(circle at top left, rgba(56, 189, 248, 0.08), transparent 40%),
-                        var(--bg-dark);
+            background: var(--bg);
             color: var(--text);
             min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
         }
 
-        /* Topbar */
+        /* Header Clean */
         .topbar {
             position: sticky;
             top: 0;
             z-index: 100;
-            background: rgba(11, 15, 25, 0.94);
-            backdrop-filter: blur(12px);
+            background: rgba(11, 15, 25, 0.92);
+            backdrop-filter: blur(10px);
             border-bottom: 1px solid var(--border);
-            padding: 12px 20px;
+            padding: 12px 24px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 14px;
-            flex-wrap: wrap;
+            gap: 16px;
         }
-        .brand-wrap { display: flex; align-items: center; gap: 14px; }
+        .brand { display: flex; align-items: center; gap: 14px; }
         .brand-logo {
             display: inline-flex;
             align-items: center;
             gap: 8px;
             text-decoration: none;
-            padding: 6px 10px;
-            border-radius: 8px;
-            background: rgba(255, 255, 255, 0.04);
+            opacity: 0.92;
+        }
+        .brand-logo img.emblem { height: 24px; }
+        .brand-logo img.wordmark { height: 15px; filter: brightness(0) invert(1); }
+        .divider-v { width: 1px; height: 20px; background: var(--border-strong); }
+        .page-title { font-size: 0.96rem; font-weight: 700; color: #fff; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+        .badge-subtle {
+            font-size: 0.66rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.12);
+            color: var(--muted);
             border: 1px solid var(--border);
         }
-        .brand-logo img.emblem { height: 26px; }
-        .brand-logo img.wordmark { height: 17px; filter: brightness(0) invert(1); }
-        .brand-title { font-size: 1.04rem; font-weight: 900; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .pilot-pill {
-            font-size: 0.68rem;
-            font-weight: 800;
-            padding: 2px 9px;
-            border-radius: 999px;
-            background: rgba(16, 185, 129, 0.16);
-            color: #6ee7b7;
-            border: 1px solid rgba(16, 185, 129, 0.4);
-        }
-        .tecfagchat-pill {
-            font-size: 0.67rem;
-            font-weight: 800;
-            padding: 2px 9px;
-            border-radius: 999px;
-            background: rgba(56, 189, 248, 0.14);
-            color: #7dd3fc;
-            border: 1px solid rgba(56, 189, 248, 0.35);
-        }
-        .brand-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
-        .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-        /* Buttons & Inputs */
+        .top-actions { display: flex; align-items: center; gap: 8px; position: relative; }
+
+        /* Clean Buttons & Inputs */
         .btn {
             appearance: none;
-            border: 1px solid var(--border);
-            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid var(--border-strong);
+            background: var(--surface);
             color: var(--text);
             font-family: inherit;
-            font-size: 0.77rem;
-            font-weight: 700;
-            padding: 8px 13px;
-            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 7px 13px;
+            border-radius: 7px;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             gap: 6px;
             text-decoration: none;
-            transition: all 0.15s;
+            transition: background 0.14s, border-color 0.14s;
         }
-        .btn:hover { border-color: #64748b; background: rgba(51, 65, 85, 0.9); }
-        .btn-sm { padding: 5px 10px; font-size: 0.72rem; }
-        .btn-primary { background: linear-gradient(135deg, #0284c7, #0ea5e9); border-color: #38bdf8; color: #fff; }
-        .btn-primary:hover { filter: brightness(1.08); }
-        .btn-green { background: linear-gradient(135deg, #059669, #10b981); border-color: #34d399; color: #fff; }
-        .btn-green:hover { filter: brightness(1.08); }
-        .btn-amber { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
-        .btn-red { background: rgba(220, 38, 38, 0.18); border-color: rgba(239, 68, 68, 0.5); color: #fecaca; }
-        .btn-purple { background: rgba(168, 85, 247, 0.18); border-color: rgba(168, 85, 247, 0.5); color: #e9d5ff; }
+        .btn:hover { background: var(--card-hover); border-color: #64748b; }
+        .btn-sm { padding: 5px 10px; font-size: 0.73rem; }
+        .btn-primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+        .btn-primary:hover { background: #0369a1; }
+        .btn-green { background: #059669; border-color: #10b981; color: #fff; }
+        .btn-green:hover { background: #047857; }
+        .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+        .btn-ghost:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); border-color: transparent; }
 
         .input {
             width: 100%;
-            background: rgba(15, 23, 42, 0.9);
-            border: 1px solid var(--border);
+            background: #0d1320;
+            border: 1px solid var(--border-strong);
             color: var(--text);
             font-family: inherit;
-            font-size: 0.79rem;
+            font-size: 0.8rem;
             padding: 8px 11px;
-            border-radius: 8px;
+            border-radius: 7px;
             outline: none;
+            transition: border-color 0.14s;
         }
-        .input:focus { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16); }
+        .input:focus { border-color: var(--primary); }
 
-        .pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            font-size: 0.67rem;
-            font-weight: 800;
-            padding: 2px 8px;
-            border-radius: 999px;
-            white-space: nowrap;
-        }
-        .pill-ok { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.38); }
-        .pill-warn { background: rgba(245, 158, 11, 0.16); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.42); }
-        .pill-err { background: rgba(239, 68, 68, 0.2); color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.5); }
-        .pill-blue { background: rgba(14, 165, 233, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
-        .pill-purple { background: rgba(168, 85, 247, 0.16); color: #e9d5ff; border: 1px solid rgba(168, 85, 247, 0.4); }
-
-        .page { max-width: 1640px; margin: 0 auto; padding: 16px 20px 44px; }
-
-        /* Role Simulator Bar */
-        .sim-bar {
-            background: rgba(17, 24, 39, 0.88);
-            border: 1px solid var(--border);
-            border-radius: 11px;
-            padding: 10px 14px;
-            margin-bottom: 13px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        .sim-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-        .sim-pill {
-            appearance: none;
-            border: 1px solid var(--border);
-            background: rgba(15, 23, 42, 0.8);
-            color: #cbd5e1;
-            font-size: 0.73rem;
-            font-weight: 700;
-            padding: 5px 11px;
-            border-radius: 999px;
-            cursor: pointer;
-        }
-        .sim-pill.active {
-            background: rgba(16, 185, 129, 0.2);
-            border-color: #10b981;
-            color: #ecfdf5;
-            box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
-        }
-
-        /* Raio-X 3 Seconds Shield */
-        .raiox-box {
-            background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(17, 29, 48, 0.94));
-            border: 1px solid rgba(56, 189, 248, 0.4);
-            border-radius: 12px;
-            padding: 13px 15px;
-            margin-bottom: 14px;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-        }
-        .raiox-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 11px;
-            margin-top: 12px;
-        }
-        @media (max-width: 1150px) { .raiox-grid { grid-template-columns: 1fr 1fr; } }
-        @media (max-width: 680px) { .raiox-grid { grid-template-columns: 1fr; } }
-        .raiox-col {
-            background: rgba(9, 13, 22, 0.78);
-            border: 1px solid var(--border);
-            border-radius: 9px;
-            padding: 10px 12px;
-            font-size: 0.74rem;
-        }
-        .raiox-col-title {
-            font-size: 0.73rem;
-            font-weight: 900;
-            text-transform: uppercase;
-            margin-bottom: 7px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        /* KPIs */
-        .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 11px;
-            margin-bottom: 14px;
-        }
-        @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
-        @media (max-width: 680px) { .kpi-grid { grid-template-columns: 1fr 1fr; } }
-        .kpi-card {
-            background: rgba(17, 24, 39, 0.9);
-            border: 1px solid var(--border);
-            border-radius: 11px;
-            padding: 11px 14px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            cursor: pointer;
-            transition: all 0.15s;
-        }
-        .kpi-card:hover { border-color: #38bdf8; transform: translateY(-1px); }
-        .kpi-card.active-filter { border-color: #10b981; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.24); }
-        .kpi-val { font-size: 1.45rem; font-weight: 900; }
-        .kpi-lbl { font-size: 0.71rem; color: var(--muted); font-weight: 700; margin-top: 2px; }
-
-        /* Filter Row */
-        .filter-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-bottom: 14px;
-        }
-
-        /* 4-Column Kanban */
-        .board {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 13px;
-            align-items: start;
-        }
-        @media (max-width: 1200px) { .board { grid-template-columns: repeat(2, 1fr); } }
-        @media (max-width: 700px) { .board { grid-template-columns: 1fr; } }
-
-        .col {
-            background: rgba(17, 24, 39, 0.86);
-            border: 1px solid var(--border);
-            border-top: 3px solid var(--col-color, #38bdf8);
-            border-radius: 12px;
-            display: flex;
-            flex-direction: column;
-            min-height: 440px;
-        }
-        .col.role-focus { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35); }
-        .col-head { padding: 11px 13px 9px; border-bottom: 1px solid var(--border); }
-        .col-head-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .col-title { font-size: 0.82rem; font-weight: 900; color: #f8fafc; }
-        .col-count {
-            background: rgba(255, 255, 255, 0.09);
-            color: #fff;
-            font-size: 0.72rem;
-            font-weight: 900;
-            padding: 2px 8px;
-            border-radius: 999px;
-        }
-        .col-owner {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.68rem;
-            color: var(--muted);
-            margin-top: 4px;
-            font-weight: 600;
-        }
-        .col-shield {
-            margin: 8px 10px 0;
-            padding: 6px 9px;
-            border-radius: 7px;
-            font-size: 0.67rem;
-            font-weight: 800;
-            background: rgba(14, 165, 233, 0.1);
-            border: 1px solid rgba(56, 189, 248, 0.3);
-            color: #bae6fd;
-        }
-        .col-body { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
-
-        /* Voice Ticket Card */
-        .ticket-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
+        /* Dropdown Menu for Secondary Options */
+        .menu-dropdown {
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            width: 240px;
+            background: #131c2e;
+            border: 1px solid var(--border-strong);
             border-radius: 10px;
-            padding: 11px 12px;
-            cursor: pointer;
-            transition: all 0.16s;
-        }
-        .ticket-card:hover { border-color: #38bdf8; transform: translateY(-2px); }
-        .ticket-card.transfer-penalty { border-color: rgba(239, 68, 68, 0.7); box-shadow: 0 0 14px rgba(239, 68, 68, 0.15); }
-        .ticket-card.callback-alert { border-color: rgba(245, 158, 11, 0.65); }
-        .ticket-card.just-moved { animation: pulseMoved 1.4s ease-in-out 3; }
-        @keyframes pulseMoved {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
-            50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.15); }
-        }
-        .card-code {
-            font-family: monospace;
-            font-size: 0.7rem;
-            font-weight: 900;
-            color: #38bdf8;
-            background: rgba(14, 165, 233, 0.12);
-            padding: 2px 7px;
-            border-radius: 5px;
-        }
-        .penalty-banner {
-            margin: 7px 0;
-            padding: 7px 9px;
-            border-radius: 7px;
-            background: rgba(127, 29, 29, 0.45);
-            border: 1px solid rgba(239, 68, 68, 0.55);
-            font-size: 0.7rem;
-            color: #fecaca;
-            line-height: 1.35;
-        }
-        .callback-banner {
-            margin: 7px 0;
-            padding: 7px 9px;
-            border-radius: 7px;
-            background: rgba(120, 53, 15, 0.42);
-            border: 1px solid rgba(245, 158, 11, 0.55);
-            font-size: 0.7rem;
-            color: #fde68a;
-            line-height: 1.35;
-        }
-
-        /* Modals */
-        .modal-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(3, 7, 18, 0.82);
-            backdrop-filter: blur(5px);
-            z-index: 500;
+            padding: 6px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
             display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
+            z-index: 300;
         }
-        .modal-backdrop.open { display: flex; }
-        .modal {
-            background: #0f172a;
-            border: 1px solid rgba(148, 163, 184, 0.28);
-            border-radius: 14px;
+        .menu-dropdown.open { display: block; }
+        .menu-item {
             width: 100%;
-            max-width: 1180px;
-            max-height: 92vh;
+            text-align: left;
+            background: transparent;
+            border: none;
+            color: #e2e8f0;
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: 500;
+            padding: 8px 10px;
+            border-radius: 6px;
+            cursor: pointer;
             display: flex;
-            flex-direction: column;
-            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+            align-items: center;
+            justify-content: space-between;
+            text-decoration: none;
         }
-        .modal-sm { max-width: 680px; }
-        .modal-head {
-            padding: 14px 18px;
-            border-bottom: 1px solid var(--border);
+        .menu-item:hover { background: rgba(255, 255, 255, 0.06); }
+        .menu-sep { height: 1px; background: var(--border); margin: 5px 0; }
+
+        /* Container */
+        .page { max-width: 1600px; margin: 0 auto; padding: 18px 24px 48px; }
+
+        /* Unified Control Strip (Tabs + Filter Chips + Search) */
+        .toolbar {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+            flex-wrap: wrap;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--border);
         }
-        .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+        .seg-tabs {
+            display: inline-flex;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 3px;
+            gap: 2px;
+        }
+        .seg-tab {
+            appearance: none;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .seg-tab.active { background: var(--card-hover); color: #fff; }
+        .seg-count {
+            font-size: 0.68rem;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            color: #cbd5e1;
+        }
+
+        .status-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .chip {
+            appearance: none;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--muted);
+            font-family: inherit;
+            font-size: 0.73rem;
+            font-weight: 500;
+            padding: 5px 11px;
+            border-radius: 999px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.14s;
+        }
+        .chip:hover { border-color: var(--border-strong); color: var(--text); }
+        .chip.active { background: rgba(14, 165, 233, 0.14); border-color: var(--primary); color: #fff; font-weight: 600; }
+        .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+        .dot-blue { background: var(--primary); }
+        .dot-amber { background: var(--amber); }
+        .dot-red { background: var(--red); }
+        .dot-green { background: var(--green); }
+
+        .filters-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        /* Optional Collapsible Free Raio-X Drawer */
+        .free-raiox-drawer {
+            display: none;
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
+        }
+        .free-raiox-drawer.open { display: block; }
+
+        /* Clean 4-Column Kanban */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            align-items: start;
+        }
+        @media (max-width: 1180px) { .board { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 680px) { .board { grid-template-columns: 1fr; } }
+
+        .col {
+            background: rgba(17, 24, 39, 0.55);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            min-height: 460px;
+            display: flex;
+            flex-direction: column;
+        }
+        .col-head {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .col-title-wrap { display: flex; align-items: center; gap: 8px; }
+        .col-title { font-size: 0.8rem; font-weight: 700; color: #e2e8f0; }
+        .col-cnt { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+        .col-body { padding: 10px; display: flex; flex-direction: column; gap: 9px; }
+
+        /* Minimalist Ticket Card */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 13px;
+            cursor: pointer;
+            transition: background 0.14s, border-color 0.14s, transform 0.14s;
+        }
+        .card:hover { background: var(--card-hover); border-color: var(--border-strong); transform: translateY(-1px); }
+        .card.alert-red { border-left: 3px solid var(--red); }
+        .card.alert-amber { border-left: 3px solid var(--amber); }
+        .card.just-moved { outline: 2px solid var(--green); }
+
+        .card-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+        .card-client { font-size: 0.84rem; font-weight: 700; color: #fff; line-height: 1.25; }
+        .card-machine { font-size: 0.74rem; font-weight: 600; color: #7dd3fc; margin-bottom: 5px; }
+        .card-desc {
+            font-size: 0.75rem;
+            color: var(--muted);
+            line-height: 1.42;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .card-notice {
+            margin-top: 8px;
+            padding: 5px 8px;
+            border-radius: 5px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+        .notice-red { background: rgba(239, 68, 68, 0.12); color: #fca5a5; }
+        .notice-amber { background: rgba(245, 158, 11, 0.12); color: #fcd34d; }
+        .notice-green { background: rgba(16, 185, 129, 0.11); color: #6ee7b7; }
+
+        .card-foot {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.71rem;
+            color: var(--subtle);
+        }
+        .tag-dept {
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 2px 7px;
+            border-radius: 4px;
+        }
+
+        /* Clean Tables */
+        .table-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .clean-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+        .clean-table th {
+            text-align: left;
+            padding: 11px 14px;
+            font-size: 0.69rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.15);
+        }
+        .clean-table td { padding: 11px 14px; border-bottom: 1px solid var(--border); }
+        .clean-table tr:last-child td { border-bottom: none; }
+
+        /* Modals Clean */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(3, 7, 18, 0.76);
+            backdrop-filter: blur(4px);
+            z-index: 500;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 12px;
+            width: 100%;
+            max-width: 980px;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+        }
+        .modal-sm { max-width: 600px; }
+        .modal-head {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; }
         .modal-foot {
-            padding: 12px 18px;
+            padding: 13px 20px;
             border-top: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            flex-wrap: wrap;
         }
 
-        .modal-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
-        @media (max-width: 960px) { .modal-grid { grid-template-columns: 1fr; } }
-        .panel {
-            background: rgba(19, 27, 46, 0.8);
+        /* Slim Progress Bar inside Modal */
+        .slim-steps {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            margin-bottom: 16px;
+        }
+        .slim-step {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--subtle);
+            padding-bottom: 7px;
+            border-bottom: 2px solid var(--border);
+        }
+        .slim-step.done { color: var(--green); border-bottom-color: var(--green); }
+        .slim-step.current { color: #fff; border-bottom-color: var(--primary); }
+
+        /* Modal Inner Sub-tabs */
+        .subtabs {
+            display: flex;
+            gap: 4px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 16px;
+        }
+        .subtab {
+            appearance: none;
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            color: var(--muted);
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 8px 14px;
+            cursor: pointer;
+            margin-bottom: -1px;
+        }
+        .subtab:hover { color: #fff; }
+        .subtab.active { color: #fff; border-bottom-color: var(--primary); }
+
+        .modal-cols { display: grid; grid-template-columns: 1.55fr 1fr; gap: 20px; }
+        @media (max-width: 860px) { .modal-cols { grid-template-columns: 1fr; } }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px 16px;
+            padding: 14px;
+            background: rgba(255, 255, 255, 0.02);
             border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 13px;
+            border-radius: 8px;
+            margin-bottom: 14px;
+        }
+        .info-lbl { font-size: 0.68rem; color: var(--subtle); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 3px; }
+        .info-val { font-size: 0.81rem; color: var(--text); font-weight: 500; line-height: 1.4; }
+
+        .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 11px; }
+        .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 11px; margin-bottom: 11px; }
+        @media (max-width: 640px) { .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; } }
+        .field label { display: block; font-size: 0.72rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+
+        .action-card {
+            background: rgba(14, 165, 233, 0.05);
+            border: 1px solid rgba(14, 165, 233, 0.25);
+            border-radius: 9px;
+            padding: 14px;
             margin-bottom: 12px;
         }
-        .panel-title {
-            font-size: 0.77rem;
-            font-weight: 900;
-            text-transform: uppercase;
-            color: #38bdf8;
-            margin-bottom: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-        .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-        .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
-        @media (max-width: 700px) { .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; } }
-        .field label { display: block; font-size: 0.7rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px; }
 
-        .stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 13px; }
-        @media (max-width: 800px) { .stepper { grid-template-columns: 1fr 1fr; } }
-        .step-box { background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.72rem; }
-        .step-box.done { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.09); }
-        .step-box.current { border-color: #38bdf8; background: rgba(14, 165, 233, 0.14); }
-
-        /* Reception Outcome Choice Buttons */
         .outcome-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
-        @media (max-width: 600px) { .outcome-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 560px) { .outcome-grid { grid-template-columns: 1fr; } }
         .outcome-btn {
             appearance: none;
             text-align: left;
             padding: 10px 12px;
-            border-radius: 9px;
-            border: 1px solid var(--border);
-            background: rgba(15, 23, 42, 0.9);
-            color: #e2e8f0;
-            font-size: 0.76rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.13s;
-        }
-        .outcome-btn.sel-ok { border-color: #10b981; background: rgba(16, 185, 129, 0.18); color: #ecfdf5; }
-        .outcome-btn.sel-warn { border-color: #f59e0b; background: rgba(245, 158, 11, 0.2); color: #fef3c7; }
-        .outcome-btn.sel-err { border-color: #ef4444; background: rgba(220, 38, 38, 0.26); color: #fef2f2; }
-        .outcome-btn.sel-purple { border-color: #a855f7; background: rgba(168, 85, 247, 0.2); color: #f3e8ff; }
-
-        /* Timeline */
-        .timeline-list { display: flex; flex-direction: column; gap: 8px; max-height: 430px; overflow-y: auto; }
-        .tl-item {
-            background: rgba(15, 23, 42, 0.88);
-            border: 1px solid var(--border);
-            border-left: 3px solid #38bdf8;
             border-radius: 8px;
-            padding: 8px 10px;
-            font-size: 0.74rem;
+            border: 1px solid var(--border-strong);
+            background: #0d1320;
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: 600;
+            cursor: pointer;
         }
-        .tl-item.tl-RECEPTION_TRANSFER_ALERT { border-left-color: #ef4444; background: rgba(69, 10, 10, 0.3); }
-        .tl-item.tl-RESOLVED, .tl-item.tl-CALLBACK_DONE, .tl-item.tl-RECEPTION_ANSWERED { border-left-color: #10b981; }
-        .tl-meta { display: flex; justify-content: space-between; font-size: 0.66rem; color: var(--muted); margin-bottom: 3px; font-weight: 700; }
+        .outcome-btn.active { border-color: var(--primary); background: rgba(14, 165, 233, 0.14); }
+
+        .tl-list { display: flex; flex-direction: column; gap: 10px; max-height: 390px; overflow-y: auto; padding-right: 4px; }
+        .tl-row { border-left: 2px solid var(--border-strong); padding-left: 11px; font-size: 0.75rem; }
+        .tl-meta { font-size: 0.68rem; color: var(--subtle); margin-bottom: 2px; }
+        .tl-txt { color: #cbd5e1; line-height: 1.4; }
+
+        .raiox-item {
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
 
         .toast {
             position: fixed;
             bottom: 22px;
             right: 22px;
-            background: #0f172a;
-            border: 1px solid #10b981;
+            background: #131c2e;
+            border: 1px solid var(--border-strong);
             color: #fff;
-            padding: 12px 18px;
-            border-radius: 10px;
-            font-size: 0.8rem;
-            font-weight: 700;
-            box-shadow: 0 14px 35px rgba(0, 0, 0, 0.65);
+            padding: 11px 16px;
+            border-radius: 8px;
+            font-size: 0.79rem;
+            font-weight: 500;
+            box-shadow: 0 14px 35px rgba(0, 0, 0, 0.55);
             z-index: 1000;
             display: none;
-            max-width: 470px;
+            max-width: 440px;
         }
     </style>
 </head>
 <body>
 
-    <!-- TOPBAR -->
+    <!-- HEADER MINIMALISTA -->
     <div class="topbar">
-        <div class="brand-wrap">
+        <div class="brand">
             <a href="/" class="brand-logo" title="Voltar ao MRP Tecfag">
                 <img src="/media/tecfag_emblem.png" alt="Tecfag" class="emblem">
                 <img src="/media/tecfag_text.png" alt="Grupo Tecfag" class="wordmark">
             </a>
-            <div>
-                <div class="brand-title">
-                    <span>📣 Eu Sou Sua Voz Aqui</span>
-                    <span class="pilot-pill">🧪 Página Teste Isolada (Piloto)</span>
-                </div>
-                <div class="brand-sub">
-                    Portaria da Recepção (15s) • Raio-X do MRP em 3s • Copiloto de Argumentos Comerciais • Banco 100% isolado
-                </div>
+            <div class="divider-v"></div>
+            <div class="page-title">
+                <span>Eu Sou Sua Voz Aqui</span>
+                <span class="badge-subtle">Ambiente de Teste</span>
             </div>
         </div>
 
         <div class="top-actions">
-            <button class="btn btn-amber" onclick="openReceptionModal()" title="Tela rápida de 15 segundos da Recepcionista quando o cliente liga procurando o vendedor">
-                <span>📞</span> Recepção: Cliente na Linha (15s)
+            <button type="button" class="btn" onclick="toggleFreeRaioX()">
+                <span>🔎</span> Consultar MRP
             </button>
-            <button class="btn btn-green" onclick="openSellerNewModal()" title="Vendedor abre e direciona solicitação do cliente em 30 segundos">
-                <span>➕</span> Nova Solicitação (Vendedor 30s)
+            <button type="button" class="btn" onclick="openReceptionModal()">
+                <span>📞</span> Ligação na Recepção
             </button>
-            <button class="btn" onclick="resetDemoData('SEED_DEMO')" title="Restaurar os 5 cenários reais de demonstração">
-                <span>🔄</span> Restaurar Exemplos
+            <button type="button" class="btn btn-primary" onclick="openSellerNewModal()">
+                <span>＋</span> Nova Solicitação
             </button>
-            <button class="btn btn-red" id="btn-clear-tests" style="display: none;" onclick="resetDemoData('CLEAR_ALL')">
-                <span>🧹</span> Limpar
-            </button>
-            <button class="btn btn-purple" id="btn-pilot-access" style="display: none;" onclick="openPilotAccessModal()">
-                <span>🔐</span> Acesso Piloto
-            </button>
-            <a href="/" class="btn">⬅ Voltar ao MRP</a>
+
+            <div style="position: relative;">
+                <button type="button" class="btn btn-ghost" onclick="toggleOptionsMenu(event)" title="Mais opções">
+                    ⚙️ Opções ▾
+                </button>
+                <div class="menu-dropdown" id="options-menu">
+                    <button type="button" class="menu-item" id="menu-opt-access" style="display: none;" onclick="closeOptionsMenu(); openPilotAccessModal();">
+                        <span>Convidados do Piloto</span><span>🔐</span>
+                    </button>
+                    <button type="button" class="menu-item" onclick="closeOptionsMenu(); resetDemoData('SEED_DEMO');">
+                        <span>Restaurar 5 Exemplos</span><span>↺</span>
+                    </button>
+                    <button type="button" class="menu-item" id="menu-opt-clear" style="display: none; color: #fca5a5;" onclick="closeOptionsMenu(); resetDemoData('CLEAR_ALL');">
+                        <span>Limpar Todos os Testes</span><span>✕</span>
+                    </button>
+                    <div class="menu-sep"></div>
+                    <a href="/" class="menu-item">
+                        <span>Voltar ao MRP Principal</span><span>←</span>
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- PORTÃO DE LOGIN DIRETO (QUANDO ACESSADO POR LINK DIRETO SEM SESSÃO) -->
-    <div id="auth-gate" style="display: none; max-width: 460px; margin: 70px auto; background: rgba(17, 24, 39, 0.96); border: 1px solid var(--border); border-radius: 14px; padding: 26px;">
-        <div style="text-align: center; margin-bottom: 16px;">
-            <div style="font-size: 2rem; margin-bottom: 6px;">📣</div>
-            <h2 style="font-size: 1.08rem; font-weight: 900;">Ambiente Piloto — "Eu Sou Sua Voz Aqui"</h2>
-            <p style="font-size: 0.76rem; color: var(--muted); margin-top: 4px;" id="auth-gate-msg">
-                Entre com seu usuário e senha do MRP Tecfag para acessar os testes:
-            </p>
-        </div>
+    <!-- LOGIN DIRETO (SE SESSÃO EXPIRADA) -->
+    <div id="auth-gate" style="display: none; max-width: 400px; margin: 80px auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; padding: 26px;">
+        <h2 style="font-size: 1rem; font-weight: 700; margin-bottom: 6px;">Eu Sou Sua Voz Aqui</h2>
+        <p style="font-size: 0.77rem; color: var(--muted); margin-bottom: 16px;" id="auth-gate-msg">
+            Entre com seu login do MRP para acessar o ambiente de teste.
+        </p>
         <div class="field" style="margin-bottom: 10px;">
-            <label>Usuário ou E-mail Corporativo</label>
-            <input type="text" id="gate-login-user" class="input" placeholder="Ex: admin ou vendas9@tecfag.com.br">
+            <label>Usuário ou E-mail</label>
+            <input type="text" id="gate-login-user" class="input" placeholder="admin">
         </div>
-        <div class="field" style="margin-bottom: 14px;">
-            <label>Senha do MRP</label>
+        <div class="field" style="margin-bottom: 16px;">
+            <label>Senha</label>
             <input type="password" id="gate-login-pass" class="input" placeholder="••••••••" onkeydown="if(event.key==='Enter') doPilotDirectLogin()">
         </div>
-        <button class="btn btn-green" id="btn-gate-login" style="width: 100%; justify-content: center; padding: 10px;" onclick="doPilotDirectLogin()">
-            🔓 Entrar no Ambiente Piloto ➔
+        <button class="btn btn-primary" id="btn-gate-login" style="width: 100%; justify-content: center; padding: 9px;" onclick="doPilotDirectLogin()">
+            Entrar
         </button>
     </div>
 
-    <!-- CONTEÚDO PRINCIPAL -->
+    <!-- PÁGINA PRINCIPAL CLEAN -->
     <div class="page" id="app-content" style="display: none;">
 
-        <!-- SIMULADOR DE VISÃO POR PAPEL -->
-        <div class="sim-bar">
-            <div class="sim-pills" id="sim-role-pills">
-                <span style="font-size: 0.72rem; font-weight: 800; color: var(--muted); margin-right: 4px;">👁️ SIMULAR VISÃO NO TESTE:</span>
-                <button type="button" class="sim-pill active" data-role="DIRETORIA" onclick="setSimulatedRole('DIRETORIA')">👑 Diretoria & Gerência (Gilson / Vinícius)</button>
-                <button type="button" class="sim-pill" data-role="RECEPCAO" onclick="setSimulatedRole('RECEPCAO')">📞 Recepcionista (Portaria 15s)</button>
-                <button type="button" class="sim-pill" data-role="VENDEDOR" onclick="setSimulatedRole('VENDEDOR')">💼 Vendedor ("Eu Sou Sua Voz")</button>
-                <button type="button" class="sim-pill" data-role="SETOR" onclick="setSimulatedRole('SETOR')">⚙️ Departamento Interno (Peças / Fin. / Assist.)</button>
+        <!-- GAVETA OPCIONAL DE CONSULTA LIVRE AO MRP (OCULTA POR PADRÃO P/ NÃO POLUIR A TELA!) -->
+        <div class="free-raiox-drawer" id="free-raiox-drawer">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+                <span style="font-size: 0.8rem; font-weight: 700;">Consulta Rápida no MRP (Projetos, EADI/Navio, Peças e Triagem Técnica)</span>
+                <button type="button" class="btn btn-sm btn-ghost" onclick="toggleFreeRaioX(false)">✕ Fechar</button>
             </div>
-            <div id="sim-role-banner" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.75rem; color: #cbd5e1;"></div>
+            <div style="display: flex; gap: 8px;">
+                <input type="search" id="raiox-input" class="input" placeholder="Digite Cliente, Código PRJTEC, SOL-PEC ou modelo da máquina..." oninput="onRaioXInput(this.value)">
+                <button type="button" class="btn btn-primary" onclick="runRaioXNow()">Consultar</button>
+            </div>
+            <div id="raiox-results-wrap" style="margin-top: 12px; display: none;"></div>
         </div>
 
-        <!-- ESCUDO DO VENDEDOR: CONSULTA RÁPIDA PRÉ-CHAMADO (SEM BOTÕES FIXOS DE EXEMPLO) -->
-        <div class="raiox-box">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-                <div>
-                    <div style="font-size: 0.85rem; font-weight: 900; color: #7dd3fc; display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
-                        <span>⚡ Consulta Rápida no MRP (Para atender ligação antes mesmo de abrir chamado)</span>
-                        <span class="pill pill-ok">🛡️ Oculta Fornecedor e FOB</span>
-                    </div>
-                    <div style="font-size: 0.71rem; color: var(--muted); margin-top: 2px;">
-                        Digite qualquer Cliente, Projeto, SOL-PEC ou Máquina para consultar em 3s — <strong>e dentro de cada chamado aberto o Raio-X já carrega automaticamente os dados daquele chamado!</strong>
-                    </div>
+        <!-- BARRA ÚNICA DE CONTROLE (VISÕES + FILTROS RÁPIDOS + BUSCA) -->
+        <div class="toolbar">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <div class="seg-tabs">
+                    <button type="button" class="seg-tab active" id="tab-btn-board" onclick="switchMainView('BOARD')">
+                        Quadro <span class="seg-count" id="tab-cnt-active">0</span>
+                    </button>
+                    <button type="button" class="seg-tab" id="tab-btn-score" onclick="switchMainView('SCORECARD')">
+                        Placar de Acolhimento
+                    </button>
+                    <button type="button" class="seg-tab" id="tab-btn-archive" onclick="switchMainView('ARCHIVE')">
+                        Concluídos <span class="seg-count" id="tab-cnt-archive">0</span>
+                    </button>
                 </div>
-                <div>
-                    <button type="button" class="btn btn-sm" id="btn-close-raiox" style="display: none;" onclick="closeRaioX()">✕ Recolher Consulta</button>
+
+                <div class="status-chips" id="status-chips-bar">
+                    <button type="button" class="chip active" id="chip-ALL" onclick="setQuickFilter('ALL')">
+                        Todos
+                    </button>
+                    <button type="button" class="chip" id="chip-CALLBACK" onclick="setQuickFilter('CALLBACK')">
+                        <span class="dot dot-amber"></span> Retorno Pendente (<span id="val-callbacks">0</span>)
+                    </button>
+                    <button type="button" class="chip" id="chip-TRANSFER" onclick="setQuickFilter('TRANSFER')">
+                        <span class="dot dot-red"></span> Transferiu s/ Atender (<span id="val-transfers">0</span>)
+                    </button>
+                    <button type="button" class="chip" id="chip-MACHINE_DOWN" onclick="setQuickFilter('MACHINE_DOWN')">
+                        <span class="dot dot-red"></span> Máquina Parada (<span id="val-down">0</span>)
+                    </button>
                 </div>
             </div>
 
-            <div style="display: flex; gap: 8px; margin-top: 9px;">
-                <input type="search" id="raiox-input" class="input" placeholder="🔎 Pesquisar livremente Cliente, Código PRJTEC, SOL-PEC ou SKU da Máquina..." oninput="onRaioXInput(this.value)">
-                <button type="button" class="btn btn-primary" onclick="runRaioXNow()">⚡ Consultar MRP</button>
-            </div>
-
-            <div id="raiox-results-wrap" style="display: none;"></div>
-        </div>
-
-        <!-- KPIs EXECUTIVOS CLICÁVEIS -->
-        <div class="kpi-grid">
-            <div class="kpi-card active-filter" id="kpi-all" onclick="setQuickFilter('ALL')">
-                <div>
-                    <div class="kpi-val" id="val-active" style="color: #38bdf8;">0</div>
-                    <div class="kpi-lbl">Chamados Ativos</div>
-                </div>
-                <span style="font-size: 1.45rem;">📣</span>
-            </div>
-            <div class="kpi-card" id="kpi-callback" onclick="setQuickFilter('CALLBACK')">
-                <div>
-                    <div class="kpi-val" id="val-callbacks" style="color: #fbbf24;">0</div>
-                    <div class="kpi-lbl">Retornos Telef. Pendentes</div>
-                </div>
-                <span style="font-size: 1.45rem;">📞</span>
-            </div>
-            <div class="kpi-card" id="kpi-transfer" onclick="setQuickFilter('TRANSFER')">
-                <div>
-                    <div class="kpi-val" id="val-transfers" style="color: #f87171;">0</div>
-                    <div class="kpi-lbl">Mandou Transferir s/ Atender</div>
-                </div>
-                <span style="font-size: 1.45rem;">🚨</span>
-            </div>
-            <div class="kpi-card" id="kpi-down" onclick="setQuickFilter('MACHINE_DOWN')">
-                <div>
-                    <div class="kpi-val" id="val-down" style="color: #ef4444;">0</div>
-                    <div class="kpi-lbl">Máquina Parada no Cliente</div>
-                </div>
-                <span style="font-size: 1.45rem;">🔴</span>
-            </div>
-            <div class="kpi-card" id="kpi-resolved" onclick="switchMainView('ARCHIVE')">
-                <div>
-                    <div class="kpi-val" id="val-resolved" style="color: #34d399;">0</div>
-                    <div class="kpi-lbl">Resolvidos & Cliente Avisado</div>
-                </div>
-                <span style="font-size: 1.45rem;">🏁</span>
+            <div class="filters-right">
+                <input type="search" id="board-search" class="input" style="width: 220px;" placeholder="Buscar chamado..." oninput="renderCurrentView()">
+                <select id="filter-dept" class="input" style="width: 175px;" onchange="renderCurrentView()">
+                    <option value="ALL">Todos os setores</option>
+                </select>
+                <select id="filter-seller" class="input" style="width: 175px;" onchange="renderCurrentView()">
+                    <option value="ALL">Todos os vendedores</option>
+                </select>
             </div>
         </div>
 
-        <!-- ABAS DE VISÃO (QUADRO 4 ETAPAS vs PLACAR DE DISCIPLINA vs HISTÓRICO) + FILTROS -->
-        <div class="filter-row">
-            <div style="display: inline-flex; background: rgba(11, 15, 25, 0.9); padding: 4px; border-radius: 9px; border: 1px solid var(--border); gap: 4px; flex-wrap: wrap;">
-                <button type="button" class="btn btn-sm btn-primary" id="tab-btn-board" onclick="switchMainView('BOARD')">
-                    📋 Quadro Ativo (4 Etapas) <span id="tab-cnt-active" style="background:rgba(255,255,255,0.2); padding:1px 6px; border-radius:999px;">0</span>
-                </button>
-                <button type="button" class="btn btn-sm" id="tab-btn-score" onclick="switchMainView('SCORECARD')">
-                    🏆 Placar de Disciplina (Gilson & Vinícius)
-                </button>
-                <button type="button" class="btn btn-sm" id="tab-btn-archive" onclick="switchMainView('ARCHIVE')">
-                    🗄️ Histórico de Resolvidos <span id="tab-cnt-archive" style="background:rgba(16,185,129,0.2); color:#34d399; padding:1px 6px; border-radius:999px;">0</span>
-                </button>
-            </div>
-
-            <div style="flex: 1; min-width: 220px;">
-                <input type="search" id="board-search" class="input" placeholder="🔍 Filtrar cards por Cliente, Vendedor, Máquina, NF ou Assunto..." oninput="renderCurrentView()">
-            </div>
-
-            <select id="filter-dept" class="input" style="width: auto; min-width: 195px;" onchange="renderCurrentView()">
-                <option value="ALL">🏢 Todos os 6 Departamentos</option>
-            </select>
-
-            <select id="filter-seller" class="input" style="width: auto; min-width: 195px;" onchange="renderCurrentView()">
-                <option value="ALL">💼 Todos os Vendedores</option>
-            </select>
-        </div>
-
-        <!-- VISÃO 1: QUADRO KANBAN DE 4 ETAPAS -->
+        <!-- VISÃO 1: QUADRO KANBAN CLEAN DE 4 COLUNAS -->
         <div class="board" id="kanban-board"></div>
 
-        <!-- VISÃO 2: PLACAR SEMANAL DE DISCIPLINA & ACOLHIMENTO (GILSON & VINÍCIUS VIDOTTI) -->
-        <div id="scorecard-view" style="display: none; background: rgba(17, 24, 39, 0.92); border: 1px solid var(--border); border-radius: 12px; padding: 16px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-                <div>
-                    <h3 style="font-size: 0.96rem; font-weight: 900; color: #f8fafc;">🏆 Placar Semanal de Disciplina & Acolhimento — "Eu Sou Sua Voz Aqui"</h3>
-                    <div style="font-size: 0.73rem; color: var(--muted);">
-                        Gestão à vista para Diretoria e Gerência Comercial: mede quem acolhe o cliente na Recepção, quem avisa preventivamente e quem tentou "empurrar" o ramal para outro setor sem atender.
-                    </div>
-                </div>
-            </div>
-            <div style="overflow-x: auto;">
-                <table style="width: 100%; border-collapse: collapse; font-size: 0.77rem;">
+        <!-- VISÃO 2: PLACAR DE ACOLHIMENTO -->
+        <div id="scorecard-view" style="display: none;">
+            <div class="table-box">
+                <table class="clean-table">
                     <thead>
-                        <tr style="border-bottom: 1px solid var(--border); text-align: left; color: var(--muted); font-size: 0.69rem; text-transform: uppercase;">
-                            <th style="padding: 9px 10px;">Vendedor</th>
-                            <th style="padding: 9px 10px; text-align: center;">Total Chamados</th>
-                            <th style="padding: 9px 10px; text-align: center;">Ligações Recepção</th>
-                            <th style="padding: 9px 10px; text-align: center;">🟢 Atendeu na Hora</th>
-                            <th style="padding: 9px 10px; text-align: center;">🟡 Ocupado (Retorno)</th>
-                            <th style="padding: 9px 10px; text-align: center;">🔴 Mandou Transferir s/ Atender</th>
-                            <th style="padding: 9px 10px; text-align: center;">🔔 Avisos Proativos</th>
-                            <th style="padding: 9px 10px; text-align: center;">Taxa de Acolhimento</th>
-                            <th style="padding: 9px 10px; text-align: center;">🏁 Fechados no Cliente</th>
+                        <tr>
+                            <th>Vendedor</th>
+                            <th style="text-align:center;">Chamados</th>
+                            <th style="text-align:center;">Ligações Recepção</th>
+                            <th style="text-align:center;">Atendeu na Hora</th>
+                            <th style="text-align:center;">Ocupado (Retornou)</th>
+                            <th style="text-align:center;">Transferiu s/ Atender</th>
+                            <th style="text-align:center;">Taxa de Acolhimento</th>
+                            <th style="text-align:center;">Concluídos</th>
                         </tr>
                     </thead>
                     <tbody id="scorecard-tbody"></tbody>
@@ -665,26 +655,22 @@
             </div>
         </div>
 
-        <!-- VISÃO 3: ARQUIVO HISTÓRICO DE RESOLVIDOS -->
-        <div id="archive-view" style="display: none; background: rgba(17, 24, 39, 0.92); border: 1px solid var(--border); border-radius: 12px; padding: 16px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-                <div>
-                    <h3 style="font-size: 0.96rem; font-weight: 900; color: #f8fafc;">🗄️ Histórico de Solicitações Resolvidas & Confirmadas com o Cliente</h3>
-                    <div style="font-size: 0.73rem; color: var(--muted);">Somente entra aqui após o vendedor confirmar na Etapa 4 que falou com o cliente e entregou a solução.</div>
-                </div>
-                <button class="btn btn-sm btn-green" onclick="exportArchiveCsv()">📥 Exportar Excel (CSV)</button>
+        <!-- VISÃO 3: CONCLUÍDOS -->
+        <div id="archive-view" style="display: none;">
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
+                <button class="btn btn-sm" onclick="exportArchiveCsv()">Exportar CSV</button>
             </div>
-            <div style="overflow-x: auto;">
-                <table style="width: 100%; border-collapse: collapse; font-size: 0.77rem;">
+            <div class="table-box">
+                <table class="clean-table">
                     <thead>
-                        <tr style="border-bottom: 1px solid var(--border); text-align: left; color: var(--muted); font-size: 0.69rem; text-transform: uppercase;">
-                            <th style="padding: 9px 10px;">Código / Canal</th>
-                            <th style="padding: 9px 10px;">Cliente</th>
-                            <th style="padding: 9px 10px;">Vendedor ("Voz")</th>
-                            <th style="padding: 9px 10px;">Setor Acionado</th>
-                            <th style="padding: 9px 10px;">Solução & Retorno ao Cliente</th>
-                            <th style="padding: 9px 10px;">Concluído em</th>
-                            <th style="padding: 9px 10px;">Ação</th>
+                        <tr>
+                            <th>Código</th>
+                            <th>Cliente / Máquina</th>
+                            <th>Vendedor</th>
+                            <th>Setor</th>
+                            <th>Solução & Confirmação com o Cliente</th>
+                            <th>Concluído</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody id="archive-tbody"></tbody>
@@ -693,101 +679,95 @@
         </div>
     </div>
 
-    <!-- MODAL 1: PORTARIA DA RECEPCIONISTA (REGISTRO ULTRA-RÁPIDO EM 15 SEGUNDOS) -->
+    <!-- MODAL 1: RECEPÇÃO (15 SEGUNDOS — LIMPO E DIRETO) -->
     <div class="modal-backdrop" id="modal-reception">
         <div class="modal modal-sm">
             <div class="modal-head">
                 <div>
-                    <h3 style="font-size: 1rem; font-weight: 900; color: #fde68a;">📞 Portaria da Voz do Cliente — Registro da Recepcionista (15s)</h3>
-                    <div style="font-size: 0.72rem; color: var(--muted);">Substitui recados em papel/Teams e impede que o cliente seja jogado de um setor para outro sem dono.</div>
+                    <h3 style="font-size: 0.96rem; font-weight: 700;">Registrar Ligação na Recepção</h3>
+                    <div style="font-size: 0.74rem; color: var(--muted); margin-top: 2px;">Direciona ao vendedor da conta sem deixar o cliente sem resposta.</div>
                 </div>
-                <button class="btn btn-sm" onclick="closeModal('modal-reception')">✕</button>
+                <button class="btn btn-sm btn-ghost" onclick="closeModal('modal-reception')">✕</button>
             </div>
             <div class="modal-body">
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>Cliente / Empresa na Linha*</label>
-                        <input type="text" id="rec-client-name" class="input" placeholder="Ex: Laticínios Boa Vista">
+                        <label>Cliente / Empresa*</label>
+                        <input type="text" id="rec-client-name" class="input" placeholder="Nome da empresa">
                     </div>
                     <div class="field">
-                        <label>Nome do Contato + Telefone / WhatsApp*</label>
-                        <input type="text" id="rec-client-phone" class="input" placeholder="Ex: Sr. Paulo (19) 99811-2233">
+                        <label>Contato e Telefone*</label>
+                        <input type="text" id="rec-client-phone" class="input" placeholder="Nome e telefone">
                     </div>
                 </div>
 
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>Qual Vendedor o Cliente Procurou?*</label>
+                        <label>Vendedor Procurado*</label>
                         <select id="rec-seller" class="input"></select>
                     </div>
                     <div class="field">
-                        <label>Sobre qual tema ele quer falar?</label>
+                        <label>Assunto Principal</label>
                         <select id="rec-topic" class="input" onchange="syncDeptFromTopic('rec-topic', 'rec-dept')"></select>
                     </div>
                 </div>
 
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>Setor Relacionado (Pré-sugerido)</label>
+                        <label>Setor Relacionado</label>
                         <select id="rec-dept" class="input"></select>
                     </div>
                     <div class="field">
-                        <label>Gravidade Relatada na Ligação</label>
+                        <label>Urgência</label>
                         <select id="rec-urgency" class="input"></select>
                     </div>
                 </div>
 
-                <div class="field" style="margin-bottom: 11px;">
-                    <label>Resumo Rápido em 1 Linha (Máquina / Pedido / Assunto)*</label>
-                    <input type="text" id="rec-question" class="input" placeholder="Ex: Quer saber previsão da peça da seladora FRD-1000 / pediu 2ª via de boleto">
+                <div class="field" style="margin-bottom: 12px;">
+                    <label>Resumo em 1 linha*</label>
+                    <input type="text" id="rec-question" class="input" placeholder="O que o cliente solicitou?">
                 </div>
 
                 <div class="field">
-                    <label style="color: #7dd3fc; font-size: 0.74rem;">👉 O QUE ACONTECEU AO CHAMAR O VENDEDOR NO RAMAL?*</label>
+                    <label>Desfecho ao tentar passar para o vendedor*</label>
                     <div class="outcome-grid" id="rec-outcome-buttons">
-                        <button type="button" class="outcome-btn sel-ok" data-outcome="SELLER_ANSWERED" onclick="selectReceptionOutcome('SELLER_ANSWERED')">
-                            🟢 <strong>Vendedor Atendeu</strong>
-                            <div style="font-size:0.67rem; font-weight:500; opacity:0.85; margin-top:2px;">Rascunho já cai pronto na tela dele p/ direcionar.</div>
+                        <button type="button" class="outcome-btn active" data-outcome="SELLER_ANSWERED" onclick="selectReceptionOutcome('SELLER_ANSWERED')">
+                            🟢 Vendedor atendeu
                         </button>
                         <button type="button" class="outcome-btn" data-outcome="SELLER_BUSY_CALLBACK" onclick="selectReceptionOutcome('SELLER_BUSY_CALLBACK')">
-                            🟡 <strong>Não Atendeu / Ocupado</strong>
-                            <div style="font-size:0.67rem; font-weight:500; opacity:0.85; margin-top:2px;">Liga cronômetro obrigatório de retorno (30 min).</div>
+                            🟡 Ocupado (retornar em 30 min)
                         </button>
                         <button type="button" class="outcome-btn" data-outcome="SELLER_ASKED_TRANSFER" onclick="selectReceptionOutcome('SELLER_ASKED_TRANSFER')">
-                            🔴 <strong>Pediu p/ Transferir s/ Atender</strong>
-                            <div style="font-size:0.67rem; font-weight:500; opacity:0.85; margin-top:2px;">Mantém card no nome dele + registra no Placar Gerencial!</div>
+                            🔴 Pediu p/ transferir s/ atender
                         </button>
                         <button type="button" class="outcome-btn" data-outcome="SELLER_ABSENT_COVERED" onclick="selectReceptionOutcome('SELLER_ABSENT_COVERED')">
-                            🟣 <strong>Ausente / Em Férias</strong>
-                            <div style="font-size:0.67rem; font-weight:500; opacity:0.85; margin-top:2px;">Aciona cobertura imediata da Liderança Comercial.</div>
+                            🟣 Ausente / Férias
                         </button>
                     </div>
                 </div>
             </div>
             <div class="modal-foot">
-                <button class="btn" onclick="closeModal('modal-reception')">Cancelar</button>
-                <button class="btn btn-amber" style="background:#d97706; color:#fff; border-color:#fbbf24;" onclick="submitReceptionCall()">
-                    📞 Registrar Ligação & Notificar Vendedor
-                </button>
+                <button class="btn btn-ghost" onclick="closeModal('modal-reception')">Cancelar</button>
+                <button class="btn btn-primary" onclick="submitReceptionCall()">Registrar Ligação</button>
             </div>
         </div>
     </div>
 
-    <!-- MODAL 2: NOVA SOLICITAÇÃO DIRETA PELO VENDEDOR (30 SEGUNDOS) -->
+    <!-- MODAL 2: NOVA SOLICITAÇÃO PELO VENDEDOR (LIMPO) -->
     <div class="modal-backdrop" id="modal-new-seller">
         <div class="modal modal-sm">
             <div class="modal-head">
                 <div>
-                    <h3 style="font-size: 1rem; font-weight: 900; color: #6ee7b7;">➕ Abrir & Direcionar Solicitação do Cliente (30s)</h3>
-                    <div style="font-size: 0.72rem; color: var(--muted);">Você continua como a "Voz do Cliente" enquanto o setor destino executa com SLA definido.</div>
+                    <h3 style="font-size: 0.96rem; font-weight: 700;">Nova Solicitação do Cliente</h3>
+                    <div style="font-size: 0.74rem; color: var(--muted); margin-top: 2px;">Direcione ao departamento correto mantendo o acompanhamento na sua carteira.</div>
                 </div>
-                <button class="btn btn-sm" onclick="closeModal('modal-new-seller')">✕</button>
+                <button class="btn btn-sm btn-ghost" onclick="closeModal('modal-new-seller')">✕</button>
             </div>
             <div class="modal-body">
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>Razão Social / Nome do Cliente*</label>
-                        <input type="text" id="new-client-name" class="input" placeholder="Ex: Alimentos São José Ltda">
+                        <label>Cliente / Razão Social*</label>
+                        <input type="text" id="new-client-name" class="input">
                     </div>
                     <div class="field">
                         <label>CNPJ / CPF</label>
@@ -797,237 +777,230 @@
 
                 <div class="form-grid-2">
                     <div class="field">
-                        <label>Contato + WhatsApp do Cliente</label>
-                        <input type="text" id="new-client-phone" class="input" placeholder="Ex: Mariana (11) 99812-3344">
+                        <label>Contato / WhatsApp</label>
+                        <input type="text" id="new-client-phone" class="input">
                     </div>
                     <div class="field">
-                        <label>Vendedor Responsável ("Dono da Voz")*</label>
+                        <label>Vendedor Responsável*</label>
                         <select id="new-seller" class="input"></select>
                     </div>
                 </div>
 
                 <div class="form-grid-3">
                     <div class="field">
-                        <label>Tema da Solicitação*</label>
+                        <label>Assunto*</label>
                         <select id="new-topic" class="input" onchange="syncDeptFromTopic('new-topic', 'new-dept')"></select>
                     </div>
                     <div class="field">
-                        <label>Departamento Destino*</label>
+                        <label>Setor Destino*</label>
                         <select id="new-dept" class="input"></select>
                     </div>
                     <div class="field">
-                        <label>Gravidade & Prazo (SLA)*</label>
+                        <label>Urgência*</label>
                         <select id="new-urgency" class="input"></select>
                     </div>
                 </div>
 
                 <div class="form-grid-3">
                     <div class="field">
-                        <label>Máquina / Peça (SKU)</label>
-                        <input type="text" id="new-machine-sku" class="input" placeholder="Ex: DGF500, BF650...">
+                        <label>Código / Modelo Máquina</label>
+                        <input type="text" id="new-machine-sku" class="input" placeholder="Ex: DGF500">
                     </div>
                     <div class="field">
-                        <label>Descrição Equipamento</label>
-                        <input type="text" id="new-machine-name" class="input" placeholder="Ex: Envasadora DGF 500">
+                        <label>Descrição Máquina</label>
+                        <input type="text" id="new-machine-name" class="input">
                     </div>
                     <div class="field">
-                        <label>Nº Pedido / NF / Série</label>
-                        <input type="text" id="new-erp-ref" class="input" placeholder="Ex: NF 0079554 / SOL-PEC">
+                        <label>Pedido / NF / Referência</label>
+                        <input type="text" id="new-erp-ref" class="input">
                     </div>
-                </div>
-
-                <div class="field" style="margin-bottom: 10px;">
-                    <label>O que o cliente precisa? (Contexto claro para o setor resolver de primeira)*</label>
-                    <textarea id="new-question" rows="3" class="input" placeholder="Descreva exatamente o pedido ou dúvida do cliente..."></textarea>
                 </div>
 
                 <div class="field">
-                    <label>Vínculo Automático do Raio-X MRP (Opcional)</label>
-                    <input type="text" id="new-mrp-ref" class="input" placeholder="Preenchido automaticamente quando aberto a partir do Raio-X">
+                    <label>Descrição da Solicitação*</label>
+                    <textarea id="new-question" rows="3" class="input" placeholder="Explique de forma objetiva o que o cliente precisa..."></textarea>
                 </div>
+                <input type="hidden" id="new-mrp-ref">
             </div>
             <div class="modal-foot">
-                <button class="btn" onclick="closeModal('modal-new-seller')">Cancelar</button>
-                <button class="btn btn-green" onclick="submitSellerTicket()">📨 Enviar Direto p/ Fila do Setor & Acompanhar ➔</button>
+                <button class="btn btn-ghost" onclick="closeModal('modal-new-seller')">Cancelar</button>
+                <button class="btn btn-primary" onclick="submitSellerTicket()">Enviar ao Setor</button>
             </div>
         </div>
     </div>
 
-    <!-- MODAL 3: FICHA 360º DO CHAMADO + COPILOTO DE ARGUMENTOS + TRAVA DE RETORNO AO CLIENTE -->
+    <!-- MODAL 3: CHAMADO ABERTO — VISUAL CLEAN COM 3 ABAS INTERNAS -->
     <div class="modal-backdrop" id="modal-ticket-detail">
         <div class="modal">
             <div class="modal-head">
                 <div>
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <span class="card-code" id="det-code">VOZ-PILOTO-001</span>
-                        <h3 style="font-size: 1.02rem; font-weight: 900;" id="det-client-title">Cliente</h3>
-                        <span id="det-header-badges"></span>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <h3 style="font-size: 1.05rem; font-weight: 700; color: #fff;" id="det-client-title">Cliente</h3>
+                        <span class="badge-subtle" id="det-code">VOZ-001</span>
+                        <span class="badge-subtle" id="det-stage-pill"></span>
                     </div>
-                    <div style="font-size: 0.72rem; color: var(--muted); margin-top: 3px;" id="det-subtitle"></div>
+                    <div style="font-size: 0.74rem; color: var(--muted); margin-top: 4px;" id="det-subtitle"></div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 7px;">
-                    <button class="btn btn-sm btn-primary" onclick="loadInlineTicketRaioX(true)" title="Recarregar o Raio-X deste chamado aqui dentro mesmo (sem fechar o chamado)">
-                        🔄 Atualizar Raio-X deste Chamado
-                    </button>
-                    <button class="btn btn-sm btn-red" onclick="deleteCurrentTicket()" title="Excluir chamado de teste">🗑️</button>
-                    <button class="btn btn-sm" onclick="closeModal('modal-ticket-detail')">✕ Fechar</button>
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <button type="button" class="btn btn-sm btn-ghost" id="btn-toggle-edit" onclick="toggleEditTicketFields()">Editar dados</button>
+                    <button type="button" class="btn btn-sm btn-ghost" style="color: #fca5a5;" onclick="deleteCurrentTicket()" title="Excluir">Excluir</button>
+                    <button type="button" class="btn btn-sm btn-ghost" onclick="closeModal('modal-ticket-detail')">✕</button>
                 </div>
             </div>
 
             <div class="modal-body">
-                <div class="stepper" id="det-stepper"></div>
+                <!-- BARRA FINA DE PROGRESSO DAS 4 ETAPAS -->
+                <div class="slim-steps" id="det-stepper"></div>
 
-                <!-- ALERTA DE RETORNO TELEFÔNICO OBRIGATÓRIO (QUANDO VEIO DA RECEPÇÃO E NÃO ATENDEU / EMPURROU RAMAL) -->
-                <div id="det-callback-alert-box" style="display: none; margin-bottom: 13px; padding: 12px 14px; border-radius: 10px; background: rgba(127, 29, 29, 0.45); border: 1px solid #ef4444; border-left: 5px solid #ef4444;">
-                    <div style="font-size: 0.82rem; font-weight: 900; color: #fecaca; margin-bottom: 5px;" id="det-callback-alert-title">
-                        📞 RETORNO TELEFÔNICO OBRIGATÓRIO AO CLIENTE
-                    </div>
-                    <div style="font-size: 0.74rem; color: #fee2e2; margin-bottom: 9px;">
-                        Pela regra <strong>"Eu Sou Sua Voz Aqui"</strong>, ligue para o cliente usando o <strong>Copiloto de Argumentos abaixo</strong>, acolha a demanda e registre o resumo da conversa para liberar o envio ao departamento:
+                <!-- AVISO LIMPO DE RETORNO DE LIGAÇÃO (SÓ APARECE SE PENDENTE DA RECEPÇÃO) -->
+                <div id="det-callback-alert-box" style="display: none; margin-bottom: 16px; padding: 12px 14px; border-radius: 8px; background: rgba(239, 68, 68, 0.09); border: 1px solid rgba(239, 68, 68, 0.35);">
+                    <div style="font-size: 0.79rem; font-weight: 700; color: #fca5a5; margin-bottom: 8px;" id="det-callback-alert-title">
+                        Retorno telefônico pendente ao cliente
                     </div>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <input type="text" id="det-callback-note-input" class="input" style="flex: 1; min-width: 240px;" placeholder="Ex: Retornei p/ o cliente Marcos, expliquei a previsão do EADI e acionei Projetos/Logística...">
-                        <button type="button" class="btn btn-green" onclick="confirmSellerCallbackDone()">✅ Confirmar que Falei c/ o Cliente</button>
+                        <input type="text" id="det-callback-note-input" class="input" style="flex: 1; min-width: 220px;" placeholder="Registre o resumo da conversa ao retornar para o cliente...">
+                        <button type="button" class="btn btn-green" onclick="confirmSellerCallbackDone()">Confirmar Retorno</button>
                     </div>
                 </div>
 
-                <div class="modal-grid">
-                    <!-- COLUNA ESQUERDA: RAIO-X CONTEXTUALIZADO DESTE CHAMADO + COPILOTO + DADOS + SETOR + FECHAMENTO -->
+                <!-- ABAS INTERNAS DO CHAMADO (SEM POLUIR TUDO NA MESMA TELA!) -->
+                <div class="subtabs">
+                    <button type="button" class="subtab active" id="subtab-btn-main" onclick="switchTicketSubtab('MAIN')">
+                        Andamento do Chamado
+                    </button>
+                    <button type="button" class="subtab" id="subtab-btn-raiox" onclick="switchTicketSubtab('RAIOX')">
+                        ⚡ Raio-X no MRP <span id="det-raiox-count" style="font-size:0.7rem; color:var(--primary); margin-left:3px;"></span>
+                    </button>
+                    <button type="button" class="subtab" id="subtab-btn-copilot" onclick="switchTicketSubtab('COPILOT')">
+                        💬 Argumento & WhatsApp
+                    </button>
+                </div>
+
+                <div class="modal-cols">
+                    <!-- COLUNA PRINCIPAL (MUDA CONFORME A SUB-ABA ESCOLHIDA, MANTENDO O CHAMADO ABERTO) -->
                     <div>
-                        <!-- RAIO-X AUTOMÁTICO EXCLUSIVO DESTE CHAMADO (MANTÉM O CHAMADO ABERTO!) -->
-                        <div class="panel" style="background: rgba(13, 21, 38, 0.94); border-color: rgba(56, 189, 248, 0.45);">
-                            <div class="panel-title" style="color: #38bdf8;">
-                                <span>⚡ Raio-X no MRP Relacionado a Este Chamado (Cliente + Máquina)</span>
-                                <span class="pill pill-blue" id="det-inline-raiox-badge">Consultando MRP...</span>
-                            </div>
-                            <div id="det-inline-raiox-body" style="font-size: 0.73rem; color: #cbd5e1;"></div>
-                        </div>
-
-                        <!-- COPILOTO DE ARGUMENTOS COMERCIAIS & WHATSAPP 1 CLIQUE -->
-                        <div class="panel" style="background: linear-gradient(135deg, rgba(14, 165, 233, 0.11), rgba(16, 185, 129, 0.09)); border-color: rgba(56, 189, 248, 0.4);">
-                            <div class="panel-title" style="color: #7dd3fc;">
-                                <span id="det-copilot-title">🧠 Copiloto de Argumentação Comercial Segura</span>
-                                <span class="pill pill-ok">Zero exposição de fornecedor</span>
-                            </div>
-                            <div style="font-size: 0.72rem; color: #fca5a5; font-weight: 700; margin-bottom: 7px;" id="det-copilot-dont"></div>
-                            <div style="background: rgba(9, 13, 22, 0.75); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 9px 11px; font-size: 0.75rem; color: #e0f2fe; line-height: 1.45; margin-bottom: 9px;">
-                                <div style="font-size: 0.68rem; font-weight: 900; color: #38bdf8; text-transform: uppercase; margin-bottom: 3px;">📞 Roteiro Verbal p/ Falar ao Telefone c/ Autoridade:</div>
-                                <div id="det-copilot-phone"></div>
-                            </div>
-                            <div style="background: rgba(9, 13, 22, 0.75); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 9px 11px;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap;">
-                                    <span style="font-size: 0.68rem; font-weight: 900; color: #34d399; text-transform: uppercase;">📲 Mensagem Pronta p/ WhatsApp do Cliente:</span>
-                                    <button type="button" class="btn btn-sm btn-green" onclick="copyWhatsappReply()">📋 Copiar p/ WhatsApp (1 Clique)</button>
+                        <!-- SUB-ABA 1: ANDAMENTO LIMPO & PROGRESSIVO -->
+                        <div id="subtab-panel-main">
+                            <!-- MODO LEITURA LIMPO (PADRÃO) -->
+                            <div id="det-readonly-summary">
+                                <div class="info-grid">
+                                    <div>
+                                        <div class="info-lbl">Equipamento / Referência</div>
+                                        <div class="info-val" id="ro-machine">-</div>
+                                    </div>
+                                    <div>
+                                        <div class="info-lbl">Setor Acionado</div>
+                                        <div class="info-val" id="ro-dept">-</div>
+                                    </div>
+                                    <div>
+                                        <div class="info-lbl">Contato do Cliente</div>
+                                        <div class="info-val" id="ro-contact">-</div>
+                                    </div>
+                                    <div>
+                                        <div class="info-lbl">Posição Vinculada do MRP</div>
+                                        <div class="info-val" id="ro-mrp-ref" style="color: #7dd3fc;">-</div>
+                                    </div>
+                                    <div style="grid-column: 1 / -1;">
+                                        <div class="info-lbl">Solicitação do Cliente</div>
+                                        <div class="info-val" id="ro-question">-</div>
+                                    </div>
                                 </div>
-                                <textarea id="det-copilot-whatsapp" rows="4" class="input" style="font-size: 0.73rem; line-height: 1.4;"></textarea>
-                            </div>
-                        </div>
-
-                        <!-- DADOS DO CLIENTE & ROTEAMENTO -->
-                        <div class="panel">
-                            <div class="panel-title">
-                                <span>📦 Dados do Cliente, Máquina & Direcionamento Interno</span>
-                            </div>
-                            <div class="form-grid-3">
-                                <div class="field">
-                                    <label>Cliente / Empresa</label>
-                                    <input type="text" id="det-client-name" class="input">
-                                </div>
-                                <div class="field">
-                                    <label>CNPJ / CPF</label>
-                                    <input type="text" id="det-client-cnpj" class="input">
-                                </div>
-                                <div class="field">
-                                    <label>Contato / WhatsApp</label>
-                                    <input type="text" id="det-client-phone" class="input">
-                                </div>
-                            </div>
-                            <div class="form-grid-3">
-                                <div class="field">
-                                    <label>Vendedor ("Voz do Cliente")</label>
-                                    <select id="det-seller" class="input"></select>
-                                </div>
-                                <div class="field">
-                                    <label>Tema da Demanda</label>
-                                    <select id="det-topic" class="input"></select>
-                                </div>
-                                <div class="field">
-                                    <label>Gravidade / SLA</label>
-                                    <select id="det-urgency" class="input"></select>
-                                </div>
-                            </div>
-                            <div class="form-grid-3">
-                                <div class="field">
-                                    <label>Departamento Acionado</label>
-                                    <select id="det-dept" class="input"></select>
-                                </div>
-                                <div class="field">
-                                    <label>Máquina / SKU</label>
-                                    <input type="text" id="det-machine-sku" class="input" placeholder="SKU">
-                                </div>
-                                <div class="field">
-                                    <label>Nº Pedido / NF / SOL-PEC / N.S.</label>
-                                    <input type="text" id="det-erp-ref" class="input">
-                                </div>
-                            </div>
-                            <div class="field" style="margin-bottom: 9px;">
-                                <label>Equipamento + Referência Cruzada do MRP</label>
-                                <div class="form-grid-2" style="margin-bottom: 0;">
-                                    <input type="text" id="det-machine-name" class="input" placeholder="Nome da máquina">
-                                    <input type="text" id="det-mrp-ref" class="input" placeholder="Posição puxada do MRP (EADI / Projeto / SOL-PEC)">
-                                </div>
-                            </div>
-                            <div class="field" style="margin-bottom: 9px;">
-                                <label>Relato / Solicitação do Cliente*</label>
-                                <textarea id="det-question" rows="2" class="input"></textarea>
-                            </div>
-                            <div class="field" style="margin-bottom: 9px;">
-                                <label>Acolhimento & Triagem Registrada pelo Vendedor</label>
-                                <textarea id="det-triage-notes" rows="2" class="input" placeholder="O que o vendedor já alinhou ou verificou no Raio-X com o cliente..."></textarea>
                             </div>
 
-                            <!-- ANEXO (PRINT WHATSAPP / FOTO PEÇA / BOLETO PDF) -->
+                            <!-- MODO EDIÇÃO DE CADASTRO (SÓ ABRE SE CLICAR EM "EDITAR DADOS") -->
+                            <div id="det-edit-fields" style="display: none; padding: 14px; border: 1px solid var(--border-strong); border-radius: 8px; margin-bottom: 14px;">
+                                <div class="form-grid-2">
+                                    <div class="field"><label>Cliente</label><input type="text" id="det-client-name" class="input"></div>
+                                    <div class="field"><label>CNPJ / CPF</label><input type="text" id="det-client-cnpj" class="input"></div>
+                                </div>
+                                <div class="form-grid-2">
+                                    <div class="field"><label>Contato / Telefone</label><input type="text" id="det-client-phone" class="input"></div>
+                                    <div class="field"><label>Vendedor</label><select id="det-seller" class="input"></select></div>
+                                </div>
+                                <div class="form-grid-3">
+                                    <div class="field"><label>Assunto</label><select id="det-topic" class="input"></select></div>
+                                    <div class="field"><label>Setor Destino</label><select id="det-dept" class="input"></select></div>
+                                    <div class="field"><label>Urgência</label><select id="det-urgency" class="input"></select></div>
+                                </div>
+                                <div class="form-grid-3">
+                                    <div class="field"><label>SKU Máquina</label><input type="text" id="det-machine-sku" class="input"></div>
+                                    <div class="field"><label>Nome Máquina</label><input type="text" id="det-machine-name" class="input"></div>
+                                    <div class="field"><label>Pedido / NF</label><input type="text" id="det-erp-ref" class="input"></div>
+                                </div>
+                                <div class="field" style="margin-bottom: 10px;">
+                                    <label>Posição Vinculada do MRP</label>
+                                    <input type="text" id="det-mrp-ref" class="input">
+                                </div>
+                                <div class="field">
+                                    <label>Solicitação do Cliente</label>
+                                    <textarea id="det-question" rows="2" class="input"></textarea>
+                                </div>
+                            </div>
+
+                            <!-- AÇÃO PROGRESSIVA (MOSTRA APENAS O CAMPO RELEVANTE PARA A ETAPA!) -->
+                            <div class="action-card" id="box-stage-1-triage">
+                                <div class="field">
+                                    <label>Triagem / Observação do Vendedor para o Setor</label>
+                                    <textarea id="det-triage-notes" rows="2" class="input" placeholder="Opcional: anote detalhes levantados com o cliente antes de enviar ao setor..."></textarea>
+                                </div>
+                            </div>
+
+                            <div class="action-card" id="box-stage-23-dept">
+                                <div class="field">
+                                    <label>Resposta / Solução do Departamento Interno*</label>
+                                    <textarea id="det-dept-response" rows="3" class="input" placeholder="Escreva de forma clara a resposta ou solução para o vendedor informar ao cliente..."></textarea>
+                                </div>
+                            </div>
+
+                            <div class="action-card" id="box-stage-4-close" style="border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.06);">
+                                <div class="field">
+                                    <label style="color: #6ee7b7;">Confirmação Final: Retorno Dado ao Cliente pelo Vendedor*</label>
+                                    <input type="text" id="det-client-informed" class="input" placeholder="Ex: Enviei no WhatsApp e confirmei com o cliente — atendimento resolvido.">
+                                </div>
+                            </div>
+
+                            <!-- ANEXO DISCRETO -->
                             <input type="file" id="det-attach-input" style="display: none;" onchange="uploadTicketAttachment(this.files[0])">
-                            <div id="det-attach-bar" style="padding: 8px 11px; border-radius: 8px; background: rgba(15, 23, 42, 0.8); border: 1px dashed rgba(148, 163, 184, 0.35); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.74rem;"></div>
+                            <div id="det-attach-bar" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px dashed var(--border-strong); border-radius: 7px; font-size: 0.74rem; color: var(--muted);"></div>
                         </div>
 
-                        <!-- PAINEL DO DEPARTAMENTO DESTINO (ETAPAS 2, 3 E 4) -->
-                        <div class="panel" style="border-color: rgba(168, 85, 247, 0.45);">
-                            <div class="panel-title" style="color: #d8b4fe;">
-                                <span>⚙️ Tratativa & Posicionamento do Departamento Interno</span>
-                                <span id="det-dept-leader-pill" class="pill pill-purple"></span>
+                        <!-- SUB-ABA 2: RAIO-X CONTEXTUALIZADO DESTE CHAMADO (DENTRO DO CHAMADO ABERTO!) -->
+                        <div id="subtab-panel-raiox" style="display: none;">
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+                                <span style="font-size: 0.75rem; color: var(--muted);">Dados reais encontrados no MRP para este cliente / máquina (sem expor fornecedor ou FOB):</span>
+                                <button type="button" class="btn btn-sm" onclick="loadInlineTicketRaioX(true)">↻ Atualizar</button>
                             </div>
-                            <div class="field">
-                                <label>Posicionamento Oficial / Solução do Setor (Obrigatório p/ devolver pronto à Coluna 4 do Vendedor)*</label>
-                                <textarea id="det-dept-response" rows="3" class="input" placeholder="Ex: 2ª via do boleto gerada e anexada acima / Peça disponível na prateleira p/ envio Sedex hoje / Orientação técnica de 6 bar validada..."></textarea>
-                            </div>
+                            <div id="det-inline-raiox-body"></div>
                         </div>
 
-                        <!-- PAINEL DE FECHAMENTO NA PONTA PELO VENDEDOR (ETAPA 4 — TRAVA DE QUALIDADE) -->
-                        <div class="panel" id="panel-stage-4-close" style="border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.07);">
-                            <div class="panel-title" style="color: #34d399;">
-                                <span>🏁 Etapa 4 — Confirmação Final: O Cliente Já Foi Informado?</span>
-                                <span class="pill pill-ok">Só fecha na ponta!</span>
+                        <!-- SUB-ABA 3: ARGUMENTO COMERCIAL & WHATSAPP PRONTO -->
+                        <div id="subtab-panel-copilot" style="display: none;">
+                            <div style="padding: 13px; border: 1px solid var(--border); border-radius: 8px; background: rgba(255,255,255,0.02); margin-bottom: 12px;">
+                                <div style="font-size: 0.74rem; font-weight: 700; color: #7dd3fc; margin-bottom: 4px;" id="det-copilot-title"></div>
+                                <div style="font-size: 0.72rem; color: #fca5a5; margin-bottom: 9px;" id="det-copilot-dont"></div>
+                                <div class="info-lbl">Sugestão para falar ao telefone</div>
+                                <div style="font-size: 0.79rem; color: #e2e8f0; line-height: 1.5;" id="det-copilot-phone"></div>
                             </div>
-                            <div class="field">
-                                <label>Confirmação do Retorno Dado ao Cliente pelo Vendedor (Obrigatório p/ concluir e arquivar)*</label>
-                                <input type="text" id="det-client-informed" class="input" placeholder="Ex: Enviei no WhatsApp e falei com o Sr. Henrique — máquina regulada em 6 bar e cliente 100% satisfeito!">
+
+                            <div style="padding: 13px; border: 1px solid var(--border); border-radius: 8px; background: rgba(255,255,255,0.02);">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                    <span class="info-lbl" style="margin: 0;">Mensagem pronta para WhatsApp</span>
+                                    <button type="button" class="btn btn-sm btn-green" onclick="copyWhatsappReply()">Copiar Mensagem</button>
+                                </div>
+                                <textarea id="det-copilot-whatsapp" rows="5" class="input" style="font-size: 0.77rem; line-height: 1.45;"></textarea>
                             </div>
                         </div>
                     </div>
 
-                    <!-- COLUNA DIREITA: LINHA DO TEMPO ÚNICA -->
-                    <div>
-                        <div class="panel" style="position: sticky; top: 0;">
-                            <div class="panel-title">
-                                <span>💬 Linha do Tempo Única</span>
-                                <span style="font-size: 0.67rem; color: var(--muted);">Recepção + Vendedor + Setor</span>
-                            </div>
-                            <div class="timeline-list" id="det-timeline"></div>
-                            <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; gap: 6px;">
-                                <input type="text" id="det-comment-input" class="input" placeholder="Registrar atualização neste chamado..." onkeydown="if(event.key==='Enter') postComment()">
-                                <button class="btn btn-primary btn-sm" onclick="postComment()">Enviar</button>
-                            </div>
+                    <!-- COLUNA DIREITA: HISTÓRICO ENXUTO -->
+                    <div style="border-left: 1px solid var(--border); padding-left: 18px;">
+                        <div style="font-size: 0.73rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 12px;">
+                            Histórico do Chamado
+                        </div>
+                        <div class="tl-list" id="det-timeline"></div>
+                        <div style="margin-top: 12px; display: flex; gap: 6px;">
+                            <input type="text" id="det-comment-input" class="input" placeholder="Adicionar comentário..." onkeydown="if(event.key==='Enter') postComment()">
+                            <button class="btn btn-sm" onclick="postComment()">Enviar</button>
                         </div>
                     </div>
                 </div>
@@ -1035,36 +1008,36 @@
 
             <div class="modal-foot">
                 <div>
-                    <button class="btn" id="btn-return-stage" onclick="returnTicketStage()">↩️ Pedir Complemento / Voltar Etapa</button>
+                    <button class="btn btn-ghost" id="btn-return-stage" onclick="returnTicketStage()">← Voltar etapa</button>
                 </div>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button class="btn" onclick="saveCurrentTicket(true)">💾 Salvar Alterações</button>
-                    <button class="btn btn-green" id="btn-advance-stage" onclick="advanceCurrentTicket()">✅ Avançar Etapa ➔</button>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn" onclick="saveCurrentTicket(true)">Salvar</button>
+                    <button class="btn btn-primary" id="btn-advance-stage" onclick="advanceCurrentTicket()">Avançar etapa →</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- MODAL 4: CONTROLE DE ACESSO AO PILOTO (SOMENTE ADMIN / GILSON) -->
+    <!-- MODAL 4: CONVIDADOS DO PILOTO -->
     <div class="modal-backdrop" id="modal-pilot-access">
         <div class="modal modal-sm">
             <div class="modal-head">
                 <div>
-                    <h3 style="font-size: 0.98rem; font-weight: 900;">🔐 Convidados Autorizados nesta Página Piloto</h3>
-                    <div style="font-size: 0.72rem; color: var(--muted);">Por padrão, apenas você (Admin / Gilson) vê este módulo. Marque líderes caso queira que testem junto com você:</div>
+                    <h3 style="font-size: 0.96rem; font-weight: 700;">Acesso a esta Página de Teste</h3>
+                    <div style="font-size: 0.74rem; color: var(--muted); margin-top: 2px;">Visível apenas para você (Admin) e quem você marcar abaixo.</div>
                 </div>
-                <button class="btn btn-sm" onclick="closeModal('modal-pilot-access')">✕</button>
+                <button class="btn btn-sm btn-ghost" onclick="closeModal('modal-pilot-access')">✕</button>
             </div>
             <div class="modal-body">
-                <div style="display: flex; flex-direction: column; gap: 8px;" id="pilot-guests-list"></div>
+                <div style="display: flex; flex-direction: column; gap: 7px;" id="pilot-guests-list"></div>
                 <div class="field" style="margin-top: 12px;">
-                    <label>Outros logins/e-mails autorizados (separados por vírgula)</label>
-                    <input type="text" id="pilot-extra-users" class="input" placeholder="Ex: recepcao@tecfag.com.br, vendas14@tecfag.com.br">
+                    <label>Outros e-mails ou usuários (separados por vírgula)</label>
+                    <input type="text" id="pilot-extra-users" class="input" placeholder="recepcao@tecfag.com.br">
                 </div>
             </div>
             <div class="modal-foot">
-                <button class="btn" onclick="closeModal('modal-pilot-access')">Cancelar</button>
-                <button class="btn btn-primary" onclick="savePilotAccess()">💾 Salvar Permissões</button>
+                <button class="btn btn-ghost" onclick="closeModal('modal-pilot-access')">Cancelar</button>
+                <button class="btn btn-primary" onclick="savePilotAccess()">Salvar</button>
             </div>
         </div>
     </div>
@@ -1078,56 +1051,28 @@
             departments: [],
             urgencies: [],
             topics: [],
-            callOutcomes: [],
             sellers: [],
             guestUsers: [],
             summary: {},
             disciplineScorecard: [],
             tickets: [],
-            simulatedRole: 'DIRETORIA',
             mainView: 'BOARD',
             quickFilter: 'ALL',
             activeTicketId: null,
             justMovedId: null,
             receptionOutcome: 'SELLER_ANSWERED',
-            lastRaioX: null
-        };
-
-        const ROLE_INFO = {
-            DIRETORIA: {
-                actor: 'Gilson Donato / Vinícius Vidotti',
-                roleLabel: 'Diretoria & Gerência Comercial',
-                focusStages: [1, 2, 3, 4],
-                text: '<strong>👑 Visão Diretoria & Gerência Comercial:</strong> Visibilidade total da carteira (mesmo em férias de vendedores), alertas vermelhos de quem pediu p/ transferir ligação sem atender e Placar Semanal de Disciplina.'
-            },
-            RECEPCAO: {
-                actor: 'Recepcionista Tecfag',
-                roleLabel: 'Portaria / Recepção',
-                focusStages: [1],
-                text: '<strong>📞 Visão Recepcionista (15 segundos):</strong> Clique em <strong>"📞 Recepção: Cliente na Linha (15s)"</strong> no topo para registrar quem ligou, qual vendedor procurou e o desfecho do ramal.'
-            },
-            VENDEDOR: {
-                actor: 'Consultor Comercial (Dono da Voz)',
-                roleLabel: 'Comercial',
-                focusStages: [1, 4],
-                text: '<strong>💼 Visão Vendedor ("Eu Sou Sua Voz Aqui"):</strong> Use o <strong>Raio-X em 3s</strong> para atender sem medo, direcione ao setor na Coluna 1 e feche o ciclo avisando o cliente na Coluna 4.'
-            },
-            SETOR: {
-                actor: 'Líder do Departamento Interno',
-                roleLabel: 'Departamento Interno',
-                focusStages: [2, 3],
-                text: '<strong>⚙️ Visão Departamento (Peças / Assistência / Financeiro / Logística / Projetos):</strong> Assume os chamados da Coluna 2, consulta os 10% no NEXT ONE quando necessário e entrega o posicionamento claro para o vendedor.'
-            }
+            editMode: false,
+            inlineRaioXCandidates: []
         };
 
         const SUGGESTED_LEADERS = [
             { label: 'Vinícius Vidotti (Gerente Comercial)', username: 'vendas9@tecfag.com.br' },
             { label: 'Patrícia (Pós-Venda / Qualidade)', username: 'contato@tecfag.com.br' },
             { label: 'Raiane (Assistência / Peças)', username: 'assistencia@tecfag.com.br' },
-            { label: 'Fernanda Cristina (Financeiro / Faturamento)', username: 'financeiro3@tecfag.com.br' },
-            { label: 'Rafaela Lima (Back Office Comercial)', username: 'apoiocomercial3@tecfag.com.br' },
-            { label: 'Márcio Floriano (Líder de Estoque)', username: 'almoxarifado2@tecfag.com.br' },
-            { label: 'Fernando Mendes (Engenharia & Projetos)', username: 'projetos@grupo.tecfag.com.br' }
+            { label: 'Fernanda Cristina (Financeiro)', username: 'financeiro3@tecfag.com.br' },
+            { label: 'Rafaela Lima (Back Office)', username: 'apoiocomercial3@tecfag.com.br' },
+            { label: 'Márcio Floriano (Estoque)', username: 'almoxarifado2@tecfag.com.br' },
+            { label: 'Fernando Mendes (Projetos)', username: 'projetos@grupo.tecfag.com.br' }
         ];
 
         function getToken() {
@@ -1142,6 +1087,10 @@
                 .replace(/"/g, '&quot;');
         }
 
+        function stripLeadingEmoji(str) {
+            return String(str || '').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, '').trim();
+        }
+
         function formatDateTime(iso) {
             if (!iso) return '-';
             try {
@@ -1151,12 +1100,11 @@
 
         function showToast(msg, isErr = false) {
             const el = document.getElementById('toast');
-            el.style.borderColor = isErr ? '#ef4444' : '#10b981';
-            el.style.background = isErr ? '#2a0a0e' : '#0f172a';
-            el.innerHTML = (isErr ? '⚠️ ' : '✅ ') + escapeHtml(msg);
+            el.style.borderColor = isErr ? '#ef4444' : 'rgba(148,163,184,0.35)';
+            el.textContent = msg;
             el.style.display = 'block';
             clearTimeout(window._voiceToast);
-            window._voiceToast = setTimeout(() => { el.style.display = 'none'; }, 5200);
+            window._voiceToast = setTimeout(() => { el.style.display = 'none'; }, 4500);
         }
 
         async function apiFetch(url, options = {}) {
@@ -1166,20 +1114,25 @@
             const res = await fetch(url, Object.assign({}, options, { headers }));
             let data = {};
             try { data = await res.json(); } catch (e) {}
-            if (!res.ok) {
-                throw new Error(data.error || ('Erro HTTP ' + res.status));
-            }
+            if (!res.ok) throw new Error(data.error || ('Erro HTTP ' + res.status));
             return data;
         }
+
+        function toggleOptionsMenu(e) {
+            e.stopPropagation();
+            document.getElementById('options-menu').classList.toggle('open');
+        }
+        function closeOptionsMenu() {
+            document.getElementById('options-menu').classList.remove('open');
+        }
+        window.addEventListener('click', () => closeOptionsMenu());
 
         async function doPilotDirectLogin() {
             const username = document.getElementById('gate-login-user').value.trim();
             const password = document.getElementById('gate-login-pass').value;
             const btn = document.getElementById('btn-gate-login');
-            const msg = document.getElementById('auth-gate-msg');
             if (!username || !password) return;
             btn.disabled = true;
-            btn.textContent = 'Autenticando...';
             try {
                 const res = await fetch('/api/auth/login', {
                     method: 'POST',
@@ -1193,10 +1146,9 @@
                 document.getElementById('gate-login-pass').value = '';
                 await loadBootstrap();
             } catch (err) {
-                msg.innerHTML = `<span style="color:#fca5a5; font-weight:700;">⚠️ ${escapeHtml(err.message)}</span>`;
+                document.getElementById('auth-gate-msg').innerHTML = `<span style="color:#fca5a5;">${escapeHtml(err.message)}</span>`;
             } finally {
                 btn.disabled = false;
-                btn.textContent = '🔓 Entrar no Ambiente Piloto ➔';
             }
         }
 
@@ -1213,7 +1165,6 @@
                 STATE.departments = data.departments || [];
                 STATE.urgencies = data.urgencies || [];
                 STATE.topics = data.topics || [];
-                STATE.callOutcomes = data.callOutcomes || [];
                 STATE.sellers = data.sellers || [];
                 STATE.guestUsers = data.guestUsers || [];
                 STATE.summary = data.summary || {};
@@ -1224,12 +1175,11 @@
                 document.getElementById('app-content').style.display = 'block';
 
                 const isSuper = !!(STATE.user && STATE.user.isSuperAdmin);
-                document.getElementById('btn-pilot-access').style.display = isSuper ? 'inline-flex' : 'none';
-                document.getElementById('btn-clear-tests').style.display = isSuper ? 'inline-flex' : 'none';
+                document.getElementById('menu-opt-access').style.display = isSuper ? 'flex' : 'none';
+                document.getElementById('menu-opt-clear').style.display = isSuper ? 'flex' : 'none';
 
                 populateDropdowns();
-                setSimulatedRole(STATE.simulatedRole);
-                renderKpis();
+                renderToolbarCounts();
                 renderCurrentView();
             } catch (err) {
                 document.getElementById('app-content').style.display = 'none';
@@ -1239,8 +1189,8 @@
         }
 
         function populateDropdowns() {
-            const sellerOpts = `<option value="">Selecione o vendedor...</option>` + STATE.sellers.map((s) =>
-                `<option value="${escapeHtml(s.name)}" data-email="${escapeHtml(s.email)}">${escapeHtml(s.name)} (${escapeHtml(s.division)})</option>`
+            const sellerOpts = `<option value="">Selecione...</option>` + STATE.sellers.map((s) =>
+                `<option value="${escapeHtml(s.name)}" data-email="${escapeHtml(s.email)}">${escapeHtml(s.name)}</option>`
             ).join('');
             ['rec-seller', 'new-seller', 'det-seller'].forEach((id) => {
                 const el = document.getElementById(id);
@@ -1249,14 +1199,14 @@
                 if (prev) el.value = prev;
             });
 
-            const filterSeller = document.getElementById('filter-seller');
-            const prevFs = filterSeller.value || 'ALL';
-            filterSeller.innerHTML = `<option value="ALL">💼 Todos os Vendedores (${STATE.sellers.length})</option>` +
+            const fs = document.getElementById('filter-seller');
+            const prevFs = fs.value || 'ALL';
+            fs.innerHTML = `<option value="ALL">Todos os vendedores</option>` +
                 STATE.sellers.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join('');
-            filterSeller.value = prevFs;
+            fs.value = prevFs;
 
             const deptOpts = STATE.departments.map((d) =>
-                `<option value="${escapeHtml(d.code)}">${escapeHtml(d.label)} — ${escapeHtml(d.leader)}</option>`
+                `<option value="${escapeHtml(d.code)}">${escapeHtml(stripLeadingEmoji(d.label))}</option>`
             ).join('');
             ['rec-dept', 'new-dept', 'det-dept'].forEach((id) => {
                 const el = document.getElementById(id);
@@ -1265,14 +1215,14 @@
                 if (prev) el.value = prev;
             });
 
-            const filterDept = document.getElementById('filter-dept');
-            const prevFd = filterDept.value || 'ALL';
-            filterDept.innerHTML = `<option value="ALL">🏢 Todos os 6 Departamentos</option>` +
-                STATE.departments.map((d) => `<option value="${escapeHtml(d.code)}">${escapeHtml(d.label)}</option>`).join('');
-            filterDept.value = prevFd;
+            const fd = document.getElementById('filter-dept');
+            const prevFd = fd.value || 'ALL';
+            fd.innerHTML = `<option value="ALL">Todos os setores</option>` +
+                STATE.departments.map((d) => `<option value="${escapeHtml(d.code)}">${escapeHtml(stripLeadingEmoji(d.label))}</option>`).join('');
+            fd.value = prevFd;
 
             const topicOpts = STATE.topics.map((t) =>
-                `<option value="${escapeHtml(t.code)}" data-dept="${escapeHtml(t.defaultDept)}">${escapeHtml(t.label)}</option>`
+                `<option value="${escapeHtml(t.code)}" data-dept="${escapeHtml(t.defaultDept)}">${escapeHtml(stripLeadingEmoji(t.label))}</option>`
             ).join('');
             ['rec-topic', 'new-topic', 'det-topic'].forEach((id) => {
                 const el = document.getElementById(id);
@@ -1282,7 +1232,7 @@
             });
 
             const urgOpts = STATE.urgencies.map((u) =>
-                `<option value="${escapeHtml(u.code)}">${escapeHtml(u.label)} (SLA ${u.slaHours}h)</option>`
+                `<option value="${escapeHtml(u.code)}">${escapeHtml(stripLeadingEmoji(u.label))} (${u.slaHours}h)</option>`
             ).join('');
             ['rec-urgency', 'new-urgency', 'det-urgency'].forEach((id) => {
                 const el = document.getElementById(id);
@@ -1292,221 +1242,43 @@
             });
         }
 
-        function syncDeptFromTopic(topicSelId, deptSelId) {
-            const tEl = document.getElementById(topicSelId);
+        function syncDeptFromTopic(topicId, deptId) {
+            const tEl = document.getElementById(topicId);
             const opt = tEl.options[tEl.selectedIndex];
             const dept = opt ? opt.getAttribute('data-dept') : '';
-            if (dept) document.getElementById(deptSelId).value = dept;
+            if (dept) document.getElementById(deptId).value = dept;
         }
 
-        function setSimulatedRole(roleKey) {
-            STATE.simulatedRole = roleKey;
-            document.querySelectorAll('#sim-role-pills .sim-pill').forEach((b) => {
-                b.classList.toggle('active', b.getAttribute('data-role') === roleKey);
-            });
-            const info = ROLE_INFO[roleKey] || ROLE_INFO.DIRETORIA;
-            document.getElementById('sim-role-banner').innerHTML = `
-                <span>${info.text}</span>
-                <span style="color:#6ee7b7; font-weight:700; font-size:0.71rem;">Atuando como: ${escapeHtml(info.actor)}</span>
-            `;
-            renderCurrentView();
-        }
-
-        // =========================================================================
-        // RAIO-X DO CLIENTE EM 3 SEGUNDOS (CRUZAMENTO AO VIVO DO MRP)
-        // =========================================================================
-        let _raioxTimer = null;
-        function onRaioXInput(val) {
-            clearTimeout(_raioxTimer);
-            if (!val || val.trim().length < 2) {
-                if (!val) closeRaioX();
-                return;
-            }
-            _raioxTimer = setTimeout(() => runRaioXNow(), 260);
-        }
-
-        function quickRaioX(term) {
-            document.getElementById('raiox-input').value = term;
-            runRaioXNow();
-        }
-
-        function closeRaioX() {
-            document.getElementById('raiox-results-wrap').style.display = 'none';
-            document.getElementById('btn-close-raiox').style.display = 'none';
-        }
-
-        async function runRaioXNow() {
-            const q = document.getElementById('raiox-input').value.trim();
-            if (q.length < 2) {
-                showToast('Digite pelo menos 2 letras para o Raio-X consultar o MRP.', true);
-                return;
-            }
-            const wrap = document.getElementById('raiox-results-wrap');
-            wrap.style.display = 'block';
-            document.getElementById('btn-close-raiox').style.display = 'inline-flex';
-            wrap.innerHTML = `<div style="margin-top:10px; font-size:0.76rem; color:#7dd3fc;">⚡ Consultando Projetos, Containers/EADI, Peças SOL-PEC e os 65 Checklists Técnicos...</div>`;
-
-            try {
-                const data = await apiFetch('/api/customer-voice-test/raio-x?q=' + encodeURIComponent(q));
-                STATE.lastRaioX = data;
-
-                const projAndStockHtml = [
-                    ...(data.projects || []).map((p) => `
-                        <div style="padding:7px 8px; border-radius:7px; background:rgba(14,165,233,0.1); border:1px solid rgba(56,189,248,0.28); margin-bottom:6px;">
-                            <div style="font-weight:900; color:#7dd3fc;">🤖 ${escapeHtml(p.project_code)} — ${escapeHtml(p.client_name)}</div>
-                            <div style="color:#e2e8f0; margin-top:2px;">${escapeHtml(p.machine_summary)}</div>
-                            <div style="color:#6ee7b7; font-weight:700; margin-top:3px;">${escapeHtml(p.phase_label)}</div>
-                            <div style="font-size:0.68rem; color:#94a3b8; margin-top:2px;">Previsão ref.: ${escapeHtml(p.eta_reference)}</div>
-                        </div>
-                    `),
-                    ...(data.transit_and_eadi || []).slice(0, 4).map((s) => `
-                        <div style="padding:7px 8px; border-radius:7px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); margin-bottom:6px;">
-                            <div style="display:flex; justify-content:space-between; gap:6px;">
-                                <strong style="color:#f8fafc;">${escapeHtml(s.sku)}</strong>
-                                <span class="pill ${s.is_eadi_ready ? 'pill-ok' : 'pill-blue'}">${s.available_qty} un.</span>
-                            </div>
-                            <div style="color:#cbd5e1; font-size:0.7rem;">${escapeHtml(s.description)}</div>
-                            <div style="color:#6ee7b7; font-weight:700; margin-top:2px;">${escapeHtml(s.logistics_status)}</div>
-                            <div style="font-size:0.67rem; color:#94a3b8;">${escapeHtml(s.modality)} • ETA: ${escapeHtml(s.eta_forecast)} • ${escapeHtml(s.destination_tag)}</div>
-                        </div>
-                    `)
-                ].join('') || `<div style="color:#64748b;">Nenhum projeto ou lote em trânsito encontrado para "${escapeHtml(q)}".</div>`;
-
-                const partsHtml = (data.spare_parts || []).map((sp) => `
-                    <div style="padding:7px 8px; border-radius:7px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.3); margin-bottom:6px;">
-                        <div style="font-weight:900; color:#fde68a;">⚙️ ${escapeHtml(sp.req_code)} — ${escapeHtml(sp.client_name)}</div>
-                        <div style="color:#e2e8f0; margin-top:2px;">${escapeHtml(sp.items_summary)}</div>
-                        <div style="color:#6ee7b7; font-weight:700; margin-top:3px;">${escapeHtml(sp.stage_label)}</div>
-                    </div>
-                `).join('') || `<div style="color:#64748b;">Nenhum card SOL-PEC em aberto para "${escapeHtml(q)}".<div style="margin-top:6px; color:#cbd5e1; font-size:0.7rem;">👉 Se o cliente quer saber se há peça na <strong>prateleira nacionalizada (Next)</strong>, abra o chamado em 1 clique p/ Peças!</div></div>`;
-
-                const techHtml = (data.technical_guides || []).map((tg) => `
-                    <div style="padding:7px 8px; border-radius:7px; background:rgba(168,85,247,0.1); border:1px solid rgba(168,85,247,0.32); margin-bottom:6px;">
-                        <div style="font-weight:900; color:#e9d5ff;">📋 ${escapeHtml(tg.category)} — ${escapeHtml(tg.title)}</div>
-                        ${tg.requires_compressed_air ? `<div style="margin-top:3px;"><span class="pill pill-warn">💨 Máquina Pneumática (Exige 6 bar)</span></div>` : ''}
-                        <div style="margin-top:5px; color:#e2e8f0; line-height:1.38;">
-                            ${(tg.triage_questions || []).map((tq) => `<div style="margin-top:3px;">• ${escapeHtml(tq)}</div>`).join('')}
-                        </div>
-                    </div>
-                `).join('') || `<div style="color:#64748b;">Digite o modelo da máquina (ex: DGF500, BF650, MY-380, FRD1000) para ver perguntas rápidas de triagem técnica.</div>`;
-
-                const arg = (data.suggested_arguments && data.suggested_arguments.PRAZO_ATRASO_MAQUINA) || {};
-
-                wrap.innerHTML = `
-                    <div class="raiox-grid">
-                        <div class="raiox-col">
-                            <div class="raiox-col-title" style="color:#38bdf8;">
-                                <span>🚢 Projetos, Navio & EADI (90% MRP)</span>
-                                <span class="pill pill-blue">${(data.projects || []).length + (data.transit_and_eadi || []).length}</span>
-                            </div>
-                            ${projAndStockHtml}
-                        </div>
-                        <div class="raiox-col">
-                            <div class="raiox-col-title" style="color:#fbbf24;">
-                                <span>⚙️ Peças & Reposição (SOL-PEC)</span>
-                                <span class="pill pill-warn">${(data.spare_parts || []).length}</span>
-                            </div>
-                            ${partsHtml}
-                        </div>
-                        <div class="raiox-col">
-                            <div class="raiox-col-title" style="color:#d8b4fe;">
-                                <span>🛠️ Guia de Triagem (65 Checklists)</span>
-                                <span class="pill pill-purple">${(data.technical_guides || []).length}</span>
-                            </div>
-                            ${techHtml}
-                        </div>
-                        <div class="raiox-col" style="border-color:rgba(16,185,129,0.4);">
-                            <div class="raiox-col-title" style="color:#34d399;">
-                                <span>🧠 Argumento & Ação (10% Next)</span>
-                            </div>
-                            <div style="color:#e0f2fe; line-height:1.38; font-size:0.71rem; margin-bottom:8px;">
-                                ${escapeHtml(arg.phoneScript || '')}
-                            </div>
-                            <button type="button" class="btn btn-sm btn-green" style="width:100%; justify-content:center; margin-bottom:7px;" onclick="openNewTicketFromRaioX()">
-                                ➕ Abrir Chamado c/ Dados deste Raio-X
-                            </button>
-                            <div style="font-size:0.67rem; color:#94a3b8; border-top:1px dashed rgba(255,255,255,0.1); padding-top:6px;">
-                                <strong>Precisa dos 10% do NEXT ONE?</strong> Direcione em 15s para Financeiro (boleto/NF), Peças (gaveta), Logística (caminhão) ou Assistência (garantia).
-                            </div>
-                        </div>
-                    </div>
-                `;
-            } catch (err) {
-                wrap.innerHTML = `<div style="margin-top:8px; color:#fca5a5;">⚠️ ${escapeHtml(err.message)}</div>`;
-            }
-        }
-
-        function openNewTicketFromRaioX() {
-            const r = STATE.lastRaioX || {};
-            openSellerNewModal();
-            if (r.projects && r.projects[0]) {
-                document.getElementById('new-client-name').value = r.projects[0].client_name || '';
-                document.getElementById('new-client-cnpj').value = r.projects[0].client_cnpj || '';
-                document.getElementById('new-machine-name').value = r.projects[0].machine_summary || '';
-                document.getElementById('new-erp-ref').value = r.projects[0].project_code || '';
-                document.getElementById('new-topic').value = 'PRAZO_ATRASO_MAQUINA';
-                syncDeptFromTopic('new-topic', 'new-dept');
-            } else if (r.spare_parts && r.spare_parts[0]) {
-                document.getElementById('new-client-name').value = r.spare_parts[0].client_name || '';
-                document.getElementById('new-machine-name').value = r.spare_parts[0].machine_label || '';
-                document.getElementById('new-erp-ref').value = r.spare_parts[0].req_code || '';
-                document.getElementById('new-topic').value = 'PECA_REPOSICAO';
-                syncDeptFromTopic('new-topic', 'new-dept');
-            } else if (r.transit_and_eadi && r.transit_and_eadi[0]) {
-                document.getElementById('new-machine-sku').value = r.transit_and_eadi[0].sku || '';
-                document.getElementById('new-machine-name').value = r.transit_and_eadi[0].description || '';
-            } else {
-                document.getElementById('new-machine-sku').value = r.query || '';
-            }
-            document.getElementById('new-mrp-ref').value = r.auto_context_summary || '';
-        }
-
-        // =========================================================================
-        // KPIs, QUADRO KANBAN 4 ETAPAS, PLACAR DE DISCIPLINA & ARQUIVO
-        // =========================================================================
-        function renderKpis() {
+        function renderToolbarCounts() {
             const s = STATE.summary || {};
-            document.getElementById('val-active').textContent = s.total_active || 0;
+            document.getElementById('tab-cnt-active').textContent = s.total_active || 0;
+            document.getElementById('tab-cnt-archive').textContent = s.resolved_count || 0;
             document.getElementById('val-callbacks').textContent = s.pending_callbacks || 0;
             document.getElementById('val-transfers').textContent = s.transfer_penalties || 0;
             document.getElementById('val-down').textContent = s.machine_down || 0;
-            document.getElementById('val-resolved').textContent = s.resolved_count || 0;
 
-            document.getElementById('tab-cnt-active').textContent = s.total_active || 0;
-            document.getElementById('tab-cnt-archive').textContent = s.resolved_count || 0;
-
-            const map = { ALL: 'kpi-all', CALLBACK: 'kpi-callback', TRANSFER: 'kpi-transfer', MACHINE_DOWN: 'kpi-down' };
-            Object.entries(map).forEach(([k, id]) => {
-                document.getElementById(id).classList.toggle('active-filter', STATE.mainView === 'BOARD' && STATE.quickFilter === k);
+            ['ALL', 'CALLBACK', 'TRANSFER', 'MACHINE_DOWN'].forEach((k) => {
+                const el = document.getElementById('chip-' + k);
+                if (el) el.classList.toggle('active', STATE.quickFilter === k);
             });
-            document.getElementById('kpi-resolved').classList.toggle('active-filter', STATE.mainView === 'ARCHIVE');
         }
 
         function switchMainView(view) {
             STATE.mainView = view;
-            document.getElementById('tab-btn-board').classList.toggle('btn-primary', view === 'BOARD');
-            document.getElementById('tab-btn-score').classList.toggle('btn-primary', view === 'SCORECARD');
-            document.getElementById('tab-btn-archive').classList.toggle('btn-primary', view === 'ARCHIVE');
+            document.getElementById('tab-btn-board').classList.toggle('active', view === 'BOARD');
+            document.getElementById('tab-btn-score').classList.toggle('active', view === 'SCORECARD');
+            document.getElementById('tab-btn-archive').classList.toggle('active', view === 'ARCHIVE');
+            document.getElementById('status-chips-bar').style.display = view === 'BOARD' ? 'flex' : 'none';
 
             document.getElementById('kanban-board').style.display = view === 'BOARD' ? 'grid' : 'none';
             document.getElementById('scorecard-view').style.display = view === 'SCORECARD' ? 'block' : 'none';
             document.getElementById('archive-view').style.display = view === 'ARCHIVE' ? 'block' : 'none';
-            renderKpis();
             renderCurrentView();
         }
 
         function setQuickFilter(key) {
-            if (STATE.mainView !== 'BOARD') {
-                STATE.mainView = 'BOARD';
-                document.getElementById('kanban-board').style.display = 'grid';
-                document.getElementById('scorecard-view').style.display = 'none';
-                document.getElementById('archive-view').style.display = 'none';
-                document.getElementById('tab-btn-board').classList.add('btn-primary');
-                document.getElementById('tab-btn-score').classList.remove('btn-primary');
-                document.getElementById('tab-btn-archive').classList.remove('btn-primary');
-            }
             STATE.quickFilter = (STATE.quickFilter === key && key !== 'ALL') ? 'ALL' : key;
-            renderKpis();
+            renderToolbarCounts();
             renderBoard();
         }
 
@@ -1525,125 +1297,85 @@
                 if (wantResolved ? !t.is_resolved : !!t.is_resolved) return false;
                 if (deptF !== 'ALL' && t.target_department !== deptF) return false;
                 if (sellerF !== 'ALL' && t.seller_name !== sellerF) return false;
-
                 if (!wantResolved) {
                     if (STATE.quickFilter === 'CALLBACK' && !t.callback_pending) return false;
                     if (STATE.quickFilter === 'TRANSFER' && t.call_outcome !== 'SELLER_ASKED_TRANSFER') return false;
                     if (STATE.quickFilter === 'MACHINE_DOWN' && t.urgency !== 'MAQUINA_PARADA') return false;
                 }
-
                 if (q) {
-                    const hay = `${t.ticket_code} ${t.client_name} ${t.client_cnpj} ${t.seller_name} ${t.machine_sku} ${t.machine_name} ${t.erp_order_or_nf} ${t.customer_question} ${t.department_response}`.toUpperCase();
+                    const hay = `${t.ticket_code} ${t.client_name} ${t.seller_name} ${t.machine_sku} ${t.machine_name} ${t.erp_order_or_nf} ${t.customer_question}`.toUpperCase();
                     if (!hay.includes(q)) return false;
                 }
                 return true;
             });
         }
 
+        // =========================================================================
+        // QUADRO KANBAN CLEAN
+        // =========================================================================
+        const CLEAN_COL_TITLES = {
+            1: '1. Acolhimento',
+            2: '2. Fila do Setor',
+            3: '3. Em Tratativa',
+            4: '4. Avisar Cliente'
+        };
+
         function renderBoard() {
             const board = document.getElementById('kanban-board');
             const list = getFilteredTickets(false);
-            const focusStages = (ROLE_INFO[STATE.simulatedRole] || ROLE_INFO.DIRETORIA).focusStages || [];
-
-            const shields = {
-                1: '📞 PORTA DE ENTRADA: Ligação da Recepção ou WhatsApp — Vendedor acolhe antes de despachar',
-                2: '⏱️ FILA COM SLA: Setor destino vê a demanda clara sem o vendedor virar garoto de recado',
-                3: '⚙️ EXECUÇÃO INTERNA: Consulta Next / Estoque / Assistência e prepara resposta',
-                4: '🏁 TRAVA DE OURO: Setor NÃO fecha sozinho — Vendedor avisa o cliente e confirma satisfação!'
-            };
 
             board.innerHTML = STATE.stages.map((st) => {
                 const colTickets = list.filter((t) => Number(t.stage) === st.stage);
-                const isFocus = focusStages.includes(st.stage);
                 const cardsHtml = colTickets.length === 0
-                    ? `<div style="text-align:center; padding:32px 12px; color:#64748b; font-size:0.74rem; border:1px dashed rgba(255,255,255,0.07); border-radius:8px;">Nenhum chamado nesta etapa</div>`
-                    : colTickets.map(renderTicketCard).join('');
+                    ? `<div style="padding: 36px 12px; text-align: center; color: var(--subtle); font-size: 0.75rem;">Sem chamados</div>`
+                    : colTickets.map(renderCleanCard).join('');
 
                 return `
-                    <div class="col ${isFocus ? 'role-focus' : ''}" style="--col-color:${st.color}">
+                    <div class="col">
                         <div class="col-head">
-                            <div class="col-head-top">
-                                <span class="col-title">${escapeHtml(st.title)}</span>
-                                <span class="col-count">${colTickets.length}</span>
+                            <div class="col-title-wrap">
+                                <span class="dot" style="background:${st.color};"></span>
+                                <span class="col-title">${escapeHtml(CLEAN_COL_TITLES[st.stage] || st.title)}</span>
                             </div>
-                            <div class="col-owner">
-                                <span>👤 ${escapeHtml(st.ownerLabel)}</span>
-                                <span>⏱ ${escapeHtml(st.sla)}</span>
-                            </div>
+                            <span class="col-cnt">${colTickets.length}</span>
                         </div>
-                        <div class="col-shield">${shields[st.stage] || ''}</div>
                         <div class="col-body">${cardsHtml}</div>
                     </div>
                 `;
             }).join('');
         }
 
-        function renderTicketCard(t) {
+        function renderCleanCard(t) {
             const dept = STATE.departments.find((d) => d.code === t.target_department) || {};
-            const urg = STATE.urgencies.find((u) => u.code === t.urgency) || {};
-            const isTransferPenalty = t.call_outcome === 'SELLER_ASKED_TRANSFER';
+            const deptName = stripLeadingEmoji(dept.label || t.target_department);
+            const isTransfer = t.call_outcome === 'SELLER_ASKED_TRANSFER';
+            const urgDot = t.urgency === 'MAQUINA_PARADA' ? 'dot-red' : (t.urgency === 'URGENTE' ? 'dot-amber' : 'dot-green');
+            const borderCls = (isTransfer && t.callback_pending) ? 'alert-red' : (t.callback_pending ? 'alert-amber' : '');
 
-            let alertHtml = '';
-            if (isTransferPenalty && t.callback_pending) {
-                alertHtml = `
-                    <div class="penalty-banner">
-                        <strong>🚨 MANDOU TRANSFERIR SEM ATENDER:</strong> Cliente ligou na Recepção atrás de ${escapeHtml(t.seller_name)}. Retorno telefônico obrigatório pendente!
-                    </div>
-                `;
+            let noticeHtml = '';
+            if (isTransfer && t.callback_pending) {
+                noticeHtml = `<div class="card-notice notice-red">Pediu p/ transferir s/ atender • Retorno pendente</div>`;
             } else if (t.callback_pending) {
-                alertHtml = `
-                    <div class="callback-banner">
-                        <strong>📞 RETORNAR LIGAÇÃO P/ CLIENTE:</strong> ${escapeHtml(t.client_contact_name || '')} ${escapeHtml(t.client_phone || '')} (Até ${formatDateTime(t.callback_due_at)})
-                    </div>
-                `;
+                noticeHtml = `<div class="card-notice notice-amber">Retornar ligação até ${formatDateTime(t.callback_due_at)}</div>`;
+            } else if (t.stage === 4 && t.department_response) {
+                noticeHtml = `<div class="card-notice notice-green">Solução pronta p/ informar ao cliente</div>`;
             }
 
-            const urgClass = t.urgency === 'MAQUINA_PARADA' ? 'pill-err' : (t.urgency === 'URGENTE' ? 'pill-warn' : 'pill-ok');
-            const channelBadge = t.entry_channel === 'RECEPCAO_TELEFONE'
-                ? `<span class="pill pill-amber" style="background:rgba(245,158,11,0.16); color:#fde68a;">📞 Recepção</span>`
-                : (t.entry_channel === 'WEBHOOK_TECFAGCHAT'
-                    ? `<span class="pill pill-blue">💬 TecfagChat</span>`
-                    : (t.entry_channel === 'ALERTA_PROATIVO_MRP' ? `<span class="pill pill-purple">🔔 Proativo MRP</span>` : `<span class="pill pill-blue">💬 Direto</span>`));
+            const equip = [t.machine_name, t.machine_sku ? `(${t.machine_sku})` : ''].filter(Boolean).join(' ');
+            const sellerShort = String(t.seller_name || '').split('(')[0].trim();
 
             return `
-                <div class="ticket-card ${isTransferPenalty ? 'transfer-penalty' : ''} ${t.callback_pending ? 'callback-alert' : ''} ${STATE.justMovedId === t.id ? 'just-moved' : ''}" onclick="openTicketDetail(${t.id})">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-                        <span class="card-code">${escapeHtml(t.ticket_code)}</span>
-                        ${channelBadge}
+                <div class="card ${borderCls} ${STATE.justMovedId === t.id ? 'just-moved' : ''}" onclick="openTicketDetail(${t.id})">
+                    <div class="card-row-top">
+                        <span class="card-client">${escapeHtml(t.client_name)}</span>
+                        <span class="dot ${urgDot}" title="${escapeHtml(t.urgency)}"></span>
                     </div>
-                    ${alertHtml}
-                    <div style="font-size:0.86rem; font-weight:900; color:#fff; line-height:1.25;">${escapeHtml(t.client_name)}</div>
-                    <div style="font-size:0.69rem; color:var(--muted); margin-top:2px;">
-                        ${escapeHtml([t.client_contact_name, t.client_phone, t.erp_order_or_nf].filter(Boolean).join(' • ') || 'Sem ref. adicional')}
-                    </div>
-
-                    ${(t.machine_name || t.machine_sku) ? `
-                        <div style="margin-top:7px; padding:6px 8px; border-radius:7px; background:rgba(9,13,22,0.65); border:1px solid rgba(255,255,255,0.06); font-size:0.72rem;">
-                            <strong style="color:#e2e8f0;">${escapeHtml(t.machine_name || t.machine_sku)}</strong>
-                            ${t.machine_sku ? `<span style="color:#38bdf8; font-weight:700;"> (${escapeHtml(t.machine_sku)})</span>` : ''}
-                        </div>
-                    ` : ''}
-
-                    <div style="font-size:0.73rem; color:#cbd5e1; margin-top:7px; line-height:1.38; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
-                        ${escapeHtml(t.customer_question)}
-                    </div>
-
-                    ${t.department_response ? `
-                        <div style="margin-top:7px; padding:6px 8px; border-radius:7px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3); font-size:0.7rem; color:#a7f3d0;">
-                            <strong>Retorno Setor:</strong> ${escapeHtml(t.department_response)}
-                        </div>
-                    ` : ''}
-
-                    <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:8px;">
-                        <span class="pill ${urgClass}">${escapeHtml(urg.label || t.urgency)}</span>
-                        <span class="pill pill-purple">${escapeHtml(dept.label || t.target_department)}</span>
-                        ${isTransferPenalty ? `<span class="pill pill-err">🔴 Tentou Empurrar Ramal</span>` : ''}
-                        ${t.tecfagchat_conversation_id ? `<span class="pill pill-blue">🔗 Chat ID</span>` : ''}
-                    </div>
-
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:9px; padding-top:7px; border-top:1px solid rgba(255,255,255,0.06); font-size:0.71rem; color:#94a3b8;">
-                        <span>📣 Voz: <strong style="color:#f8fafc;">${escapeHtml(t.seller_name)}</strong></span>
-                        <span style="color:#38bdf8; font-weight:800;">Abrir ➔</span>
+                    ${equip ? `<div class="card-machine">${escapeHtml(equip)}</div>` : ''}
+                    <div class="card-desc">${escapeHtml(t.customer_question)}</div>
+                    ${noticeHtml}
+                    <div class="card-foot">
+                        <span class="tag-dept">${escapeHtml(deptName)}</span>
+                        <span>${escapeHtml(sellerShort)}</span>
                     </div>
                 </div>
             `;
@@ -1653,61 +1385,52 @@
             const tbody = document.getElementById('scorecard-tbody');
             const rows = STATE.disciplineScorecard || [];
             if (!rows.length) {
-                tbody.innerHTML = `<tr><td colspan="9" style="padding:26px; text-align:center; color:#64748b;">Sem registros para calcular o placar ainda.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--subtle); padding:28px;">Sem dados registrados.</td></tr>`;
                 return;
             }
-            tbody.innerHTML = rows.map((r) => {
-                const rateColor = r.welcome_rate_percent >= 90 ? 'pill-ok' : (r.welcome_rate_percent >= 65 ? 'pill-warn' : 'pill-err');
-                return `
-                    <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
-                        <td style="padding:10px;">
-                            <strong style="color:#fff;">${escapeHtml(r.seller_name)}</strong>
-                            <div style="font-size:0.68rem; color:#94a3b8;">${escapeHtml(r.seller_email)}</div>
-                        </td>
-                        <td style="padding:10px; text-align:center; font-weight:800;">${r.total_tickets}</td>
-                        <td style="padding:10px; text-align:center;">${r.reception_calls}</td>
-                        <td style="padding:10px; text-align:center; color:#6ee7b7; font-weight:800;">${r.answered_immediately}</td>
-                        <td style="padding:10px; text-align:center; color:#fde68a; font-weight:700;">${r.busy_callbacks}</td>
-                        <td style="padding:10px; text-align:center;">
-                            ${r.pushed_transfer_penalty > 0
-                                ? `<span class="pill pill-err">🚨 ${r.pushed_transfer_penalty} ocorrência(s)</span>`
-                                : `<span style="color:#64748b;">0</span>`}
-                        </td>
-                        <td style="padding:10px; text-align:center; color:#7dd3fc; font-weight:700;">${r.proactive_alerts}</td>
-                        <td style="padding:10px; text-align:center;"><span class="pill ${rateColor}">${r.welcome_rate_percent}%</span></td>
-                        <td style="padding:10px; text-align:center; color:#34d399; font-weight:800;">${r.resolved_with_client_informed}</td>
-                    </tr>
-                `;
-            }).join('');
+            tbody.innerHTML = rows.map((r) => `
+                <tr>
+                    <td>
+                        <div style="font-weight:600; color:#fff;">${escapeHtml(r.seller_name)}</div>
+                        <div style="font-size:0.7rem; color:var(--subtle);">${escapeHtml(r.seller_email)}</div>
+                    </td>
+                    <td style="text-align:center; font-weight:600;">${r.total_tickets}</td>
+                    <td style="text-align:center;">${r.reception_calls}</td>
+                    <td style="text-align:center; color:#6ee7b7;">${r.answered_immediately}</td>
+                    <td style="text-align:center; color:#fcd34d;">${r.busy_callbacks}</td>
+                    <td style="text-align:center; color:${r.pushed_transfer_penalty > 0 ? '#fca5a5; font-weight:700' : 'var(--subtle)'};">
+                        ${r.pushed_transfer_penalty}
+                    </td>
+                    <td style="text-align:center; font-weight:700; color:${r.welcome_rate_percent >= 90 ? '#6ee7b7' : '#fca5a5'};">${r.welcome_rate_percent}%</td>
+                    <td style="text-align:center;">${r.resolved_with_client_informed}</td>
+                </tr>
+            `).join('');
         }
 
         function renderArchiveTable() {
             const tbody = document.getElementById('archive-tbody');
             const list = getFilteredTickets(true);
             if (!list.length) {
-                tbody.innerHTML = `<tr><td colspan="7" style="padding:26px; text-align:center; color:#64748b;">Nenhum chamado concluído encontrado.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--subtle); padding:28px;">Nenhum chamado concluído.</td></tr>`;
                 return;
             }
             tbody.innerHTML = list.map((t) => {
                 const dept = STATE.departments.find((d) => d.code === t.target_department) || {};
                 return `
-                    <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
-                        <td style="padding:10px;">
-                            <span class="card-code">${escapeHtml(t.ticket_code)}</span>
-                            <div style="font-size:0.68rem; color:#94a3b8; margin-top:3px;">${escapeHtml(t.entry_channel)}</div>
+                    <tr>
+                        <td style="font-family:monospace; color:var(--muted);">${escapeHtml(t.ticket_code)}</td>
+                        <td>
+                            <div style="font-weight:600; color:#fff;">${escapeHtml(t.client_name)}</div>
+                            <div style="font-size:0.72rem; color:var(--subtle);">${escapeHtml(t.machine_name || t.machine_sku || '-')}</div>
                         </td>
-                        <td style="padding:10px;">
-                            <strong style="color:#fff;">${escapeHtml(t.client_name)}</strong>
-                            <div style="font-size:0.69rem; color:#94a3b8;">${escapeHtml(t.machine_name || t.machine_sku || '-')}</div>
+                        <td>${escapeHtml(t.seller_name)}</td>
+                        <td><span class="tag-dept">${escapeHtml(stripLeadingEmoji(dept.label || t.target_department))}</span></td>
+                        <td style="font-size:0.75rem;">
+                            <div>${escapeHtml(t.department_response || '-')}</div>
+                            <div style="color:#6ee7b7; margin-top:2px;">Cliente: ${escapeHtml(t.client_informed_note || '-')}</div>
                         </td>
-                        <td style="padding:10px; font-weight:700; color:#e2e8f0;">${escapeHtml(t.seller_name)}</td>
-                        <td style="padding:10px;"><span class="pill pill-purple">${escapeHtml(dept.label || t.target_department)}</span></td>
-                        <td style="padding:10px; font-size:0.73rem;">
-                            <div style="color:#cbd5e1;">${escapeHtml(t.department_response || '-')}</div>
-                            <div style="color:#6ee7b7; margin-top:2px; font-weight:700;">🏁 Cliente: ${escapeHtml(t.client_informed_note || '-')}</div>
-                        </td>
-                        <td style="padding:10px; font-size:0.72rem; color:#94a3b8;">${formatDateTime(t.resolved_at)}</td>
-                        <td style="padding:10px;"><button class="btn btn-sm" onclick="openTicketDetail(${t.id})">👁️ Ver Ficha</button></td>
+                        <td style="color:var(--muted); font-size:0.74rem;">${formatDateTime(t.resolved_at)}</td>
+                        <td><button class="btn btn-sm" onclick="openTicketDetail(${t.id})">Abrir</button></td>
                     </tr>
                 `;
             }).join('');
@@ -1716,21 +1439,117 @@
         function exportArchiveCsv() {
             const list = getFilteredTickets(true);
             if (!list.length) return showToast('Nenhum chamado concluído para exportar.', true);
-            const header = ['Codigo', 'Canal', 'Cliente', 'CNPJ', 'Vendedor', 'Departamento', 'Maquina', 'Resposta_Setor', 'Confirmacao_Cliente', 'Concluido_Em'];
+            const header = ['Codigo', 'Cliente', 'CNPJ', 'Vendedor', 'Setor', 'Maquina', 'Solucao_Setor', 'Retorno_Cliente', 'Concluido_Em'];
             const rows = list.map((t) => [
-                t.ticket_code, t.entry_channel, t.client_name, t.client_cnpj, t.seller_name,
-                t.target_department, t.machine_name || t.machine_sku, t.department_response,
-                t.client_informed_note, t.resolved_at
+                t.ticket_code, t.client_name, t.client_cnpj, t.seller_name, t.target_department,
+                t.machine_name || t.machine_sku, t.department_response, t.client_informed_note, t.resolved_at
             ].map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(';'));
             const blob = new Blob(['\uFEFF' + [header.join(';'), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `historico_eu_sou_sua_voz_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.download = `concluidos_sou_sua_voz_${new Date().toISOString().slice(0, 10)}.csv`;
             a.click();
         }
 
         // =========================================================================
-        // MODAL 1: PORTARIA DA RECEPCIONISTA (15 SEGUNDOS)
+        // GAVETA DE CONSULTA LIVRE AO MRP (FORA DO CHAMADO)
+        // =========================================================================
+        function toggleFreeRaioX(force) {
+            const el = document.getElementById('free-raiox-drawer');
+            const next = typeof force === 'boolean' ? force : !el.classList.contains('open');
+            el.classList.toggle('open', next);
+            if (next) document.getElementById('raiox-input').focus();
+        }
+
+        let _freeRxTimer = null;
+        function onRaioXInput(val) {
+            clearTimeout(_freeRxTimer);
+            if (!val || val.trim().length < 2) return;
+            _freeRxTimer = setTimeout(() => runRaioXNow(), 280);
+        }
+
+        async function runRaioXNow() {
+            const q = document.getElementById('raiox-input').value.trim();
+            if (q.length < 2) return;
+            const wrap = document.getElementById('raiox-results-wrap');
+            wrap.style.display = 'block';
+            wrap.innerHTML = `<div style="font-size:0.76rem; color:var(--muted);">Consultando MRP...</div>`;
+            try {
+                const data = await apiFetch('/api/customer-voice-test/raio-x?q=' + encodeURIComponent(q));
+                wrap.innerHTML = buildCleanRaioXHtml(data, false);
+            } catch (err) {
+                wrap.innerHTML = `<div style="color:#fca5a5; font-size:0.76rem;">${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        function buildCleanRaioXHtml(data, allowBindToTicket) {
+            STATE.inlineRaioXCandidates = [];
+            const pushCand = (txt) => {
+                STATE.inlineRaioXCandidates.push(txt);
+                return STATE.inlineRaioXCandidates.length - 1;
+            };
+            const rows = [];
+
+            (data.projects || []).forEach((p) => {
+                const idx = pushCand(`Projeto ${p.project_code}: ${p.phase_label} (${p.eta_reference})`);
+                rows.push(`
+                    <div class="raiox-item">
+                        <div>
+                            <div style="font-size:0.79rem; font-weight:600; color:#fff;">Projeto ${escapeHtml(p.project_code)} — ${escapeHtml(p.client_name)}</div>
+                            <div style="font-size:0.74rem; color:#6ee7b7; margin-top:2px;">${escapeHtml(p.phase_label)} • Previsão: ${escapeHtml(p.eta_reference)}</div>
+                        </div>
+                        ${allowBindToTicket ? `<button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${idx})">Vincular ao chamado</button>` : ''}
+                    </div>
+                `);
+            });
+
+            (data.transit_and_eadi || []).slice(0, 4).forEach((s) => {
+                const idx = pushCand(`Modelo ${s.sku}: ${s.logistics_status} (${s.available_qty} un. • Previsão: ${s.eta_forecast})`);
+                rows.push(`
+                    <div class="raiox-item">
+                        <div>
+                            <div style="font-size:0.79rem; font-weight:600; color:#fff;">${escapeHtml(s.sku)} — ${escapeHtml(s.description)} (${s.available_qty} un.)</div>
+                            <div style="font-size:0.74rem; color:#7dd3fc; margin-top:2px;">${escapeHtml(stripLeadingEmoji(s.logistics_status))} • ETA: ${escapeHtml(s.eta_forecast)}</div>
+                        </div>
+                        ${allowBindToTicket ? `<button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${idx})">Vincular ao chamado</button>` : ''}
+                    </div>
+                `);
+            });
+
+            (data.spare_parts || []).slice(0, 4).forEach((sp) => {
+                const idx = pushCand(`Peça ${sp.req_code}: ${sp.stage_label} (${sp.items_summary})`);
+                rows.push(`
+                    <div class="raiox-item">
+                        <div>
+                            <div style="font-size:0.79rem; font-weight:600; color:#fff;">Peça ${escapeHtml(sp.req_code)} — ${escapeHtml(sp.client_name)}</div>
+                            <div style="font-size:0.74rem; color:#fcd34d; margin-top:2px;">${escapeHtml(sp.stage_label)} • ${escapeHtml(sp.items_summary)}</div>
+                        </div>
+                        ${allowBindToTicket ? `<button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${idx})">Vincular ao chamado</button>` : ''}
+                    </div>
+                `);
+            });
+
+            (data.technical_guides || []).slice(0, 1).forEach((tg) => {
+                rows.push(`
+                    <div class="raiox-item" style="display:block;">
+                        <div style="font-size:0.79rem; font-weight:600; color:#fff; margin-bottom:5px;">
+                            Triagem Técnica — ${escapeHtml(tg.title)} ${tg.requires_compressed_air ? '(Exige Ar Comprimido 6 bar)' : ''}
+                        </div>
+                        ${(tg.triage_questions || []).map((q) => `<div style="font-size:0.74rem; color:var(--muted); margin-top:3px;">• ${escapeHtml(stripLeadingEmoji(q))}</div>`).join('')}
+                    </div>
+                `);
+            });
+
+            if (!rows.length) {
+                return `<div style="padding:14px; border:1px dashed var(--border-strong); border-radius:8px; font-size:0.76rem; color:var(--muted);">
+                    Nenhum projeto, lote internacional ou pedido SOL-PEC pendente no MRP para este filtro. Para informações do ERP Next (saldo de prateleira, boleto, NF ou transportadora), basta enviar ao setor responsável.
+                </div>`;
+            }
+            return rows.join('');
+        }
+
+        // =========================================================================
+        // RECEPÇÃO & NOVO CHAMADO
         // =========================================================================
         function openReceptionModal() {
             document.getElementById('rec-client-name').value = '';
@@ -1744,63 +1563,43 @@
 
         function selectReceptionOutcome(code) {
             STATE.receptionOutcome = code;
-            const clsMap = {
-                SELLER_ANSWERED: 'sel-ok',
-                SELLER_BUSY_CALLBACK: 'sel-warn',
-                SELLER_ASKED_TRANSFER: 'sel-err',
-                SELLER_ABSENT_COVERED: 'sel-purple'
-            };
-            document.querySelectorAll('#rec-outcome-buttons .outcome-btn').forEach((btn) => {
-                btn.classList.remove('sel-ok', 'sel-warn', 'sel-err', 'sel-purple');
-                if (btn.getAttribute('data-outcome') === code) {
-                    btn.classList.add(clsMap[code] || 'sel-ok');
-                }
+            document.querySelectorAll('#rec-outcome-buttons .outcome-btn').forEach((b) => {
+                b.classList.toggle('active', b.getAttribute('data-outcome') === code);
             });
         }
 
         async function submitReceptionCall() {
             const sel = document.getElementById('rec-seller');
             const sellerOpt = sel.options[sel.selectedIndex];
-            const payload = {
-                entry_channel: 'RECEPCAO_TELEFONE',
-                receptionist_name: 'Recepção Tecfag',
-                call_outcome: STATE.receptionOutcome,
-                client_name: document.getElementById('rec-client-name').value,
-                client_phone: document.getElementById('rec-client-phone').value,
-                seller_name: sel.value,
-                seller_email: sellerOpt ? (sellerOpt.getAttribute('data-email') || '') : '',
-                request_topic: document.getElementById('rec-topic').value,
-                target_department: document.getElementById('rec-dept').value,
-                urgency: document.getElementById('rec-urgency').value,
-                customer_question: document.getElementById('rec-question').value,
-                route_to_department_now: false,
-                actor_label: 'Recepção Tecfag',
-                simulated_role: 'Portaria / Telefone'
-            };
-
             try {
                 const res = await apiFetch('/api/customer-voice-test/tickets', {
                     method: 'POST',
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify({
+                        entry_channel: 'RECEPCAO_TELEFONE',
+                        receptionist_name: 'Recepção Tecfag',
+                        call_outcome: STATE.receptionOutcome,
+                        client_name: document.getElementById('rec-client-name').value,
+                        client_phone: document.getElementById('rec-client-phone').value,
+                        seller_name: sel.value,
+                        seller_email: sellerOpt ? (sellerOpt.getAttribute('data-email') || '') : '',
+                        request_topic: document.getElementById('rec-topic').value,
+                        target_department: document.getElementById('rec-dept').value,
+                        urgency: document.getElementById('rec-urgency').value,
+                        customer_question: document.getElementById('rec-question').value,
+                        route_to_department_now: false,
+                        actor_label: 'Recepção Tecfag',
+                        simulated_role: 'Recepção'
+                    })
                 });
                 closeModal('modal-reception');
                 markJustMoved(res.ticket.id);
                 await loadBootstrap();
-                if (STATE.receptionOutcome === 'SELLER_ASKED_TRANSFER') {
-                    showToast(`🚨 Registrado! Mesmo pedindo p/ transferir, ${res.ticket.ticket_code} ficou vinculado a ${res.ticket.seller_name} e entrou no Placar da Gerência.`);
-                } else if (STATE.receptionOutcome === 'SELLER_BUSY_CALLBACK') {
-                    showToast(`📞 Chamado ${res.ticket.ticket_code} criado com cronômetro de 30 min para ${res.ticket.seller_name} retornar ao cliente!`);
-                } else {
-                    showToast(`🟢 Ligação registrada! Pré-cadastro ${res.ticket.ticket_code} já está pronto na tela do vendedor.`);
-                }
+                showToast(`Ligação registrada (${res.ticket.ticket_code}).`);
             } catch (err) {
                 showToast(err.message, true);
             }
         }
 
-        // =========================================================================
-        // MODAL 2: ABERTURA RÁPIDA PELO VENDEDOR (30s) & SIMULADOR WEBHOOK TECFAGCHAT
-        // =========================================================================
         function openSellerNewModal() {
             ['new-client-name', 'new-client-cnpj', 'new-client-phone', 'new-machine-sku', 'new-machine-name', 'new-erp-ref', 'new-question', 'new-mrp-ref'].forEach((id) => {
                 document.getElementById(id).value = '';
@@ -1813,68 +1612,41 @@
         async function submitSellerTicket() {
             const sel = document.getElementById('new-seller');
             const sellerOpt = sel.options[sel.selectedIndex];
-            const payload = {
-                entry_channel: 'WHATSAPP_DIRETO',
-                call_outcome: 'DIRECT',
-                client_name: document.getElementById('new-client-name').value,
-                client_cnpj: document.getElementById('new-client-cnpj').value,
-                client_phone: document.getElementById('new-client-phone').value,
-                seller_name: sel.value,
-                seller_email: sellerOpt ? (sellerOpt.getAttribute('data-email') || '') : '',
-                request_topic: document.getElementById('new-topic').value,
-                target_department: document.getElementById('new-dept').value,
-                urgency: document.getElementById('new-urgency').value,
-                machine_sku: document.getElementById('new-machine-sku').value,
-                machine_name: document.getElementById('new-machine-name').value,
-                erp_order_or_nf: document.getElementById('new-erp-ref').value,
-                linked_mrp_ref: document.getElementById('new-mrp-ref').value,
-                customer_question: document.getElementById('new-question').value,
-                route_to_department_now: true,
-                actor_label: sel.value || 'Consultor Comercial',
-                simulated_role: 'Comercial'
-            };
-
             try {
                 const res = await apiFetch('/api/customer-voice-test/tickets', {
                     method: 'POST',
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify({
+                        entry_channel: 'WHATSAPP_DIRETO',
+                        call_outcome: 'DIRECT',
+                        client_name: document.getElementById('new-client-name').value,
+                        client_cnpj: document.getElementById('new-client-cnpj').value,
+                        client_phone: document.getElementById('new-client-phone').value,
+                        seller_name: sel.value,
+                        seller_email: sellerOpt ? (sellerOpt.getAttribute('data-email') || '') : '',
+                        request_topic: document.getElementById('new-topic').value,
+                        target_department: document.getElementById('new-dept').value,
+                        urgency: document.getElementById('new-urgency').value,
+                        machine_sku: document.getElementById('new-machine-sku').value,
+                        machine_name: document.getElementById('new-machine-name').value,
+                        erp_order_or_nf: document.getElementById('new-erp-ref').value,
+                        linked_mrp_ref: document.getElementById('new-mrp-ref').value,
+                        customer_question: document.getElementById('new-question').value,
+                        route_to_department_now: true,
+                        actor_label: sel.value || 'Comercial',
+                        simulated_role: 'Comercial'
+                    })
                 });
                 closeModal('modal-new-seller');
                 markJustMoved(res.ticket.id);
                 await loadBootstrap();
-                showToast(`📨 Chamado ${res.ticket.ticket_code} direcionado à Coluna 2 (Fila do Departamento) com SLA ativo!`);
-            } catch (err) {
-                showToast(err.message, true);
-            }
-        }
-
-        async function simulateTecfagChatWebhook() {
-            try {
-                const res = await apiFetch('/api/customer-voice-test/webhook/tecfagchat-simulate', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        conversationId: 'conv_tc_' + Math.floor(1000 + Math.random() * 9000),
-                        dealId: 'deal_tc_' + Math.floor(10000 + Math.random() * 90000),
-                        account: { id: 'acc_tc_88', name: 'BIO NUTRI INDÚSTRIA DE ALIMENTOS LTDA', cnpj: '27.612.890/0001-44' },
-                        contact: { id: 'cnt_tc_55', name: 'Fernanda (Suprimentos)', phone: '+5511994128899' },
-                        operator: { id: 'op_tc_14', email: 'vendas14@tecfag.com.br' },
-                        request_topic: 'PECA_REPOSICAO',
-                        machine_sku: 'FXJ6050',
-                        machine_name: 'Fechadora de Caixas FXJ-6050',
-                        message: { text: 'Bom dia Diana! Preciso urgente de 2 jogos de lâmina de corte da fita da nossa FXJ-6050, vocês têm pronta-entrega?' }
-                    })
-                });
-                markJustMoved(res.ticket.id);
-                await loadBootstrap();
-                openTicketDetail(res.ticket.id);
-                showToast(`🔗 Simulação Plug & Play: conversa do TecfagChat criou automaticamente o card ${res.ticket.ticket_code} já amarrado por CNPJ, WhatsApp e E-mail da vendedora!`);
+                showToast(`Solicitação ${res.ticket.ticket_code} enviada para o setor.`);
             } catch (err) {
                 showToast(err.message, true);
             }
         }
 
         // =========================================================================
-        // MODAL 3: FICHA 360º DO CHAMADO + COPILOTO + TRAVA DE RETORNO
+        // MODAL DO CHAMADO ABERTO (CLEAN, PROGRESSIVO E COM SUB-ABAS)
         // =========================================================================
         function getActiveTicket() {
             return STATE.tickets.find((t) => t.id === STATE.activeTicketId) || null;
@@ -1887,62 +1659,71 @@
                 window._voiceMovedTimer = setTimeout(() => {
                     STATE.justMovedId = null;
                     renderCurrentView();
-                }, 4800);
+                }, 4000);
             }
+        }
+
+        function switchTicketSubtab(tab) {
+            ['MAIN', 'RAIOX', 'COPILOT'].forEach((k) => {
+                document.getElementById('subtab-btn-' + k.toLowerCase()).classList.toggle('active', k === tab);
+                document.getElementById('subtab-panel-' + k.toLowerCase()).style.display = k === tab ? 'block' : 'none';
+            });
+        }
+
+        function toggleEditTicketFields(force) {
+            STATE.editMode = typeof force === 'boolean' ? force : !STATE.editMode;
+            document.getElementById('det-edit-fields').style.display = STATE.editMode ? 'block' : 'none';
+            document.getElementById('det-readonly-summary').style.display = STATE.editMode ? 'none' : 'block';
+            document.getElementById('btn-toggle-edit').textContent = STATE.editMode ? 'Concluir edição' : 'Editar dados';
         }
 
         function openTicketDetail(id) {
             const t = STATE.tickets.find((x) => x.id === id);
             if (!t) return;
             STATE.activeTicketId = id;
+            toggleEditTicketFields(false);
+            switchTicketSubtab('MAIN');
             populateTicketModal(t);
             document.getElementById('modal-ticket-detail').classList.add('open');
         }
 
         function populateTicketModal(t) {
             const dept = STATE.departments.find((d) => d.code === t.target_department) || {};
+            const deptClean = stripLeadingEmoji(dept.label || t.target_department);
+
             document.getElementById('det-code').textContent = t.ticket_code;
             document.getElementById('det-client-title').textContent = t.client_name;
+            document.getElementById('det-stage-pill').textContent = t.is_resolved ? 'Concluído' : (CLEAN_COL_TITLES[t.stage] || `Etapa ${t.stage}`);
             document.getElementById('det-subtitle').textContent =
-                `Voz do Cliente: ${t.seller_name} (${t.seller_email || '-'}) • Aberto em ${formatDateTime(t.created_at)}`;
-
-            const badges = [];
-            if (t.is_resolved) badges.push(`<span class="pill pill-ok">🏁 RESOLVIDO & CLIENTE INFORMADO</span>`);
-            else badges.push(`<span class="pill pill-blue">Etapa ${t.stage}/4</span>`);
-            if (t.call_outcome === 'SELLER_ASKED_TRANSFER') badges.push(`<span class="pill pill-err">🚨 Mandou Transferir s/ Atender</span>`);
-            document.getElementById('det-header-badges').innerHTML = badges.join(' ');
+                `Vendedor responsável: ${t.seller_name} • Aberto em ${formatDateTime(t.created_at)}`;
 
             document.getElementById('det-stepper').innerHTML = STATE.stages.map((st) => {
                 const done = t.is_resolved || Number(t.stage) > st.stage;
                 const cur = !t.is_resolved && Number(t.stage) === st.stage;
-                return `
-                    <div class="step-box ${done ? 'done' : ''} ${cur ? 'current' : ''}">
-                        <div style="font-weight:800; color:#f8fafc;">${done ? '✅ ' : (cur ? '🔵 ' : '⚪ ')}${escapeHtml(st.title)}</div>
-                        <div style="font-size:0.66rem; color:var(--muted); margin-top:2px;">${escapeHtml(st.ownerLabel)}</div>
-                    </div>
-                `;
+                return `<div class="slim-step ${done ? 'done' : ''} ${cur ? 'current' : ''}">${escapeHtml(CLEAN_COL_TITLES[st.stage] || st.title)}</div>`;
             }).join('');
 
-            // Alerta de Retorno Telefônico Pendente
+            // Retorno Telefônico Pendente
             const cbBox = document.getElementById('det-callback-alert-box');
             if (t.callback_pending) {
                 cbBox.style.display = 'block';
                 document.getElementById('det-callback-note-input').value = '';
                 document.getElementById('det-callback-alert-title').textContent = t.call_outcome === 'SELLER_ASKED_TRANSFER'
-                    ? `🚨 FREIO CULTURAL ATIVO: ${t.seller_name} pediu p/ transferir na Recepção sem atender o cliente! Ligue agora para destravar:`
-                    : `📞 RETORNO OBRIGATÓRIO (SLA 30 min — até ${formatDateTime(t.callback_due_at)}): Ligue para ${t.client_contact_name || t.client_name}:`;
+                    ? `Atenção: ${t.seller_name} pediu p/ transferir na Recepção sem falar com o cliente. Retorne a ligação antes de encaminhar:`
+                    : `Retorno telefônico pendente (até ${formatDateTime(t.callback_due_at)}) para ${t.client_contact_name || t.client_name}:`;
             } else {
                 cbBox.style.display = 'none';
             }
 
-            // Copiloto de Argumentos
-            const cop = t.copilot_suggestion || {};
-            document.getElementById('det-copilot-title').textContent = cop.postureTitle || '🧠 Copiloto de Argumentação Comercial';
-            document.getElementById('det-copilot-dont').textContent = cop.dontDo ? `⛔ Evite: ${cop.dontDo}` : '';
-            document.getElementById('det-copilot-phone').textContent = cop.phoneScript || '';
-            document.getElementById('det-copilot-whatsapp').value = cop.whatsappMessage || '';
+            // Resumo Clean (Modo Leitura)
+            const equip = [t.machine_name, t.machine_sku ? `(${t.machine_sku})` : '', t.erp_order_or_nf ? `• ${t.erp_order_or_nf}` : ''].filter(Boolean).join(' ') || 'Não informado';
+            document.getElementById('ro-machine').textContent = equip;
+            document.getElementById('ro-dept').textContent = `${deptClean} (${dept.leader || t.department_owner_name || ''})`;
+            document.getElementById('ro-contact').textContent = [t.client_contact_name, t.client_phone, t.client_cnpj].filter(Boolean).join(' • ') || 'Não informado';
+            document.getElementById('ro-mrp-ref').textContent = t.linked_mrp_ref || 'Consulte a aba "⚡ Raio-X no MRP" acima';
+            document.getElementById('ro-question').textContent = t.customer_question || '-';
 
-            // Campos
+            // Campos de Edição
             document.getElementById('det-client-name').value = t.client_name || '';
             document.getElementById('det-client-cnpj').value = t.client_cnpj || '';
             document.getElementById('det-client-phone').value = [t.client_contact_name, t.client_phone].filter(Boolean).join(' • ');
@@ -1958,168 +1739,86 @@
             document.getElementById('det-triage-notes').value = t.seller_triage_notes || '';
             document.getElementById('det-dept-response').value = t.department_response || '';
             document.getElementById('det-client-informed').value = t.client_informed_note || '';
-            document.getElementById('det-dept-leader-pill').textContent = dept.leader || t.department_owner_name || 'Setor';
+
+            // Visibilidade Progressiva Limpa (mostra apenas o que importa na etapa atual!)
+            const st = Number(t.stage) || 1;
+            document.getElementById('box-stage-1-triage').style.display = (st === 1 && !t.is_resolved) ? 'block' : 'none';
+            document.getElementById('box-stage-23-dept').style.display = (st >= 2) ? 'block' : 'none';
+            document.getElementById('box-stage-4-close').style.display = (st === 4 || t.is_resolved) ? 'block' : 'none';
+
+            // Copiloto
+            const cop = t.copilot_suggestion || {};
+            document.getElementById('det-copilot-title').textContent = stripLeadingEmoji(cop.postureTitle || 'Postura Comercial');
+            document.getElementById('det-copilot-dont').textContent = cop.dontDo ? `Evite: ${cop.dontDo}` : '';
+            document.getElementById('det-copilot-phone').textContent = cop.phoneScript || '';
+            document.getElementById('det-copilot-whatsapp').value = cop.whatsappMessage || '';
 
             // Anexo
             const attBar = document.getElementById('det-attach-bar');
             if (t.has_attachment) {
                 const url = `/api/customer-voice-test/tickets/${t.id}/attachment?token=${encodeURIComponent(getToken())}`;
                 attBar.innerHTML = `
-                    <span style="color:#6ee7b7; font-weight:700;">📎 Anexo no chamado: ${escapeHtml(t.attachment_original_name || t.attachment_filename)}</span>
+                    <span style="color:#e2e8f0;">Anexo: <strong>${escapeHtml(t.attachment_original_name || t.attachment_filename)}</strong></span>
                     <div style="display:flex; gap:6px;">
-                        <a href="${url}" target="_blank" class="btn btn-sm btn-primary">📄 Abrir Anexo ↗</a>
-                        <button type="button" class="btn btn-sm" onclick="document.getElementById('det-attach-input').click()">Trocar</button>
+                        <a href="${url}" target="_blank" class="btn btn-sm">Abrir</a>
+                        <button type="button" class="btn btn-sm btn-ghost" onclick="document.getElementById('det-attach-input').click()">Substituir</button>
                     </div>
                 `;
             } else {
                 attBar.innerHTML = `
-                    <span style="color:#94a3b8;">📎 Anexar print do WhatsApp, foto da peça, boleto 2ª via ou vídeo curto:</span>
-                    <button type="button" class="btn btn-sm" onclick="document.getElementById('det-attach-input').click()">📎 Anexar Arquivo</button>
+                    <span>Nenhum arquivo anexado (print, foto da peça ou PDF)</span>
+                    <button type="button" class="btn btn-sm" onclick="document.getElementById('det-attach-input').click()">Anexar arquivo</button>
                 `;
             }
 
-            // Timeline
+            // Timeline enxuta
             const tl = [...(t.timeline || [])].reverse();
             document.getElementById('det-timeline').innerHTML = tl.map((ev) => `
-                <div class="tl-item tl-${escapeHtml(ev.type || 'COMMENT')}">
-                    <div class="tl-meta">
-                        <span>👤 ${escapeHtml(ev.actor)} (${escapeHtml(ev.role || '')})</span>
-                        <span>${formatDateTime(ev.at)}</span>
-                    </div>
-                    <div style="color:#e2e8f0; line-height:1.38;">${escapeHtml(ev.text)}</div>
+                <div class="tl-row">
+                    <div class="tl-meta">${escapeHtml(ev.actor)} • ${formatDateTime(ev.at)}</div>
+                    <div class="tl-txt">${escapeHtml(stripLeadingEmoji(ev.text))}</div>
                 </div>
             `).join('');
 
-            // Botões de rodapé
-            document.getElementById('btn-return-stage').style.display = (!t.is_resolved && t.stage > 1) ? 'inline-flex' : 'none';
+            // Botões rodapé
+            document.getElementById('btn-return-stage').style.display = (!t.is_resolved && st > 1) ? 'inline-flex' : 'none';
             const advBtn = document.getElementById('btn-advance-stage');
             if (t.is_resolved) {
                 advBtn.style.display = 'none';
             } else {
                 advBtn.style.display = 'inline-flex';
                 const advLabels = {
-                    1: '📨 Acolhimento Concluído ➔ Enviar p/ Fila do Setor',
-                    2: '⚙️ Assumir Chamado no Departamento ➔ Iniciar Tratativa',
-                    3: '💬 Entregar Posicionamento Pronto ➔ Devolver ao Vendedor (Etapa 4)',
-                    4: '🏁 Confirmar que Cliente foi Informado & Arquivar em Resolvidos'
+                    1: 'Enviar para o Setor →',
+                    2: 'Assumir no Setor →',
+                    3: 'Entregar Resposta ao Vendedor →',
+                    4: 'Confirmar Cliente Avisado & Concluir'
                 };
-                advBtn.textContent = advLabels[t.stage] || '✅ Avançar Etapa ➔';
+                advBtn.textContent = advLabels[st] || 'Avançar →';
             }
 
-            // Carrega automaticamente o Raio-X contextualizado DESTE chamado sem fechar o modal!
             loadInlineTicketRaioX(false);
         }
 
-        function copyWhatsappReply() {
-            const txt = document.getElementById('det-copilot-whatsapp').value;
-            navigator.clipboard.writeText(txt).then(() => {
-                showToast('📲 Mensagem comercial copiada! Pronto para colar no WhatsApp do cliente.');
-            });
-        }
-
-        async function loadInlineTicketRaioX(fromCurrentInputs = false) {
+        async function loadInlineTicketRaioX(fromInputs = false) {
             const t = getActiveTicket();
             if (!t) return;
             const bodyEl = document.getElementById('det-inline-raiox-body');
-            const badgeEl = document.getElementById('det-inline-raiox-badge');
-            if (!bodyEl) return;
+            const cntEl = document.getElementById('det-raiox-count');
 
-            const client = fromCurrentInputs ? document.getElementById('det-client-name').value.trim() : (t.client_name || '');
-            const sku = fromCurrentInputs ? document.getElementById('det-machine-sku').value.trim() : (t.machine_sku || '');
-            const machine = fromCurrentInputs ? document.getElementById('det-machine-name').value.trim() : (t.machine_name || '');
-            const ref = fromCurrentInputs ? document.getElementById('det-erp-ref').value.trim() : (t.erp_order_or_nf || '');
+            const client = fromInputs ? document.getElementById('det-client-name').value.trim() : (t.client_name || '');
+            const sku = fromInputs ? document.getElementById('det-machine-sku').value.trim() : (t.machine_sku || '');
+            const machine = fromInputs ? document.getElementById('det-machine-name').value.trim() : (t.machine_name || '');
+            const ref = fromInputs ? document.getElementById('det-erp-ref').value.trim() : (t.erp_order_or_nf || '');
 
-            badgeEl.textContent = 'Consultando MRP...';
-            bodyEl.innerHTML = `<div style="color:#7dd3fc;">Buscando Projetos, Saldos EADI/Navio, Peças SOL-PEC e Guia Técnico de <strong>${escapeHtml(sku || machine || client)}</strong>...</div>`;
-
+            bodyEl.innerHTML = `<div style="font-size:0.76rem; color:var(--muted);">Consultando MRP...</div>`;
             try {
                 const qs = new URLSearchParams({ client, sku, machine, ref }).toString();
                 const data = await apiFetch('/api/customer-voice-test/raio-x?' + qs);
-                const totalHits = (data.projects || []).length + (data.transit_and_eadi || []).length + (data.spare_parts || []).length + (data.technical_guides || []).length;
-                badgeEl.textContent = totalHits > 0 ? `${totalHits} vínculo(s) encontrado(s) no MRP` : 'Sem pendência internacional no MRP (ver 10% no Next)';
-
-                const blocks = [];
-                STATE.inlineRaioXCandidates = [];
-                const pushCand = (txt) => {
-                    STATE.inlineRaioXCandidates.push(txt);
-                    return STATE.inlineRaioXCandidates.length - 1;
-                };
-
-                if ((data.projects || []).length > 0) {
-                    blocks.push(`
-                        <div style="padding:8px 10px; border-radius:8px; background:rgba(14,165,233,0.1); border:1px solid rgba(56,189,248,0.3);">
-                            <div style="font-weight:900; color:#7dd3fc; margin-bottom:4px;">🤖 Projeto(s) deste Cliente / Máquina no MRP:</div>
-                            ${data.projects.map((p) => {
-                                const cIdx = pushCand(`Projeto ${p.project_code} na ${p.phase_label} (${p.eta_reference})`);
-                                return `
-                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
-                                    <div><strong>${escapeHtml(p.project_code)}</strong> (${escapeHtml(p.client_name)}) — <span style="color:#6ee7b7; font-weight:700;">${escapeHtml(p.phase_label)}</span> • Ref: ${escapeHtml(p.eta_reference)}</div>
-                                    <button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${cIdx})">📌 Usar no Chamado</button>
-                                </div>`;
-                            }).join('')}
-                        </div>
-                    `);
-                }
-
-                if ((data.transit_and_eadi || []).length > 0) {
-                    blocks.push(`
-                        <div style="padding:8px 10px; border-radius:8px; background:rgba(16,185,129,0.09); border:1px solid rgba(16,185,129,0.3);">
-                            <div style="font-weight:900; color:#6ee7b7; margin-bottom:4px;">🚢 Posição de Estoque Internacional & Porto Seco EADI desta Máquina:</div>
-                            ${data.transit_and_eadi.slice(0, 3).map((s) => {
-                                const cIdx = pushCand(`Modelo ${s.sku}: ${s.logistics_status} (${s.available_qty} un. • Previsão: ${s.eta_forecast})`);
-                                return `
-                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
-                                    <div><strong>${escapeHtml(s.sku)}</strong> (${s.available_qty} un.) — <span style="color:#a7f3d0; font-weight:700;">${escapeHtml(s.logistics_status)}</span> • ${escapeHtml(s.modality)} • ETA: ${escapeHtml(s.eta_forecast)}</div>
-                                    <button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${cIdx})">📌 Usar no Chamado</button>
-                                </div>`;
-                            }).join('')}
-                        </div>
-                    `);
-                }
-
-                if ((data.spare_parts || []).length > 0) {
-                    blocks.push(`
-                        <div style="padding:8px 10px; border-radius:8px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.32);">
-                            <div style="font-weight:900; color:#fde68a; margin-bottom:4px;">⚙️ Solicitações em Peças & Reposição (SOL-PEC):</div>
-                            ${data.spare_parts.slice(0, 3).map((sp) => {
-                                const cIdx = pushCand(`Peça ${sp.req_code} na etapa ${sp.stage_label} (${sp.items_summary})`);
-                                return `
-                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
-                                    <div><strong>${escapeHtml(sp.req_code)}</strong> (${escapeHtml(sp.client_name)}) — <span style="color:#6ee7b7; font-weight:700;">${escapeHtml(sp.stage_label)}</span> • ${escapeHtml(sp.items_summary)}</div>
-                                    <button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${cIdx})">📌 Usar no Chamado</button>
-                                </div>`;
-                            }).join('')}
-                        </div>
-                    `);
-                }
-
-                if ((data.technical_guides || []).length > 0) {
-                    const tg = data.technical_guides[0];
-                    blocks.push(`
-                        <div style="padding:8px 10px; border-radius:8px; background:rgba(168,85,247,0.1); border:1px solid rgba(168,85,247,0.32);">
-                            <div style="font-weight:900; color:#e9d5ff; margin-bottom:3px;">
-                                🛠️ Guia de Triagem Oficial desta Máquina (${escapeHtml(tg.title)}):
-                                ${tg.requires_compressed_air ? '<span class="pill pill-warn" style="margin-left:5px;">💨 Exige Ar Comprimido (6 bar)</span>' : ''}
-                            </div>
-                            ${(tg.triage_questions || []).map((q) => `<div style="margin-top:2px; color:#e2e8f0;">• ${escapeHtml(q)}</div>`).join('')}
-                        </div>
-                    `);
-                }
-
-                if (!blocks.length) {
-                    blocks.push(`
-                        <div style="padding:8px 10px; border-radius:8px; background:rgba(15,23,42,0.7); border:1px dashed rgba(148,163,184,0.3); color:#94a3b8;">
-                            Nenhuma importação/projeto/SOL-PEC pendente no MRP para <strong>${escapeHtml(client || sku || 'este filtro')}</strong>. Caso a dúvida seja sobre os <strong>10% do ERP NEXT ONE</strong> (saldo na prateleira nacionalizada, 2ª via de boleto, rastreio de transportadora ou garantia), basta despachar abaixo para o departamento responsável!
-                        </div>
-                    `);
-                }
-
-                bodyEl.innerHTML = `<div style="display:flex; flex-direction:column; gap:7px;">${blocks.join('')}</div>`;
-                if (fromCurrentInputs) {
-                    showToast('⚡ Raio-X atualizado dentro do próprio chamado!');
-                }
+                const hits = (data.projects || []).length + (data.transit_and_eadi || []).length + (data.spare_parts || []).length + (data.technical_guides || []).length;
+                cntEl.textContent = hits > 0 ? `(${hits})` : '';
+                bodyEl.innerHTML = buildCleanRaioXHtml(data, true);
             } catch (err) {
-                bodyEl.innerHTML = `<div style="color:#fca5a5;">⚠️ ${escapeHtml(err.message)}</div>`;
+                bodyEl.innerHTML = `<div style="color:#fca5a5; font-size:0.76rem;">${escapeHtml(err.message)}</div>`;
             }
         }
 
@@ -2127,25 +1826,38 @@
             const txt = (STATE.inlineRaioXCandidates || [])[idx] || '';
             if (!txt) return;
             document.getElementById('det-mrp-ref').value = txt;
-            showToast('📌 Posição do MRP vinculada ao chamado! Clique em Salvar Alterações para atualizar o Copiloto.');
+            document.getElementById('ro-mrp-ref').textContent = txt;
+            saveCurrentTicket(false).then(async () => {
+                await loadBootstrap();
+                const updated = getActiveTicket();
+                if (updated) populateTicketModal(updated);
+                switchTicketSubtab('MAIN');
+                showToast('Posição do MRP vinculada ao chamado.');
+            });
+        }
+
+        function copyWhatsappReply() {
+            const txt = document.getElementById('det-copilot-whatsapp').value;
+            navigator.clipboard.writeText(txt).then(() => {
+                showToast('Mensagem copiada para a área de transferência.');
+            });
         }
 
         async function confirmSellerCallbackDone() {
             if (!STATE.activeTicketId) return;
             const note = document.getElementById('det-callback-note-input').value.trim();
-            const info = ROLE_INFO[STATE.simulatedRole] || ROLE_INFO.DIRETORIA;
             try {
                 const res = await apiFetch(`/api/customer-voice-test/tickets/${STATE.activeTicketId}/confirm-callback`, {
                     method: 'POST',
                     body: JSON.stringify({
                         triage_note: note,
-                        actor_label: document.getElementById('det-seller').value || info.actor,
+                        actor_label: document.getElementById('det-seller').value || 'Comercial',
                         simulated_role: 'Comercial'
                     })
                 });
                 await loadBootstrap();
                 populateTicketModal(res.ticket);
-                showToast('📞 Retorno ao cliente confirmado! Agora você já pode despachar a solicitação para a fila do departamento.');
+                showToast('Retorno telefônico confirmado.');
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -2155,7 +1867,6 @@
             if (!STATE.activeTicketId) return false;
             const sel = document.getElementById('det-seller');
             const sellerOpt = sel.options[sel.selectedIndex];
-            const info = ROLE_INFO[STATE.simulatedRole] || ROLE_INFO.DIRETORIA;
             const payload = {
                 client_name: document.getElementById('det-client-name').value,
                 client_cnpj: document.getElementById('det-client-cnpj').value,
@@ -2173,9 +1884,9 @@
                 seller_triage_notes: document.getElementById('det-triage-notes').value,
                 department_response: document.getElementById('det-dept-response').value,
                 client_informed_note: document.getElementById('det-client-informed').value,
-                actor_label: info.actor,
-                simulated_role: info.roleLabel,
-                log_message: showMsg ? 'Dados do chamado atualizados.' : ''
+                actor_label: STATE.user ? STATE.user.username : 'Equipe',
+                simulated_role: 'Equipe',
+                log_message: showMsg ? 'Dados atualizados.' : ''
             };
             try {
                 const res = await apiFetch(`/api/customer-voice-test/tickets/${STATE.activeTicketId}`, {
@@ -2183,9 +1894,10 @@
                     body: JSON.stringify(payload)
                 });
                 if (showMsg) {
+                    toggleEditTicketFields(false);
                     await loadBootstrap();
                     populateTicketModal(res.ticket);
-                    showToast('Alterações salvas com sucesso!');
+                    showToast('Alterações salvas.');
                 }
                 return true;
             } catch (err) {
@@ -2199,13 +1911,12 @@
             const saved = await saveCurrentTicket(false);
             if (!saved) return;
 
-            const info = ROLE_INFO[STATE.simulatedRole] || ROLE_INFO.DIRETORIA;
             try {
                 const res = await apiFetch(`/api/customer-voice-test/tickets/${STATE.activeTicketId}/advance`, {
                     method: 'POST',
                     body: JSON.stringify({
-                        actor_label: info.actor,
-                        simulated_role: info.roleLabel
+                        actor_label: STATE.user ? STATE.user.username : 'Equipe',
+                        simulated_role: 'Equipe'
                     })
                 });
                 const moved = res.ticket;
@@ -2213,17 +1924,7 @@
                 STATE.activeTicketId = null;
                 markJustMoved(moved.id);
                 await loadBootstrap();
-
-                if (moved.is_resolved) {
-                    showToast('🏁 Ciclo fechado com confirmação no cliente! Chamado arquivado em "🗄️ Histórico de Resolvidos".');
-                } else {
-                    const msgs = {
-                        2: `📨 Chamado ${moved.ticket_code} enviado para a Coluna 2 (Fila do Departamento)!`,
-                        3: `⚙️ Departamento assumiu o chamado ${moved.ticket_code} na Coluna 3!`,
-                        4: `💬 Posicionamento pronto! Card ${moved.ticket_code} devolvido à Coluna 4 para o vendedor informar o cliente.`
-                    };
-                    showToast(msgs[moved.stage] || 'Etapa avançada com sucesso!');
-                }
+                showToast(moved.is_resolved ? 'Chamado concluído e arquivado.' : `Avançado para ${CLEAN_COL_TITLES[moved.stage] || 'próxima etapa'}.`);
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -2231,19 +1932,18 @@
 
         async function returnTicketStage() {
             if (!STATE.activeTicketId) return;
-            const reason = prompt('Informe o complemento ou motivo para devolver à etapa anterior:');
+            const reason = prompt('Motivo ou complemento solicitado para voltar etapa:');
             if (!reason) return;
-            const info = ROLE_INFO[STATE.simulatedRole] || ROLE_INFO.DIRETORIA;
             try {
                 const res = await apiFetch(`/api/customer-voice-test/tickets/${STATE.activeTicketId}/return-stage`, {
                     method: 'POST',
-                    body: JSON.stringify({ reason, actor_label: info.actor, simulated_role: info.roleLabel })
+                    body: JSON.stringify({ reason, actor_label: STATE.user ? STATE.user.username : 'Equipe', simulated_role: 'Equipe' })
                 });
                 closeModal('modal-ticket-detail');
                 STATE.activeTicketId = null;
                 markJustMoved(res.ticket.id);
                 await loadBootstrap();
-                showToast('↩️ Chamado devolvido à etapa anterior com registro na linha do tempo.');
+                showToast('Chamado retornado à etapa anterior.');
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -2251,11 +1951,10 @@
 
         async function uploadTicketAttachment(file) {
             if (!file || !STATE.activeTicketId) return;
-            const info = ROLE_INFO[STATE.simulatedRole] || ROLE_INFO.DIRETORIA;
             const fd = new FormData();
             fd.append('attachment_file', file);
-            fd.append('actor_label', info.actor);
-            fd.append('simulated_role', info.roleLabel);
+            fd.append('actor_label', STATE.user ? STATE.user.username : 'Equipe');
+            fd.append('simulated_role', 'Equipe');
             try {
                 const res = await fetch(`/api/customer-voice-test/tickets/${STATE.activeTicketId}/upload-attachment`, {
                     method: 'POST',
@@ -2263,11 +1962,11 @@
                     body: fd
                 });
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Falha no upload');
+                if (!res.ok) throw new Error(data.error || 'Erro no upload');
                 document.getElementById('det-attach-input').value = '';
                 await loadBootstrap();
                 populateTicketModal(data.ticket);
-                showToast('📎 Anexo salvo no chamado!');
+                showToast('Arquivo anexado.');
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -2278,11 +1977,10 @@
             const inp = document.getElementById('det-comment-input');
             const text = inp.value.trim();
             if (!text) return;
-            const info = ROLE_INFO[STATE.simulatedRole] || ROLE_INFO.DIRETORIA;
             try {
                 const res = await apiFetch(`/api/customer-voice-test/tickets/${STATE.activeTicketId}/comment`, {
                     method: 'POST',
-                    body: JSON.stringify({ text, actor_label: info.actor, simulated_role: info.roleLabel })
+                    body: JSON.stringify({ text, actor_label: STATE.user ? STATE.user.username : 'Equipe', simulated_role: 'Equipe' })
                 });
                 inp.value = '';
                 await loadBootstrap();
@@ -2295,12 +1993,12 @@
         async function deleteCurrentTicket() {
             const t = getActiveTicket();
             if (!t) return;
-            if (!confirm(`Excluir o chamado de teste ${t.ticket_code} (${t.client_name})?`)) return;
+            if (!confirm(`Excluir o chamado ${t.ticket_code} (${t.client_name})?`)) return;
             try {
                 await apiFetch(`/api/customer-voice-test/tickets/${t.id}`, { method: 'DELETE' });
                 closeModal('modal-ticket-detail');
                 await loadBootstrap();
-                showToast('Chamado de teste excluído.');
+                showToast('Chamado excluído.');
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -2308,8 +2006,8 @@
 
         async function resetDemoData(mode) {
             const msg = mode === 'CLEAR_ALL'
-                ? 'Limpar todos os chamados de teste desta página piloto?'
-                : 'Restaurar os 5 cenários reais de demonstração do "Eu Sou Sua Voz Aqui"?';
+                ? 'Limpar todos os chamados desta página de teste?'
+                : 'Restaurar os 5 exemplos de demonstração?';
             if (!confirm(msg)) return;
             try {
                 await apiFetch('/api/customer-voice-test/reset-demo', {
@@ -2317,7 +2015,7 @@
                     body: JSON.stringify({ mode })
                 });
                 await loadBootstrap();
-                showToast(mode === 'CLEAR_ALL' ? 'Página limpa com sucesso!' : '5 cenários de demonstração restaurados!');
+                showToast(mode === 'CLEAR_ALL' ? 'Página limpa.' : 'Exemplos restaurados.');
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -2327,9 +2025,9 @@
             const current = new Set(STATE.guestUsers || []);
             const known = new Set(SUGGESTED_LEADERS.map((l) => l.username));
             document.getElementById('pilot-guests-list').innerHTML = SUGGESTED_LEADERS.map((l) => `
-                <label style="display:flex; align-items:center; gap:9px; padding:8px 10px; background:rgba(15,23,42,0.85); border:1px solid var(--border); border-radius:8px; font-size:0.77rem; cursor:pointer;">
+                <label style="display:flex; align-items:center; gap:9px; padding:8px 10px; border:1px solid var(--border); border-radius:7px; font-size:0.77rem; cursor:pointer;">
                     <input type="checkbox" class="voice-guest-chk" value="${escapeHtml(l.username)}" ${current.has(l.username) ? 'checked' : ''}>
-                    <span><strong>${escapeHtml(l.label)}</strong> <span style="color:#94a3b8;">(${escapeHtml(l.username)})</span></span>
+                    <span>${escapeHtml(l.label)} <span style="color:var(--subtle);">(${escapeHtml(l.username)})</span></span>
                 </label>
             `).join('');
             document.getElementById('pilot-extra-users').value = [...current].filter((u) => !known.has(u)).join(', ');
@@ -2346,7 +2044,7 @@
                 });
                 STATE.guestUsers = res.guestUsers || [];
                 closeModal('modal-pilot-access');
-                showToast('Permissões do ambiente piloto atualizadas!');
+                showToast('Permissões salvas.');
             } catch (err) {
                 showToast(err.message, true);
             }
