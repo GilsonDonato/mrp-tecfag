@@ -19314,6 +19314,21 @@ try {
     console.error('[CHECKLIST PILOT INIT ERROR] Falha isolada no módulo piloto de checklist (MRP segue 100% ativo):', checklistPilotInitErr);
 }
 
+// ==========================================
+// MÓDULO PILOTO ISOLADO: "EU SOU SUA VOZ AQUI" (/sou-sua-voz, /api/customer-voice-test/*)
+// ==========================================
+try {
+    const registerCustomerVoiceTestModule = require('./voz-cliente-teste/voz-cliente-routes');
+    registerCustomerVoiceTestModule({
+        app,
+        mrpDb: db,
+        authenticateToken,
+        DB_DIR
+    });
+} catch (voicePilotInitErr) {
+    console.error('[VOICE PILOT INIT ERROR] Falha isolada no módulo piloto Eu Sou Sua Voz (MRP segue 100% ativo):', voicePilotInitErr);
+}
+
 app.get(['/manual-mrp', '/manual'], (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.sendFile(path.join(__dirname, 'manual_mrp_tecfag.html'));
