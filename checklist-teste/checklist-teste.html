@@ -9,10 +9,13 @@
     <style>
         :root {
             --bg: #0b0f19;
-            --surface: #131b2e;
-            --surface-2: #1e293b;
-            --surface-3: #0f172a;
-            --border: #283548;
+            --surface: #111827;
+            --surface-2: #161f30;
+            --surface-3: #0d1320;
+            --card: #161f30;
+            --card-hover: #1b263b;
+            --border: rgba(148, 163, 184, 0.14);
+            --border-strong: rgba(148, 163, 184, 0.26);
             --primary: #0ea5e9;
             --cyan: #38bdf8;
             --green: #10b981;
@@ -21,438 +24,388 @@
             --purple: #a855f7;
             --pink: #ec4899;
             --red: #ef4444;
-            --text: #f8fafc;
+            --text: #f1f5f9;
             --muted: #94a3b8;
+            --subtle: #64748b;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
         body {
-            background:
-                radial-gradient(circle at 8% 0%, rgba(14, 165, 233, 0.09), transparent 38%),
-                radial-gradient(circle at 92% 8%, rgba(168, 85, 247, 0.08), transparent 40%),
-                var(--bg);
+            background: var(--bg);
             color: var(--text);
             min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
         }
 
-        /* Topbar */
+        /* Clean Minimalist Topbar */
         .topbar {
-            background: rgba(15, 23, 42, 0.96);
-            backdrop-filter: blur(12px);
+            background: rgba(11, 15, 25, 0.92);
+            backdrop-filter: blur(10px);
             border-bottom: 1px solid var(--border);
-            padding: 12px 22px;
+            padding: 12px 24px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
-            gap: 12px;
+            gap: 14px;
             position: sticky;
             top: 0;
             z-index: 200;
         }
-        .brand-wrap { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+        .brand-wrap { display: flex; align-items: center; gap: 14px; }
         .brand-logo {
             display: inline-flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             text-decoration: none;
-            padding-right: 15px;
-            border-right: 1px solid var(--border);
+            opacity: 0.92;
         }
-        .brand-logo-emblem { width: 34px; height: 34px; object-fit: contain; }
-        .brand-logo-text { height: 18px; width: auto; filter: brightness(0) invert(1); }
-        .brand-title { font-size: 1.04rem; font-weight: 900; letter-spacing: -0.3px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .brand-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
-        .pilot-pill {
-            font-size: 0.67rem;
-            font-weight: 800;
-            padding: 3px 10px;
+        .brand-logo-emblem { height: 24px; width: auto; object-fit: contain; }
+        .brand-logo-text { height: 15px; width: auto; filter: brightness(0) invert(1); }
+        .divider-v { width: 1px; height: 20px; background: var(--border-strong); }
+        .brand-title { font-size: 0.96rem; font-weight: 700; color: #fff; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .badge-subtle {
+            font-size: 0.66rem;
+            font-weight: 600;
+            padding: 2px 8px;
             border-radius: 999px;
-            background: rgba(245, 158, 11, 0.16);
-            border: 1px solid rgba(245, 158, 11, 0.45);
-            color: #fbbf24;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-        }
-        .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-        .btn {
-            background: var(--surface-2);
+            background: rgba(148, 163, 184, 0.12);
+            color: var(--muted);
             border: 1px solid var(--border);
+        }
+        .top-actions { display: flex; align-items: center; gap: 8px; position: relative; }
+
+        /* Clean Buttons & Inputs */
+        .btn {
+            appearance: none;
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
             color: var(--text);
-            padding: 8px 13px;
-            border-radius: 8px;
-            font-size: 0.77rem;
-            font-weight: 700;
+            padding: 7px 13px;
+            border-radius: 7px;
+            font-size: 0.78rem;
+            font-weight: 600;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             gap: 6px;
             text-decoration: none;
-            transition: all 0.15s ease;
+            transition: background 0.14s, border-color 0.14s;
             white-space: nowrap;
         }
-        .btn:hover { border-color: var(--cyan); transform: translateY(-1px); }
-        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-        .btn-primary { background: linear-gradient(135deg, #0ea5e9, #0284c7); border-color: #38bdf8; color: #fff; font-weight: 800; }
-        .btn-green { background: linear-gradient(135deg, #10b981, #059669); border-color: #34d399; color: #fff; font-weight: 800; }
-        .btn-purple { background: linear-gradient(135deg, #8b5cf6, #6d28d9); border-color: #a78bfa; color: #fff; font-weight: 800; }
-        .btn-amber { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; }
-        .btn-red { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
-        .btn-sm { padding: 5px 10px; font-size: 0.71rem; border-radius: 6px; }
+        .btn:hover { background: var(--card-hover); border-color: #64748b; }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+        .btn-primary:hover { background: #0369a1; }
+        .btn-green { background: #059669; border-color: #10b981; color: #fff; }
+        .btn-green:hover { background: #047857; }
+        .btn-purple { background: rgba(168, 85, 247, 0.16); border-color: rgba(168, 85, 247, 0.4); color: #e9d5ff; }
+        .btn-amber { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.38); color: #fcd34d; }
+        .btn-red { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+        .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+        .btn-ghost:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); border-color: transparent; }
+        .btn-sm { padding: 5px 10px; font-size: 0.72rem; border-radius: 6px; }
 
         .input, select, textarea {
             background: var(--surface-3);
-            border: 1px solid var(--border);
+            border: 1px solid var(--border-strong);
             color: var(--text);
             padding: 8px 11px;
-            border-radius: 8px;
-            font-size: 0.81rem;
+            border-radius: 7px;
+            font-size: 0.8rem;
             outline: none;
             width: 100%;
-            transition: border-color 0.15s;
+            transition: border-color 0.14s;
         }
-        .input:focus, select:focus, textarea:focus { border-color: var(--cyan); }
+        .input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 
-        .page { max-width: 1840px; margin: 0 auto; padding: 14px 20px 60px; }
-
-        /* Simulator Bar */
-        .sim-bar {
-            background: linear-gradient(90deg, rgba(19, 27, 46, 0.96), rgba(30, 41, 59, 0.92));
-            border: 1px solid rgba(56, 189, 248, 0.3);
-            border-left: 4px solid var(--cyan);
+        /* Dropdown Menu */
+        .menu-dropdown {
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            width: 245px;
+            background: #131c2e;
+            border: 1px solid var(--border-strong);
             border-radius: 10px;
-            padding: 11px 16px;
-            margin-bottom: 13px;
+            padding: 6px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+            display: none;
+            z-index: 300;
+        }
+        .menu-dropdown.open { display: block; }
+        .menu-item {
+            width: 100%;
+            text-align: left;
+            background: transparent;
+            border: none;
+            color: #e2e8f0;
+            font-size: 0.76rem;
+            font-weight: 500;
+            padding: 8px 10px;
+            border-radius: 6px;
+            cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 10px;
+            text-decoration: none;
         }
-        .sim-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-        .sim-pill {
-            background: rgba(15, 23, 42, 0.85);
+        .menu-item:hover { background: rgba(255, 255, 255, 0.06); }
+        .menu-sep { height: 1px; background: var(--border); margin: 5px 0; }
+
+        .page { max-width: 1640px; margin: 0 auto; padding: 18px 24px 52px; }
+
+        /* Single Unified Toolbar (Replaces Simulator Bar + 5 KPI Boxes + Filter Box) */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--border);
+        }
+        .seg-tabs {
+            display: inline-flex;
+            background: var(--surface);
             border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 3px;
+            gap: 2px;
+        }
+        .seg-tab {
+            appearance: none;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 0.76rem;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .seg-tab.active { background: var(--card-hover); color: #fff; }
+        .seg-count {
+            font-size: 0.68rem;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
             color: #cbd5e1;
+        }
+
+        .status-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .chip {
+            appearance: none;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--muted);
             font-size: 0.73rem;
-            font-weight: 700;
-            padding: 6px 11px;
+            font-weight: 500;
+            padding: 5px 11px;
             border-radius: 999px;
             cursor: pointer;
-            transition: all 0.15s;
-        }
-        .sim-pill:hover { border-color: var(--cyan); color: #fff; }
-        .sim-pill.active {
-            background: linear-gradient(135deg, #0ea5e9, #0284c7);
-            border-color: #7dd3fc;
-            color: #fff;
-            box-shadow: 0 0 14px rgba(14, 165, 233, 0.35);
-        }
-        .sim-hint {
-            width: 100%;
-            font-size: 0.74rem;
-            color: #bae6fd;
-            background: rgba(14, 165, 233, 0.08);
-            border: 1px dashed rgba(56, 189, 248, 0.3);
-            padding: 7px 12px;
-            border-radius: 7px;
-            margin-top: 4px;
-            display: flex;
+            display: inline-flex;
             align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 8px;
+            gap: 6px;
+            transition: all 0.14s;
         }
+        .chip:hover { border-color: var(--border-strong); color: var(--text); }
+        .chip.active-filter { background: rgba(14, 165, 233, 0.14); border-color: var(--primary); color: #fff; font-weight: 600; }
+        .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+        .dot-red { background: var(--red); }
+        .dot-amber { background: var(--amber); }
+        .dot-purple { background: var(--purple); }
+        .dot-green { background: var(--green); }
+        .dot-blue { background: var(--primary); }
 
-        /* KPI Strip */
-        .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 11px;
-            margin-bottom: 13px;
-        }
-        @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
-        .kpi-card {
-            background: rgba(19, 27, 46, 0.92);
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 12px 15px;
-            cursor: pointer;
-            transition: all 0.15s;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .kpi-card:hover { border-color: var(--cyan); transform: translateY(-1px); }
-        .kpi-card.active-filter { border-color: #38bdf8; box-shadow: 0 0 0 1px #38bdf8; }
-        .kpi-label { font-size: 0.69rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-        .kpi-val { font-size: 1.5rem; font-weight: 900; margin-top: 2px; }
-        .kpi-sub { font-size: 0.69rem; color: var(--muted); margin-top: 2px; }
-
-        /* Filter Row */
-        .filter-row {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-            margin-bottom: 13px;
-            background: rgba(19, 27, 46, 0.72);
-            border: 1px solid var(--border);
-            padding: 9px 14px;
-            border-radius: 9px;
-        }
-
-        /* 4-Column Kanban (Zero retrabalho do Estoque — expedição segue no NEXT ONE) */
+        /* Clean 4-Column Kanban */
         .board {
             display: grid;
-            grid-template-columns: repeat(4, minmax(300px, 1fr));
-            gap: 14px;
+            grid-template-columns: repeat(4, minmax(290px, 1fr));
+            gap: 16px;
             overflow-x: auto;
             padding-bottom: 12px;
             align-items: start;
         }
+        @media (max-width: 1180px) { .board { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 680px) { .board { grid-template-columns: 1fr; } }
+
         .col {
-            background: rgba(19, 27, 46, 0.85);
+            background: rgba(17, 24, 39, 0.55);
             border: 1px solid var(--border);
-            border-radius: 11px;
+            border-radius: 10px;
             display: flex;
             flex-direction: column;
-            min-height: 520px;
-            transition: all 0.2s;
+            min-height: 480px;
+            transition: border-color 0.16s;
         }
-        .col.role-focus {
-            border-color: #38bdf8;
-            box-shadow: 0 0 22px rgba(56, 189, 248, 0.18);
-            background: rgba(19, 31, 56, 0.95);
-        }
+        .col.role-focus { border-color: rgba(56, 189, 248, 0.45); }
         .col-head {
-            padding: 12px 13px 10px;
+            padding: 12px 14px;
             border-bottom: 1px solid var(--border);
-            border-top: 3px solid var(--col-color, #38bdf8);
-            border-radius: 10px 10px 0 0;
-        }
-        .col-head-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-        .col-title { font-size: 0.82rem; font-weight: 900; color: #f8fafc; }
-        .col-count {
-            background: rgba(255, 255, 255, 0.09);
-            color: #fff;
-            font-size: 0.72rem;
-            font-weight: 900;
-            padding: 2px 8px;
-            border-radius: 999px;
-        }
-        .col-owner {
-            font-size: 0.69rem;
-            color: var(--muted);
-            margin-top: 4px;
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 8px;
         }
-        .pre-nf-shield {
-            margin: 8px 10px 0;
-            padding: 6px 9px;
-            border-radius: 6px;
-            font-size: 0.68rem;
-            font-weight: 800;
-            background: rgba(168, 85, 247, 0.13);
-            border: 1px solid rgba(168, 85, 247, 0.38);
-            color: #e9d5ff;
-            text-align: center;
-        }
-        .nf-gate-shield {
-            margin: 8px 10px 0;
-            padding: 6px 9px;
-            border-radius: 6px;
-            font-size: 0.68rem;
-            font-weight: 800;
-            background: rgba(245, 158, 11, 0.12);
-            border: 1px solid rgba(245, 158, 11, 0.38);
-            color: #fde68a;
-            text-align: center;
-        }
+        .col-title-wrap { display: flex; align-items: center; gap: 8px; }
+        .col-title { font-size: 0.8rem; font-weight: 700; color: #e2e8f0; }
+        .col-count { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
         .col-body {
             padding: 10px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 9px;
             flex: 1;
         }
 
-        /* Order Card */
+        /* Clean Minimalist Order Card */
         .order-card {
-            background: linear-gradient(180deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.96));
-            border: 1px solid #334155;
-            border-radius: 10px;
-            padding: 12px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 13px;
             cursor: pointer;
-            transition: all 0.16s ease;
-            position: relative;
+            transition: background 0.14s, border-color 0.14s, transform 0.14s;
         }
         .order-card:hover {
-            border-color: var(--cyan);
-            transform: translateY(-2px);
-            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+            background: var(--card-hover);
+            border-color: var(--border-strong);
+            transform: translateY(-1px);
         }
-        .order-card.blocked {
-            border-color: #ef4444;
-            background: linear-gradient(180deg, rgba(69, 10, 10, 0.42), rgba(15, 23, 42, 0.97));
-            box-shadow: 0 0 14px rgba(239, 68, 68, 0.22);
-        }
-        .order-card.completed-card {
-            border-color: rgba(16, 185, 129, 0.5);
-            opacity: 0.92;
-        }
-        @keyframes cardHandoffPulse {
-            0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.75); border-color: #38bdf8; transform: scale(1.015); }
-            60% { box-shadow: 0 0 22px 4px rgba(16, 185, 129, 0.45); border-color: #10b981; transform: scale(1); }
-            100% { box-shadow: none; }
-        }
-        .order-card.just-moved {
-            animation: cardHandoffPulse 2.4s ease-out 2;
-            border-color: #38bdf8;
-        }
-        .card-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px;
-            margin-bottom: 6px;
-            flex-wrap: wrap;
-        }
-        .card-code {
-            font-size: 0.7rem;
-            font-weight: 900;
-            color: #38bdf8;
-            background: rgba(56, 189, 248, 0.12);
-            border: 1px solid rgba(56, 189, 248, 0.3);
-            padding: 2px 7px;
+        .order-card.blocked { border-left: 3px solid var(--red); }
+        .order-card.just-moved { outline: 2px solid var(--green); }
+
+        .card-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+        .card-client { font-size: 0.84rem; font-weight: 700; color: #fff; line-height: 1.25; }
+        .card-machine-line { font-size: 0.74rem; font-weight: 600; color: #7dd3fc; margin-bottom: 4px; }
+        .card-sub-line { font-size: 0.72rem; color: var(--muted); }
+
+        .card-notice-err {
+            margin-top: 8px;
+            padding: 6px 8px;
             border-radius: 5px;
-        }
-        .card-refs {
-            font-size: 0.68rem;
-            color: #cbd5e1;
-            font-weight: 700;
-        }
-        .block-cover-alert {
-            background: rgba(239, 68, 68, 0.18);
-            border: 1px solid rgba(239, 68, 68, 0.55);
-            border-left: 3px solid #ef4444;
-            border-radius: 7px;
-            padding: 7px 9px;
-            margin-bottom: 8px;
-        }
-        .block-cover-cat {
-            font-size: 0.7rem;
-            font-weight: 900;
-            color: #fecaca;
-            margin-bottom: 3px;
-        }
-        .block-cover-reason {
-            font-size: 0.7rem;
-            color: #fee2e2;
+            background: rgba(239, 68, 68, 0.11);
+            color: #fca5a5;
+            font-size: 0.71rem;
             line-height: 1.35;
         }
-        .block-cover-owner {
-            font-size: 0.65rem;
-            color: #fca5a5;
-            margin-top: 4px;
-            font-weight: 700;
-        }
-        .card-client {
-            font-size: 0.84rem;
-            font-weight: 800;
-            color: #fff;
-            line-height: 1.25;
-            margin-bottom: 3px;
-        }
-        .card-cnpj { font-size: 0.68rem; color: var(--muted); margin-bottom: 7px; }
-        .card-machine {
-            background: rgba(15, 23, 42, 0.75);
-            border: 1px solid rgba(255, 255, 255, 0.07);
-            border-radius: 7px;
-            padding: 7px 9px;
-            margin-bottom: 8px;
-        }
-        .card-machine-name { font-size: 0.75rem; font-weight: 700; color: #e2e8f0; line-height: 1.3; }
-        .card-machine-sku { font-size: 0.67rem; color: #38bdf8; font-weight: 800; margin-top: 2px; }
-        .card-badges {
+        .card-tags {
             display: flex;
             flex-wrap: wrap;
             gap: 5px;
-            margin-bottom: 8px;
+            margin-top: 8px;
+        }
+        .tag-clean {
+            font-size: 0.67rem;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #cbd5e1;
+        }
+        .tag-ok { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; }
+        .tag-warn { background: rgba(245, 158, 11, 0.12); color: #fcd34d; }
+        .tag-err { background: rgba(239, 68, 68, 0.13); color: #fca5a5; }
+        .tag-blue { background: rgba(14, 165, 233, 0.12); color: #7dd3fc; }
+
+        .card-code {
+            font-family: monospace;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: var(--muted);
+            background: rgba(148, 163, 184, 0.1);
+            padding: 2px 7px;
+            border-radius: 4px;
         }
         .pill {
-            font-size: 0.66rem;
-            font-weight: 800;
-            padding: 2px 7px;
+            font-size: 0.67rem;
+            font-weight: 600;
+            padding: 2px 8px;
             border-radius: 999px;
             display: inline-flex;
             align-items: center;
             gap: 4px;
         }
-        .pill-ok { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399; }
-        .pill-warn { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; }
-        .pill-err { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; }
-        .pill-purple { background: rgba(168, 85, 247, 0.16); border: 1px solid rgba(168, 85, 247, 0.45); color: #d8b4fe; }
-        .pill-blue { background: rgba(56, 189, 248, 0.13); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; }
+        .pill-ok { background: rgba(16, 185, 129, 0.13); border: 1px solid rgba(16, 185, 129, 0.3); color: #6ee7b7; }
+        .pill-warn { background: rgba(245, 158, 11, 0.13); border: 1px solid rgba(245, 158, 11, 0.3); color: #fcd34d; }
+        .pill-err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }
+        .pill-purple { background: rgba(168, 85, 247, 0.13); border: 1px solid rgba(168, 85, 247, 0.3); color: #e9d5ff; }
+        .pill-blue { background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.28); color: #7dd3fc; }
 
         .card-foot {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            margin-top: 9px;
             padding-top: 7px;
-            font-size: 0.69rem;
-            color: var(--muted);
+            font-size: 0.7rem;
+            color: var(--subtle);
         }
 
-        /* Modal */
+        /* Clean Tables */
+        .table-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .clean-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+        .clean-table th {
+            text-align: left;
+            padding: 11px 14px;
+            font-size: 0.69rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.15);
+        }
+        .clean-table td { padding: 11px 14px; border-bottom: 1px solid var(--border); }
+        .clean-table tr:last-child td { border-bottom: none; }
+
+        /* Clean Modal */
         .modal-backdrop {
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(3, 7, 18, 0.82);
-            backdrop-filter: blur(5px);
+            background: rgba(3, 7, 18, 0.76);
+            backdrop-filter: blur(4px);
             z-index: 500;
             align-items: center;
             justify-content: center;
-            padding: 16px;
+            padding: 18px;
         }
         .modal-backdrop.open { display: flex; }
         .modal {
-            background: #111827;
-            border: 1px solid #334155;
-            border-radius: 14px;
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 12px;
             width: 100%;
-            max-width: 1240px;
-            max-height: 93vh;
+            max-width: 1160px;
+            max-height: 92vh;
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            box-shadow: 0 25px 65px rgba(0, 0, 0, 0.75);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
         }
-        .modal-sm { max-width: 660px; }
+        .modal-sm { max-width: 640px; }
         .modal-head {
-            padding: 14px 20px;
-            background: #0f172a;
+            padding: 15px 20px;
             border-bottom: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
         }
-        .modal-body {
-            padding: 16px 20px;
-            overflow-y: auto;
-            flex: 1;
-        }
+        .modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; }
         .modal-foot {
-            padding: 12px 20px;
-            background: #0f172a;
+            padding: 13px 20px;
             border-top: 1px solid var(--border);
             display: flex;
             align-items: center;
@@ -461,46 +414,42 @@
             gap: 10px;
         }
 
-        /* Stepper inside Modal */
+        /* Slim Underline Progress Stepper inside Modal */
         .stepper {
             display: grid;
-            grid-template-columns: repeat(5, 1fr);
+            grid-template-columns: repeat(4, 1fr);
             gap: 8px;
-            margin-bottom: 14px;
+            margin-bottom: 16px;
         }
-        @media (max-width: 850px) { .stepper { grid-template-columns: 1fr; } }
-        .step-box {
-            background: rgba(15, 23, 42, 0.8);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 8px 10px;
-            font-size: 0.72rem;
+        @media (max-width: 780px) { .stepper { grid-template-columns: 1fr 1fr; } }
+        .slim-step {
+            font-size: 0.73rem;
+            font-weight: 600;
+            color: var(--subtle);
+            padding-bottom: 8px;
+            border-bottom: 2px solid var(--border);
         }
-        .step-box.done { border-color: rgba(16, 185, 129, 0.55); background: rgba(16, 185, 129, 0.08); }
-        .step-box.current { border-color: #38bdf8; background: rgba(14, 165, 233, 0.14); box-shadow: 0 0 12px rgba(56, 189, 248, 0.2); }
-        .step-box-title { font-weight: 800; color: #f8fafc; }
-        .step-box-sub { font-size: 0.66rem; color: var(--muted); margin-top: 2px; }
+        .slim-step.done { color: var(--green); border-bottom-color: var(--green); }
+        .slim-step.current { color: #fff; border-bottom-color: var(--primary); }
 
         .modal-grid {
             display: grid;
-            grid-template-columns: 1.55fr 1fr;
-            gap: 16px;
+            grid-template-columns: 1.6fr 1fr;
+            gap: 20px;
         }
         @media (max-width: 980px) { .modal-grid { grid-template-columns: 1fr; } }
 
         .panel {
-            background: rgba(19, 27, 46, 0.78);
+            background: rgba(255, 255, 255, 0.02);
             border: 1px solid var(--border);
-            border-radius: 10px;
+            border-radius: 9px;
             padding: 14px;
             margin-bottom: 13px;
         }
         .panel-title {
-            font-size: 0.79rem;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            color: #38bdf8;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #e2e8f0;
             margin-bottom: 11px;
             display: flex;
             align-items: center;
@@ -510,25 +459,18 @@
         .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
         .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px; }
         @media (max-width: 700px) { .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; } }
-        .field label { display: block; font-size: 0.7rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px; }
+        .field label { display: block; font-size: 0.71rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
 
-        /* Checklist Oficial Digital Multi-Seções (Zero Papel) */
+        /* Clean Multi-Section Official Checklist */
         .chk-section {
-            background: rgba(11, 17, 32, 0.72);
-            border: 1px solid rgba(56, 189, 248, 0.22);
-            border-radius: 10px;
+            background: rgba(11, 15, 25, 0.45);
+            border: 1px solid var(--border);
+            border-radius: 8px;
             padding: 11px 12px;
-            margin-bottom: 12px;
+            margin-bottom: 11px;
         }
-        .chk-section.sec-infra {
-            border-color: rgba(245, 158, 11, 0.45);
-            background: rgba(30, 22, 12, 0.38);
-        }
-        .chk-section.sec-optional-repeat {
-            border-style: dashed;
-            border-color: rgba(148, 163, 184, 0.28);
-            background: rgba(15, 23, 42, 0.45);
-        }
+        .chk-section.sec-infra { border-color: rgba(245, 158, 11, 0.3); }
+        .chk-section.sec-optional-repeat { border-style: dashed; opacity: 0.92; }
         .chk-sec-head {
             display: flex;
             align-items: center;
@@ -537,99 +479,82 @@
             flex-wrap: wrap;
             margin-bottom: 9px;
             padding-bottom: 7px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+            border-bottom: 1px solid var(--border);
         }
-        .chk-sec-title {
-            font-size: 0.76rem;
-            font-weight: 900;
-            color: #7dd3fc;
-            letter-spacing: 0.3px;
-        }
-        .chk-section.sec-infra .chk-sec-title { color: #fde68a; }
+        .chk-sec-title { font-size: 0.75rem; font-weight: 700; color: #e2e8f0; }
+        .chk-section.sec-infra .chk-sec-title { color: #fcd34d; }
         .chk-item {
-            background: rgba(15, 23, 42, 0.88);
+            background: var(--surface-3);
             border: 1px solid var(--border);
-            border-radius: 8px;
+            border-radius: 7px;
             padding: 9px 11px;
-            margin-bottom: 8px;
-            transition: border-color 0.15s;
+            margin-bottom: 7px;
         }
-        .chk-item.item-ok { border-left: 4px solid #10b981; border-color: rgba(16, 185, 129, 0.35); }
-        .chk-item.item-block { border-left: 4px solid #ef4444; border-color: rgba(239, 68, 68, 0.65); background: rgba(69, 10, 10, 0.32); }
-        .chk-item.item-pending { border-left: 4px solid #f59e0b; }
-        .chk-item.item-optional { border-left: 3px solid #475569; opacity: 0.92; }
-        .chk-label { font-size: 0.76rem; font-weight: 800; color: #f8fafc; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .chk-item.item-ok { border-left: 3px solid var(--green); }
+        .chk-item.item-block { border-left: 3px solid var(--red); background: rgba(239, 68, 68, 0.06); }
+        .chk-item.item-pending { border-left: 3px solid var(--amber); }
+        .chk-item.item-optional { border-left: 3px solid #475569; }
+        .chk-label { font-size: 0.75rem; font-weight: 600; color: #f1f5f9; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .chk-help { font-size: 0.69rem; color: var(--muted); margin-bottom: 7px; line-height: 1.35; }
-        .chk-pills-wrap {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
+        .chk-pills-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
         .chk-pill-btn {
             appearance: none;
-            border: 1px solid rgba(148, 163, 184, 0.32);
-            background: rgba(30, 41, 59, 0.75);
+            border: 1px solid var(--border-strong);
+            background: rgba(255, 255, 255, 0.03);
             color: #cbd5e1;
             font-size: 0.73rem;
-            font-weight: 700;
+            font-weight: 500;
             padding: 5px 10px;
-            border-radius: 7px;
+            border-radius: 6px;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            transition: all 0.13s ease;
+            transition: all 0.12s ease;
         }
-        .chk-pill-btn:hover {
-            border-color: #38bdf8;
-            color: #fff;
-            background: rgba(14, 165, 233, 0.18);
-        }
+        .chk-pill-btn:hover { border-color: var(--primary); color: #fff; }
         .chk-pill-btn.selected-ok {
-            background: rgba(16, 185, 129, 0.22);
-            border-color: #10b981;
+            background: rgba(16, 185, 129, 0.16);
+            border-color: var(--green);
             color: #ecfdf5;
-            box-shadow: 0 0 10px rgba(16, 185, 129, 0.18);
+            font-weight: 600;
         }
         .chk-pill-btn.selected-block {
-            background: rgba(220, 38, 38, 0.32);
-            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.2);
+            border-color: var(--red);
             color: #fef2f2;
-            box-shadow: 0 0 12px rgba(239, 68, 68, 0.28);
+            font-weight: 600;
         }
         .chk-examples-box {
             margin-top: 8px;
             padding: 8px 10px;
-            border-radius: 7px;
-            background: rgba(14, 165, 233, 0.07);
-            border: 1px dashed rgba(56, 189, 248, 0.3);
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border);
             font-size: 0.69rem;
-            color: #bae6fd;
+            color: var(--muted);
             line-height: 1.42;
         }
 
-        /* Timeline */
+        /* Clean Timeline */
         .timeline-list {
             display: flex;
             flex-direction: column;
-            gap: 9px;
-            max-height: 450px;
+            gap: 10px;
+            max-height: 460px;
             overflow-y: auto;
             padding-right: 4px;
         }
         .tl-item {
-            background: rgba(15, 23, 42, 0.85);
-            border: 1px solid var(--border);
-            border-left: 3px solid #38bdf8;
-            border-radius: 8px;
-            padding: 9px 11px;
+            border-left: 2px solid var(--border-strong);
+            padding-left: 11px;
             font-size: 0.75rem;
         }
-        .tl-item.tl-BLOCKED { border-left-color: #ef4444; background: rgba(69, 10, 10, 0.28); }
-        .tl-item.tl-APPROVED, .tl-item.tl-UNBLOCKED, .tl-item.tl-COMPLETED { border-left-color: #10b981; }
-        .tl-item.tl-RETURNED { border-left-color: #f59e0b; }
-        .tl-meta { display: flex; justify-content: space-between; font-size: 0.67rem; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
-        .tl-text { color: #e2e8f0; line-height: 1.4; }
+        .tl-item.tl-BLOCKED { border-left-color: var(--red); }
+        .tl-item.tl-APPROVED, .tl-item.tl-UNBLOCKED, .tl-item.tl-COMPLETED { border-left-color: var(--green); }
+        .tl-item.tl-RETURNED { border-left-color: var(--amber); }
+        .tl-meta { display: flex; justify-content: space-between; font-size: 0.67rem; color: var(--subtle); margin-bottom: 2px; }
+        .tl-text { color: #cbd5e1; line-height: 1.4; }
 
         /* Autocomplete SKU */
         .sku-results {
@@ -637,39 +562,34 @@
             top: 100%;
             left: 0;
             right: 0;
-            background: #0f172a;
-            border: 1px solid #38bdf8;
+            background: #131c2e;
+            border: 1px solid var(--border-strong);
             border-radius: 8px;
             max-height: 240px;
             overflow-y: auto;
             z-index: 600;
-            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.7);
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6);
             display: none;
         }
-        .sku-row {
-            padding: 8px 11px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-            cursor: pointer;
-            font-size: 0.76rem;
-        }
-        .sku-row:hover { background: rgba(56, 189, 248, 0.15); }
+        .sku-row { padding: 8px 11px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 0.76rem; }
+        .sku-row:hover { background: rgba(255, 255, 255, 0.05); }
 
         /* Toast */
         .toast {
             position: fixed;
             bottom: 22px;
             right: 22px;
-            background: #0f172a;
-            border: 1px solid #38bdf8;
+            background: #131c2e;
+            border: 1px solid var(--border-strong);
             color: #fff;
-            padding: 12px 18px;
-            border-radius: 10px;
-            font-size: 0.8rem;
-            font-weight: 700;
-            box-shadow: 0 14px 35px rgba(0, 0, 0, 0.65);
+            padding: 11px 16px;
+            border-radius: 8px;
+            font-size: 0.79rem;
+            font-weight: 500;
+            box-shadow: 0 14px 35px rgba(0, 0, 0, 0.55);
             z-index: 1000;
             display: none;
-            max-width: 460px;
+            max-width: 450px;
             line-height: 1.4;
         }
 
@@ -678,188 +598,143 @@
         @media print {
             body { background: #fff !important; color: #000 !important; }
             .topbar, .page, .modal-backdrop, .toast { display: none !important; }
-            #print-sheet {
-                display: block !important;
-                padding: 18px 24px;
-                color: #0f172a;
-                font-size: 12px;
-            }
+            #print-sheet { display: block !important; padding: 18px 24px; color: #0f172a; font-size: 12px; }
         }
     </style>
 </head>
 <body>
 
-    <!-- TOPBAR -->
+    <!-- HEADER MINIMALISTA -->
     <div class="topbar">
         <div class="brand-wrap">
             <a href="/" class="brand-logo" title="Voltar ao MRP Tecfag">
                 <img src="/media/tecfag_emblem.png" alt="Tecfag" class="brand-logo-emblem">
                 <img src="/media/tecfag_text.png" alt="Grupo Tecfag" class="brand-logo-text">
             </a>
-            <div>
-                <div class="brand-title">
-                    <span>Checklist Técnico & Liberação de Pedidos</span>
-                    <span class="pilot-pill">🧪 Página Teste Isolada (Piloto)</span>
-                </div>
-                <div class="brand-sub">
-                    Esteira única de 4 etapas (100% Digital • Zero Papel Impresso) • 65 Checklists Oficiais Tecfag (29 Categorias) integrados c/ Trava Pré-NF
-                </div>
+            <div class="divider-v"></div>
+            <div class="brand-title">
+                <span>Checklist Técnico & Liberação de Pedidos</span>
+                <span class="badge-subtle">Ambiente de Teste</span>
             </div>
         </div>
 
         <div class="top-actions">
+            <select id="sim-role-select" class="input" style="width: auto; min-width: 185px; padding: 6px 10px; font-size: 0.76rem;" onchange="setSimulatedRole(this.value)" title="Simular visão por setor">
+                <option value="ADMIN">Visão: Geral (Todas as etapas)</option>
+                <option value="COMERCIAL">Visão: 1. Comercial</option>
+                <option value="BACKOFFICE">Visão: 2. Back Office (Pré-NF)</option>
+                <option value="FINANCEIRO">Visão: 3. Financeiro</option>
+                <option value="POSVENDA">Visão: 4. Pós-Venda</option>
+            </select>
+
             <button class="btn btn-primary" onclick="openNewOrderModal()">
-                <span>➕</span> Simular Nova Venda / Pedido
+                <span>＋</span> Novo Pedido
             </button>
-            <button class="btn btn-amber" onclick="resetDemoData('SEED_DEMO')" title="Recarregar os cenários reais de demonstração (incluindo D Fazenda / DGF 500 e Top-Print / MY-380 Recompra)">
-                <span>🔄</span> Restaurar Exemplos Oficiais
-            </button>
-            <button class="btn btn-red" id="btn-clear-tests" style="display: none;" onclick="resetDemoData('CLEAR_ALL')" title="Apagar todos os cards de teste desta página">
-                <span>🧹</span> Limpar Testes
-            </button>
-            <button class="btn" id="btn-pilot-access" style="display: none;" onclick="openPilotAccessModal()" title="Escolher quem pode ver esta página piloto">
-                <span>🔐</span> Acesso Piloto
-            </button>
-            <a href="/" class="btn">← Voltar ao MRP</a>
+
+            <div style="position: relative;">
+                <button type="button" class="btn btn-ghost" onclick="toggleChkOptionsMenu(event)">
+                    ⚙️ Opções ▾
+                </button>
+                <div class="menu-dropdown" id="chk-options-menu">
+                    <button type="button" class="menu-item" id="btn-pilot-access" style="display: none;" onclick="closeChkOptionsMenu(); openPilotAccessModal();">
+                        <span>Convidados do Piloto</span><span>🔐</span>
+                    </button>
+                    <button type="button" class="menu-item" onclick="closeChkOptionsMenu(); resetDemoData('SEED_DEMO');">
+                        <span>Restaurar Exemplos</span><span>↺</span>
+                    </button>
+                    <button type="button" class="menu-item" id="btn-clear-tests" style="display: none; color: #fca5a5;" onclick="closeChkOptionsMenu(); resetDemoData('CLEAR_ALL');">
+                        <span>Limpar Todos os Testes</span><span>✕</span>
+                    </button>
+                    <div class="menu-sep"></div>
+                    <a href="/" class="menu-item">
+                        <span>Voltar ao MRP Principal</span><span>←</span>
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- RESTRICTED GATE / LOGIN DIRETO NA PÁGINA PILOTO -->
-    <div id="auth-gate" style="display: none; max-width: 470px; margin: 72px auto; background: #131b2e; border: 1px solid #334155; border-radius: 14px; padding: 28px; box-shadow: 0 20px 45px rgba(0,0,0,0.55);">
-        <div style="text-align: center; margin-bottom: 18px;">
-            <img src="/media/tecfag_logo_white.png" alt="Tecfag" style="height: 32px; margin-bottom: 12px;" onerror="this.style.display='none'">
-            <h2 style="font-size: 1.12rem; font-weight: 900; color: #f8fafc; margin-bottom: 6px;">Checklist Técnico & Liberação de Pedidos</h2>
-            <p id="auth-gate-msg" style="font-size: 0.8rem; color: #94a3b8; line-height: 1.45;">
-                Entre com seu login e senha do MRP para acessar o ambiente piloto de validação:
-            </p>
-        </div>
+    <!-- LOGIN DIRETO NA PÁGINA PILOTO -->
+    <div id="auth-gate" style="display: none; max-width: 420px; margin: 80px auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; padding: 26px;">
+        <h2 style="font-size: 1.02rem; font-weight: 700; color: #fff; margin-bottom: 6px;">Checklist Técnico & Liberação de Pedidos</h2>
+        <p id="auth-gate-msg" style="font-size: 0.77rem; color: var(--muted); line-height: 1.45; margin-bottom: 16px;">
+            Entre com seu login e senha do MRP para acessar o ambiente de validação:
+        </p>
         <form onsubmit="event.preventDefault(); doPilotDirectLogin();" style="display: flex; flex-direction: column; gap: 11px;">
             <div class="field">
                 <label>Usuário ou E-mail Corporativo</label>
                 <input type="text" id="gate-login-user" class="input" placeholder="Ex: contato@tecfag.com.br" autocomplete="username" required>
             </div>
             <div class="field">
-                <label>Senha de Acesso</label>
-                <input type="password" id="gate-login-pass" class="input" placeholder="Digite sua senha..." autocomplete="current-password" required>
+                <label>Senha</label>
+                <input type="password" id="gate-login-pass" class="input" placeholder="••••••••" autocomplete="current-password" required>
             </div>
-            <button type="submit" class="btn btn-primary" id="btn-gate-login" style="justify-content: center; padding: 10px 14px; font-size: 0.85rem; margin-top: 4px;">
-                🔓 Entrar no Ambiente de Validação ➔
+            <button type="submit" class="btn btn-primary" id="btn-gate-login" style="justify-content: center; padding: 9px 14px; margin-top: 4px;">
+                Entrar
             </button>
         </form>
-        <div style="text-align: center; margin-top: 14px;">
-            <a href="/" style="color: #94a3b8; font-size: 0.74rem; text-decoration: none;">← Ou voltar para a tela inicial do MRP</a>
-        </div>
     </div>
 
-    <!-- MAIN CONTENT -->
+    <!-- CONTEÚDO PRINCIPAL CLEAN -->
     <div class="page" id="app-content" style="display: none;">
 
-        <!-- SIMULADOR DE REUNIÃO (VISÃO POR SETOR) -->
-        <div class="sim-bar">
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                <span style="font-size: 0.75rem; font-weight: 900; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.4px;">
-                    👁️ Simular Visão por Setor:
-                </span>
-                <div class="sim-pills" id="sim-role-pills">
-                    <button class="sim-pill active" data-role="ADMIN" onclick="setSimulatedRole('ADMIN')">👑 Visão Geral (Gilson)</button>
-                    <button class="sim-pill" data-role="COMERCIAL" onclick="setSimulatedRole('COMERCIAL')">💼 1. Comercial (Vendedor)</button>
-                    <button class="sim-pill" data-role="BACKOFFICE" onclick="setSimulatedRole('BACKOFFICE')">📋 2. Back Office (Rafaela)</button>
-                    <button class="sim-pill" data-role="FINANCEIRO" onclick="setSimulatedRole('FINANCEIRO')">💰 3. Financeiro (Fernanda)</button>
-                    <button class="sim-pill" data-role="POSVENDA" onclick="setSimulatedRole('POSVENDA')">🎧 4. Pós-Venda (Patrícia/Raiane)</button>
+        <!-- BARRA ÚNICA DE CONTROLE (ABAS + FILTROS RÁPIDOS + BUSCA + 29 CATEGORIAS) -->
+        <div class="toolbar">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <div class="seg-tabs">
+                    <button type="button" class="seg-tab active" id="tab-btn-board" onclick="switchMainView('BOARD')">
+                        Quadro <span class="seg-count" id="tab-cnt-active">0</span>
+                    </button>
+                    <button type="button" class="seg-tab" id="tab-btn-archive" onclick="switchMainView('ARCHIVE')">
+                        Concluídos <span class="seg-count" id="tab-cnt-archive">0</span>
+                    </button>
+                </div>
+
+                <div class="status-chips" id="chk-status-chips">
+                    <button type="button" class="chip active-filter" id="kpi-all" onclick="setQuickFilter('ALL')">
+                        Todos <span id="val-total-active" style="display:none;">0</span>
+                    </button>
+                    <button type="button" class="chip" id="kpi-blocked" onclick="setQuickFilter('BLOCKED')">
+                        <span class="dot dot-red"></span> Travados (<span id="val-blocked">0</span>)
+                    </button>
+                    <button type="button" class="chip" id="kpi-prenf" onclick="setQuickFilter('PRENF')">
+                        <span class="dot dot-purple"></span> Pré-NF (<span id="val-prenf">0</span>)
+                    </button>
+                    <button type="button" class="chip" id="kpi-nf" onclick="setQuickFilter('NF')">
+                        <span class="dot dot-amber"></span> Prontos p/ NF (<span id="val-ready-nf">0</span>)
+                    </button>
+                    <span id="kpi-completed" style="display:none;"><span id="val-completed">0</span></span>
                 </div>
             </div>
-            <div class="sim-hint" id="sim-role-banner">
-                <span><strong>👑 Visão Geral (4 Etapas Enxutas):</strong> Pré-NF blindada + Espelho Proposta × Next + Pós-Venda conectado (enquanto montagem, plaqueta N/S e coleta seguem no NEXT ONE sem retrabalho do Estoque).</span>
-                <span style="color: #94a3b8; font-size: 0.7rem;">Clique nos botões acima para testar o papel de cada setor.</span>
+
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <input type="search" id="search-input" class="input" style="width: 240px;" placeholder="Buscar cliente, NF, pedido, SKU..." oninput="renderCurrentView()">
+                <select id="filter-profile" class="input" style="width: 235px;" onchange="renderCurrentView()">
+                    <option value="ALL">Todas as categorias (65)</option>
+                </select>
             </div>
         </div>
 
-        <!-- KPIs -->
-        <div class="kpi-grid">
-            <div class="kpi-card" id="kpi-all" onclick="setQuickFilter('ALL')">
-                <div>
-                    <div class="kpi-label">Pedidos em Andamento</div>
-                    <div class="kpi-val" style="color: #38bdf8;" id="val-total-active">0</div>
-                    <div class="kpi-sub">Fluxo ativo nas 4 etapas</div>
-                </div>
-                <span style="font-size: 1.5rem;">📊</span>
-            </div>
-            <div class="kpi-card" id="kpi-blocked" onclick="setQuickFilter('BLOCKED')">
-                <div>
-                    <div class="kpi-label">Travados c/ Motivo Exato</div>
-                    <div class="kpi-val" style="color: #ef4444;" id="val-blocked">0</div>
-                    <div class="kpi-sub">Visível p/ todos (zero ruído)</div>
-                </div>
-                <span style="font-size: 1.5rem;">🚨</span>
-            </div>
-            <div class="kpi-card" id="kpi-prenf" onclick="setQuickFilter('PRENF')">
-                <div>
-                    <div class="kpi-label">Barreira Pré-NF (Etapas 1-2)</div>
-                    <div class="kpi-val" style="color: #a855f7;" id="val-prenf">0</div>
-                    <div class="kpi-sub">Validando antes de faturar</div>
-                </div>
-                <span style="font-size: 1.5rem;">🛡️</span>
-            </div>
-            <div class="kpi-card" id="kpi-nf" onclick="setQuickFilter('NF')">
-                <div>
-                    <div class="kpi-label">Liberados p/ Emitir NF</div>
-                    <div class="kpi-val" style="color: #f59e0b;" id="val-ready-nf">0</div>
-                    <div class="kpi-sub">Checklist 100% aprovado</div>
-                </div>
-                <span style="font-size: 1.5rem;">🧾</span>
-            </div>
-            <div class="kpi-card" id="kpi-completed" onclick="switchMainView('ARCHIVE')">
-                <div>
-                    <div class="kpi-label">Histórico Concluídos</div>
-                    <div class="kpi-val" style="color: #10b981;" id="val-completed">0</div>
-                    <div class="kpi-sub">Arquivados fora do Kanban</div>
-                </div>
-                <span style="font-size: 1.5rem;">🗄️</span>
-            </div>
-        </div>
-
-        <!-- SELETOR DE VISÃO (QUADRO ATIVO 5 ETAPAS vs ARQUIVO DE CONCLUÍDOS) + FILTROS -->
-        <div class="filter-row">
-            <div style="display: inline-flex; background: rgba(11, 15, 25, 0.85); padding: 4px; border-radius: 9px; border: 1px solid var(--border); gap: 4px;">
-                <button type="button" class="btn btn-sm btn-primary" id="tab-btn-board" onclick="switchMainView('BOARD')">
-                    📋 Quadro Ativo (4 Etapas) <span id="tab-cnt-active" style="background:rgba(255,255,255,0.2); padding:1px 6px; border-radius:999px;">0</span>
-                </button>
-                <button type="button" class="btn btn-sm" id="tab-btn-archive" onclick="switchMainView('ARCHIVE')">
-                    🗄️ Histórico de Concluídos <span id="tab-cnt-archive" style="background:rgba(16,185,129,0.2); color:#34d399; padding:1px 6px; border-radius:999px;">0</span>
-                </button>
-            </div>
-            <div style="flex: 1; min-width: 240px;">
-                <input type="search" id="search-input" class="input" placeholder="🔍 Buscar por Cliente, CNPJ, NF, Nº de Série, Pedido, Máquina ou Vendedor..." oninput="renderCurrentView()">
-            </div>
-            <select id="filter-profile" class="input" style="width: auto; min-width: 245px;" onchange="renderCurrentView()">
-                <option value="ALL">⚙️ Todas as 29 Categorias (65 Checklists Oficiais)</option>
-            </select>
-        </div>
-
-        <!-- VISÃO 1: 5-STAGE KANBAN BOARD (SOMENTE PEDIDOS ATIVOS — ZERO ACÚMULO NA ETAPA 5) -->
+        <!-- VISÃO 1: QUADRO KANBAN CLEAN DE 4 ETAPAS -->
         <div class="board" id="kanban-board"></div>
 
-        <!-- VISÃO 2: ARQUIVO HISTÓRICO DE PEDIDOS CONCLUÍDOS -->
-        <div id="archive-view" style="display: none; background: rgba(19, 27, 46, 0.9); border: 1px solid var(--border); border-radius: 12px; padding: 16px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-                <div>
-                    <h3 style="font-size: 0.95rem; font-weight: 900; color: #f8fafc;">🗄️ Arquivo Histórico de Pedidos Concluídos (Pós-Start)</h3>
-                    <div style="font-size: 0.73rem; color: var(--muted);">Assim que o Pós-Venda conclui a Etapa 4 (Entrega + Start Técnico), o card sai automaticamente da Coluna 4 e fica guardado aqui para auditoria, garantia e assistência.</div>
-                </div>
-                <button class="btn btn-sm btn-green" onclick="exportArchiveCsv()">📥 Exportar Excel (CSV)</button>
+        <!-- VISÃO 2: HISTÓRICO DE CONCLUÍDOS -->
+        <div id="archive-view" style="display: none;">
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
+                <button class="btn btn-sm" onclick="exportArchiveCsv()">Exportar CSV</button>
             </div>
-            <div style="overflow-x: auto;">
-                <table style="width: 100%; border-collapse: collapse; font-size: 0.77rem;">
+            <div class="table-box">
+                <table class="clean-table">
                     <thead>
-                        <tr style="border-bottom: 1px solid var(--border); text-align: left; color: var(--muted); font-size: 0.7rem; text-transform: uppercase;">
-                            <th style="padding: 9px 10px;">Card / Pedido</th>
-                            <th style="padding: 9px 10px;">Cliente / CNPJ</th>
-                            <th style="padding: 9px 10px;">Equipamento (SKU)</th>
-                            <th style="padding: 9px 10px;">NF / DANFE</th>
-                            <th style="padding: 9px 10px;">Nº Série / Transp.</th>
-                            <th style="padding: 9px 10px;">Vendedor</th>
-                            <th style="padding: 9px 10px;">Concluído em</th>
-                            <th style="padding: 9px 10px;">Ação</th>
+                        <tr>
+                            <th>Card / Pedido</th>
+                            <th>Cliente / CNPJ</th>
+                            <th>Equipamento (SKU)</th>
+                            <th>NF / DANFE</th>
+                            <th>Nº Série / Transp.</th>
+                            <th>Vendedor</th>
+                            <th>Concluído</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody id="archive-tbody"></tbody>
@@ -1526,9 +1401,9 @@
                 document.getElementById('auth-gate').style.display = 'none';
                 document.getElementById('app-content').style.display = 'block';
                 const isSuper = !!(STATE.user && STATE.user.isSuperAdmin);
-                document.getElementById('btn-pilot-access').style.display = isSuper ? 'inline-flex' : 'none';
+                document.getElementById('btn-pilot-access').style.display = isSuper ? 'flex' : 'none';
                 const btnClear = document.getElementById('btn-clear-tests');
-                if (btnClear) btnClear.style.display = isSuper ? 'inline-flex' : 'none';
+                if (btnClear) btnClear.style.display = isSuper ? 'flex' : 'none';
 
                 if (!_initialRoleApplied && STATE.user) {
                     _initialRoleApplied = true;
@@ -1562,9 +1437,9 @@
                 const list = byCat[cat].sort((a, b) =>
                     String(a.fileTitle || a.label || '').localeCompare(String(b.fileTitle || b.label || ''), 'pt-BR')
                 );
-                return `<optgroup label="📂 ${escapeHtml(cat)} (${list.length})">` +
+                return `<optgroup label="${escapeHtml(cat)} (${list.length})">` +
                     list.map((t) =>
-                        `<option value="${escapeHtml(t.id)}">${escapeHtml(t.fileTitle || t.label)}${t.hasCompressedAir ? ' 💨' : ''}</option>`
+                        `<option value="${escapeHtml(t.id)}">${escapeHtml(t.fileTitle || t.label)}${t.hasCompressedAir ? ' (Ar Comp.)' : ''}</option>`
                     ).join('') +
                     `</optgroup>`;
             }).join('');
@@ -1587,9 +1462,9 @@
                 const prevFilter = filterSel.value || 'ALL';
                 const totalTpls = Object.keys(STATE.templates).length;
                 filterSel.innerHTML =
-                    `<option value="ALL">⚙️ Todas as ${sortedCats.length} Categorias (${totalTpls} Checklists Oficiais)</option>` +
+                    `<option value="ALL">Todas as ${sortedCats.length} categorias (${totalTpls} modelos)</option>` +
                     sortedCats.map((cat) =>
-                        `<option value="${escapeHtml(cat)}">📂 ${escapeHtml(cat)} (${byCat[cat].length})</option>`
+                        `<option value="${escapeHtml(cat)}">${escapeHtml(cat)} (${byCat[cat].length})</option>`
                     ).join('');
                 if (prevFilter === 'ALL' || byCat[prevFilter]) {
                     filterSel.value = prevFilter;
@@ -1614,16 +1489,21 @@
             return !!(prof && prof.category === profFilter);
         }
 
+        function toggleChkOptionsMenu(e) {
+            e.stopPropagation();
+            const m = document.getElementById('chk-options-menu');
+            if (m) m.classList.toggle('open');
+        }
+        function closeChkOptionsMenu() {
+            const m = document.getElementById('chk-options-menu');
+            if (m) m.classList.remove('open');
+        }
+        window.addEventListener('click', () => closeChkOptionsMenu());
+
         function setSimulatedRole(roleKey) {
             STATE.simulatedRole = roleKey;
-            document.querySelectorAll('#sim-role-pills .sim-pill').forEach((btn) => {
-                btn.classList.toggle('active', btn.getAttribute('data-role') === roleKey);
-            });
-            const info = ROLE_DESCRIPTIONS[roleKey] || ROLE_DESCRIPTIONS.ADMIN;
-            document.getElementById('sim-role-banner').innerHTML = `
-                <span>${info.text}</span>
-                <span style="color: #7dd3fc; font-weight: 700; font-size: 0.71rem;">Atuando nos testes como: ${escapeHtml(info.actor)}</span>
-            `;
+            const sel = document.getElementById('sim-role-select');
+            if (sel && sel.value !== roleKey) sel.value = roleKey;
             renderCurrentView();
         }
 
@@ -1634,17 +1514,20 @@
             }
             const btnBoard = document.getElementById('tab-btn-board');
             const btnArch = document.getElementById('tab-btn-archive');
+            const chipsBar = document.getElementById('chk-status-chips');
             const boardEl = document.getElementById('kanban-board');
             const archEl = document.getElementById('archive-view');
 
             if (STATE.mainView === 'ARCHIVE') {
-                btnBoard.classList.remove('btn-primary');
-                btnArch.classList.add('btn-primary');
+                btnBoard.classList.remove('active');
+                btnArch.classList.add('active');
+                if (chipsBar) chipsBar.style.display = 'none';
                 boardEl.style.display = 'none';
                 archEl.style.display = 'block';
             } else {
-                btnArch.classList.remove('btn-primary');
-                btnBoard.classList.add('btn-primary');
+                btnArch.classList.remove('active');
+                btnBoard.classList.add('active');
+                if (chipsBar) chipsBar.style.display = 'flex';
                 archEl.style.display = 'none';
                 boardEl.style.display = 'grid';
             }
@@ -1662,11 +1545,7 @@
 
         function setQuickFilter(filterKey) {
             if (STATE.mainView === 'ARCHIVE') {
-                STATE.mainView = 'BOARD';
-                document.getElementById('tab-btn-archive').classList.remove('btn-primary');
-                document.getElementById('tab-btn-board').classList.add('btn-primary');
-                document.getElementById('archive-view').style.display = 'none';
-                document.getElementById('kanban-board').style.display = 'grid';
+                switchMainView('BOARD');
             }
             STATE.quickFilter = (STATE.quickFilter === filterKey && filterKey !== 'ALL') ? 'ALL' : filterKey;
             renderKpis();
@@ -1675,25 +1554,28 @@
 
         function renderKpis() {
             const s = STATE.summary || {};
-            document.getElementById('val-total-active').textContent = s.total_active || 0;
-            document.getElementById('val-blocked').textContent = s.blocked || 0;
-            document.getElementById('val-prenf').textContent = s.pre_nf_pending || 0;
-            document.getElementById('val-ready-nf').textContent = s.ready_for_nf || 0;
-            document.getElementById('val-completed').textContent = s.completed || 0;
-
-            const cntActEl = document.getElementById('tab-cnt-active');
-            const cntArcEl = document.getElementById('tab-cnt-archive');
-            if (cntActEl) cntActEl.textContent = s.total_active || 0;
-            if (cntArcEl) cntArcEl.textContent = s.completed || 0;
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            setTxt('val-total-active', s.total_active || 0);
+            setTxt('val-blocked', s.blocked || 0);
+            setTxt('val-prenf', s.pre_nf_pending || 0);
+            setTxt('val-ready-nf', s.ready_for_nf || 0);
+            setTxt('val-completed', s.completed || 0);
+            setTxt('tab-cnt-active', s.total_active || 0);
+            setTxt('tab-cnt-archive', s.completed || 0);
 
             const map = { ALL: 'kpi-all', BLOCKED: 'kpi-blocked', PRENF: 'kpi-prenf', NF: 'kpi-nf' };
             Object.entries(map).forEach(([k, id]) => {
                 const el = document.getElementById(id);
                 if (el) el.classList.toggle('active-filter', STATE.mainView !== 'ARCHIVE' && STATE.quickFilter === k);
             });
-            const compEl = document.getElementById('kpi-completed');
-            if (compEl) compEl.classList.toggle('active-filter', STATE.mainView === 'ARCHIVE');
         }
+
+        const CLEAN_STAGE_TITLES = {
+            1: '1. Venda & Checklist',
+            2: '2. Conferência Pré-NF',
+            3: '3. Espelho & Faturamento',
+            4: '4. Pós-Venda & Start'
+        };
 
         function renderBoard() {
             const board = document.getElementById('kanban-board');
@@ -1701,7 +1583,6 @@
             const profFilter = document.getElementById('filter-profile').value;
             const focusStage = (ROLE_DESCRIPTIONS[STATE.simulatedRole] || {}).focusStage || 0;
 
-            // REGRA DE OURO: Somente pedidos ATIVOS ficam no Kanban (Concluídos saem na hora p/ o Histórico!)
             const filtered = STATE.orders.filter((o) => {
                 if (o.is_completed) return false;
                 if (!matchesProfileOrCategoryFilter(o, profFilter)) return false;
@@ -1720,33 +1601,19 @@
             board.innerHTML = STATE.stages.map((st) => {
                 const colOrders = filtered.filter((o) => o.stage === st.stage);
                 const isFocus = focusStage === st.stage;
-
-                let shieldHtml = '';
-                if (st.stage === 2) {
-                    shieldHtml = `<div class="pre-nf-shield">🛡️ BARREIRA PRÉ-NF: Bloqueia faturamento sem ar comprimido / tensão validados</div>`;
-                } else if (st.stage === 3) {
-                    shieldHtml = `<div class="nf-gate-shield">🧾 SÓ ENTRA AQUI APÓS ETAPAS 1 E 2 100% APROVADAS</div>`;
-                } else if (st.stage === 4) {
-                    shieldHtml = `<div class="pre-nf-shield" style="background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.38); color:#a7f3d0;">📦 Montagem, Plaqueta N/S & Coleta seguem no NEXT ONE</div>`;
-                }
-
                 const cardsHtml = colOrders.length === 0
-                    ? `<div style="text-align: center; padding: 34px 12px; color: #64748b; font-size: 0.75rem; border: 1px dashed rgba(255,255,255,0.07); border-radius: 8px;">Nenhum pedido nesta etapa</div>`
+                    ? `<div style="text-align: center; padding: 36px 12px; color: var(--subtle); font-size: 0.75rem;">Sem pedidos</div>`
                     : colOrders.map((o) => renderOrderCard(o)).join('');
 
                 return `
-                    <div class="col ${isFocus ? 'role-focus' : ''}" style="--col-color: ${st.color}">
+                    <div class="col ${isFocus ? 'role-focus' : ''}">
                         <div class="col-head">
-                            <div class="col-head-top">
-                                <span class="col-title">${escapeHtml(st.title)}</span>
-                                <span class="col-count">${colOrders.length}</span>
+                            <div class="col-title-wrap">
+                                <span class="dot" style="background: ${st.color};"></span>
+                                <span class="col-title">${escapeHtml(CLEAN_STAGE_TITLES[st.stage] || st.title)}</span>
                             </div>
-                            <div class="col-owner">
-                                <span>👤 ${escapeHtml(st.ownerLabel)}</span>
-                                <span>⏱ ${escapeHtml(st.sla)}</span>
-                            </div>
+                            <span class="col-count">${colOrders.length}</span>
                         </div>
-                        ${shieldHtml}
                         <div class="col-body">${cardsHtml}</div>
                     </div>
                 `;
@@ -1756,61 +1623,55 @@
         function renderOrderCard(o) {
             const prof = STATE.templates[o.checklist_profile] || {};
             const h = o.checklist_health || {};
-            const catObj = STATE.blockCategories.find((c) => c.code === o.block_category);
 
-            let healthBadge = '';
-            if (h.status === 'COMPLETE_OK') {
-                healthBadge = `<span class="pill pill-ok">✅ Checklist ${h.answeredOk}/${h.totalMandatory} OK</span>`;
-            } else if (h.status === 'HAS_INCOMPATIBILITY') {
-                healthBadge = `<span class="pill pill-err">❌ Incompatibilidade Técnica</span>`;
-            } else {
-                healthBadge = `<span class="pill pill-warn">⏳ Checklist ${h.answeredOk || 0}/${h.totalMandatory || 0}</span>`;
+            let dotCls = 'dot-amber';
+            let chkTag = `<span class="tag-clean tag-warn">Checklist ${h.answeredOk || 0}/${h.totalMandatory || 0}</span>`;
+            if (o.is_blocked || h.status === 'HAS_INCOMPATIBILITY') {
+                dotCls = 'dot-red';
+                chkTag = h.status === 'HAS_INCOMPATIBILITY'
+                    ? `<span class="tag-clean tag-err">Incompatibilidade técnica</span>`
+                    : `<span class="tag-clean tag-err">Travado</span>`;
+            } else if (h.status === 'COMPLETE_OK') {
+                dotCls = 'dot-green';
+                chkTag = `<span class="tag-clean tag-ok">Checklist ${h.answeredOk}/${h.totalMandatory} OK</span>`;
             }
 
-            let blockHtml = '';
-            if (o.is_blocked) {
-                blockHtml = `
-                    <div class="block-cover-alert">
-                        <div class="block-cover-cat">${escapeHtml(catObj ? catObj.label : '🚨 Pendência Sinalizada')}</div>
-                        <div class="block-cover-reason">${escapeHtml(o.block_reason)}</div>
-                        <div class="block-cover-owner">👉 Ação: ${escapeHtml(o.block_action_owner || 'Equipe')}</div>
-                    </div>
-                `;
-            }
+            const blockNotice = o.is_blocked
+                ? `<div class="card-notice-err">${escapeHtml(o.block_reason || 'Pendência sinalizada')}</div>`
+                : '';
 
             const refs = [];
             if (o.erp_order_number) refs.push(`Ped. ${o.erp_order_number}`);
-            if (o.proposta_next) refs.push(`Prop. ${o.proposta_next}`);
+            else if (o.proposta_next) refs.push(`Prop. ${o.proposta_next}`);
+            else refs.push(o.card_code);
+
+            const equip = `${o.machine_qty > 1 ? o.machine_qty + 'x ' : ''}${o.machine_name}${o.machine_sku ? ' (' + o.machine_sku + ')' : ''}`;
+            const sellerShort = String(o.seller_name || 'Sem vendedor').split('(')[0].trim();
+
+            const tags = [chkTag];
+            if (o.is_repeat_purchase) tags.push(`<span class="tag-clean">Recompra</span>`);
+            if (o.mirror_audit) {
+                tags.push(o.mirror_audit.overall_status === 'DIVERGENT'
+                    ? `<span class="tag-clean tag-err">Espelho divergente</span>`
+                    : `<span class="tag-clean tag-ok">Espelho Next OK</span>`);
+            }
+            if (o.nf_number) tags.push(`<span class="tag-clean tag-blue">NF ${escapeHtml(o.nf_number)}</span>`);
 
             return `
-                <div class="order-card ${o.is_blocked ? 'blocked' : ''} ${o.is_completed ? 'completed-card' : ''} ${STATE.justMovedOrderId === o.id ? 'just-moved' : ''}" onclick="openOrderDetail(${o.id})">
-                    <div class="card-top">
-                        <span class="card-code">${escapeHtml(o.card_code)}</span>
-                        <span class="card-refs">${escapeHtml(refs.join(' • ') || 'Sem nº pedido')}</span>
+                <div class="order-card ${o.is_blocked ? 'blocked' : ''} ${STATE.justMovedOrderId === o.id ? 'just-moved' : ''}" onclick="openOrderDetail(${o.id})">
+                    <div class="card-row-top">
+                        <span class="card-client">${escapeHtml(o.client_name)}</span>
+                        <span class="dot ${dotCls}"></span>
                     </div>
-                    ${blockHtml}
-                    <div class="card-client">${escapeHtml(o.client_name)}</div>
-                    <div class="card-cnpj">
-                        ${o.client_cnpj ? 'CNPJ: ' + escapeHtml(o.client_cnpj) : '<span style="color:#fbbf24;">⚠️ CNPJ pendente</span>'}
-                        ${o.order_value_brl ? ' • <strong style="color:#e2e8f0;">' + formatBRL(o.order_value_brl) + '</strong>' : ''}
+                    <div class="card-machine-line">${escapeHtml(equip)}</div>
+                    <div class="card-sub-line">
+                        ${escapeHtml(prof.category || '')}${o.order_value_brl ? ' • ' + formatBRL(o.order_value_brl) : ''}
                     </div>
-                    <div class="card-machine">
-                        <div class="card-machine-name">${o.machine_qty > 1 ? o.machine_qty + 'x ' : ''}${escapeHtml(o.machine_name)}</div>
-                        <div class="card-machine-sku">${escapeHtml(o.machine_sku || 'SKU manual')} • ${escapeHtml(prof.category ? (prof.category + ' · ' + (prof.shortBadge || prof.fileTitle || '')) : (prof.shortBadge || ''))}</div>
-                    </div>
-                    <div class="card-badges">
-                        ${healthBadge}
-                        ${o.is_repeat_purchase ? `<span class="pill pill-purple">🔄 Recompra</span>` : ''}
-                        ${o.has_proposal_file ? `<span class="pill pill-blue">📄 Proposta PDF</span>` : ''}
-                        ${o.mirror_audit ? (o.mirror_audit.overall_status === 'DIVERGENT' ? `<span class="pill pill-err">🔴 Espelho Divergente</span>` : `<span class="pill pill-ok">🟢 Espelho Next OK</span>`) : ''}
-                        ${o.backoffice_approved ? `<span class="pill pill-ok">🛡️ Pré-NF OK</span>` : ''}
-                        ${o.nf_number ? `<span class="pill pill-blue">🧾 NF ${escapeHtml(o.nf_number)}</span>` : ''}
-                        ${o.requires_workshop_sat ? `<span class="pill pill-purple">🔧 Ponte Oficina & SAT</span>` : ''}
-                        ${o.is_completed ? `<span class="pill pill-ok">🏁 Start Concluído</span>` : ''}
-                    </div>
+                    ${blockNotice}
+                    <div class="card-tags">${tags.join('')}</div>
                     <div class="card-foot">
-                        <span>💼 ${escapeHtml(o.seller_name || 'Sem vendedor')}</span>
-                        <span style="color:#38bdf8; font-weight:800;">Abrir ➔</span>
+                        <span>${escapeHtml(refs.join(' • '))}</span>
+                        <span>${escapeHtml(sellerShort)}</span>
                     </div>
                 </div>
             `;
@@ -2107,19 +1968,12 @@
             const p4Pos = document.getElementById('panel-stage-4-posvenda');
             const chkTitle = document.getElementById('det-checklist-panel-title');
 
-            const focusMessages = {
-                1: '<strong>💼 FOCO EXCLUSIVO DA ETAPA 1 (Comercial — Zero Papel):</strong> Anexe a <strong>Proposta Comercial Assinada (PDF)</strong> e preencha o Checklist Oficial Digital da máquina. Em caso de recompra do mesmo modelo, ative o botão <strong>"🔄 Recompra"</strong>.',
-                2: '<strong>📋 FOCO EXCLUSIVO DA ETAPA 2 (Back Office / Rafaela):</strong> Confira na tela a Proposta Assinada, os dados comerciais e o Checklist Oficial Digital preenchido na Etapa 1 antes de liberar para Faturamento.',
-                3: '<strong>💰 FOCO EXCLUSIVO DA ETAPA 3 (Financeiro / Fernanda):</strong> Passo 3.1: suba o <strong>Pedido de Venda do Next (PDF)</strong> para comparação espelho automática contra a Proposta Assinada. Passo 3.2: anexe a <strong>DANFE</strong> e libere.',
-                4: '<strong>🎧 FOCO EXCLUSIVO DA ETAPA 4 (Pós-Venda / Patrícia & Raiane):</strong> NF já emitida (montagem, plaqueta N/S e coleta seguem no NEXT ONE). Aqui você consulta o Checklist Oficial 100% digital na tela para orientar a pré-instalação e concluir o Start Técnico!',
-                5: '<strong>🏁 PEDIDO 100% CONCLUÍDO (SEM PAPEL):</strong> Todas as 4 etapas foram validadas e assinadas eletronicamente no MRP.'
-            };
-            focusEl.innerHTML = focusMessages[st] || focusMessages[1];
+            if (focusEl) focusEl.style.display = 'none';
 
             if (chkTitle) {
                 chkTitle.textContent = st === 2
-                    ? '🛡️ Conferência do Checklist Oficial Digital (Preenchido pelo Comercial na Etapa 1)'
-                    : '🛡️ Etapa 1: Checklist Técnico Oficial da Máquina (100% Digital)';
+                    ? 'Conferência do Checklist Oficial Digital (Etapa 2 — Pré-NF)'
+                    : 'Checklist Técnico Oficial da Máquina (100% Digital)';
             }
 
             // Etapas 1 e 2 mostram os dados e o checklist diretamente; a partir da Etapa 3 ficam recolhidos no Resumo Enxuto
@@ -2194,16 +2048,11 @@
                 statusBadge.innerHTML = `<span class="pill pill-blue">Etapa Atual: ${escapeHtml(st ? st.title : o.stage)}</span>`;
             }
 
-            // Stepper
+            // Slim Stepper
             document.getElementById('det-stepper').innerHTML = STATE.stages.map((st) => {
                 const isDone = o.is_completed || o.stage > st.stage;
                 const isCurrent = !o.is_completed && o.stage === st.stage;
-                return `
-                    <div class="step-box ${isDone ? 'done' : ''} ${isCurrent ? 'current' : ''}">
-                        <div class="step-box-title">${isDone ? '✅ ' : (isCurrent ? '🔵 ' : '⚪ ')}${escapeHtml(st.title)}</div>
-                        <div class="step-box-sub">${escapeHtml(st.ownerLabel)}</div>
-                    </div>
-                `;
+                return `<div class="slim-step ${isDone ? 'done' : ''} ${isCurrent ? 'current' : ''}">${escapeHtml(CLEAN_STAGE_TITLES[st.stage] || st.title)}</div>`;
             }).join('');
 
             // Banner de Bloqueio Ativo
