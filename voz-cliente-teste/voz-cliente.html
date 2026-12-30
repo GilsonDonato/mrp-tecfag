@@ -541,30 +541,25 @@
             <div id="sim-role-banner" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.75rem; color: #cbd5e1;"></div>
         </div>
 
-        <!-- ESCUDO DO VENDEDOR: RAIO-X DO CLIENTE EM 3 SEGUNDOS (CRUZA AS BASES REAIS DO MRP SEM EXPOR FORNECEDOR/FOB!) -->
+        <!-- ESCUDO DO VENDEDOR: CONSULTA RÁPIDA PRÉ-CHAMADO (SEM BOTÕES FIXOS DE EXEMPLO) -->
         <div class="raiox-box">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
                 <div>
                     <div style="font-size: 0.85rem; font-weight: 900; color: #7dd3fc; display: flex; align-items: center; gap: 7px; flex-wrap: wrap;">
-                        <span>⚡ Raio-X Instantâneo em 3 Segundos (Fim de Atender Cliente no Escuro)</span>
-                        <span class="pill pill-ok">🛡️ 100% Blindado: Oculta Fornecedor e FOB</span>
+                        <span>⚡ Consulta Rápida no MRP (Para atender ligação antes mesmo de abrir chamado)</span>
+                        <span class="pill pill-ok">🛡️ Oculta Fornecedor e FOB</span>
                     </div>
                     <div style="font-size: 0.71rem; color: var(--muted); margin-top: 2px;">
-                        Com o cliente na linha, digite o Nome do Cliente, Projeto, Máquina ou SKU para puxar ao vivo <strong>Projetos, Navio/EADI, Peças SOL-PEC, Triagem Técnica e Argumento Pronto</strong>:
+                        Digite qualquer Cliente, Projeto, SOL-PEC ou Máquina para consultar em 3s — <strong>e dentro de cada chamado aberto o Raio-X já carrega automaticamente os dados daquele chamado!</strong>
                     </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 0.69rem;">
-                    <span style="color: var(--muted); font-weight: 700;">Testar busca real:</span>
-                    <button type="button" class="btn btn-sm" onclick="quickRaioX('BF650')">BF650</button>
-                    <button type="button" class="btn btn-sm" onclick="quickRaioX('DGF500')">DGF500</button>
-                    <button type="button" class="btn btn-sm" onclick="quickRaioX('Liquid Brands')">Liquid Brands</button>
-                    <button type="button" class="btn btn-sm" onclick="quickRaioX('MY-380')">MY-380</button>
-                    <button type="button" class="btn btn-sm" id="btn-close-raiox" style="display: none;" onclick="closeRaioX()">✕ Fechar Raio-X</button>
+                <div>
+                    <button type="button" class="btn btn-sm" id="btn-close-raiox" style="display: none;" onclick="closeRaioX()">✕ Recolher Consulta</button>
                 </div>
             </div>
 
             <div style="display: flex; gap: 8px; margin-top: 9px;">
-                <input type="search" id="raiox-input" class="input" placeholder="🔎 Digite Cliente, Código PRJTEC, SOL-PEC ou SKU da Máquina (ex: BF650, DGF500, FRD1000, Liquid Brands, Cimed)..." oninput="onRaioXInput(this.value)">
+                <input type="search" id="raiox-input" class="input" placeholder="🔎 Pesquisar livremente Cliente, Código PRJTEC, SOL-PEC ou SKU da Máquina..." oninput="onRaioXInput(this.value)">
                 <button type="button" class="btn btn-primary" onclick="runRaioXNow()">⚡ Consultar MRP</button>
             </div>
 
@@ -871,8 +866,8 @@
                     <div style="font-size: 0.72rem; color: var(--muted); margin-top: 3px;" id="det-subtitle"></div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 7px;">
-                    <button class="btn btn-sm btn-primary" onclick="openRaioXFromCurrentTicket()" title="Disparar Raio-X do MRP para este cliente/máquina">
-                        ⚡ Consultar Raio-X MRP
+                    <button class="btn btn-sm btn-primary" onclick="loadInlineTicketRaioX(true)" title="Recarregar o Raio-X deste chamado aqui dentro mesmo (sem fechar o chamado)">
+                        🔄 Atualizar Raio-X deste Chamado
                     </button>
                     <button class="btn btn-sm btn-red" onclick="deleteCurrentTicket()" title="Excluir chamado de teste">🗑️</button>
                     <button class="btn btn-sm" onclick="closeModal('modal-ticket-detail')">✕ Fechar</button>
@@ -897,8 +892,17 @@
                 </div>
 
                 <div class="modal-grid">
-                    <!-- COLUNA ESQUERDA: DADOS + COPILOTO DE ARGUMENTOS + RESPOSTA DO SETOR + FECHAMENTO NO CLIENTE -->
+                    <!-- COLUNA ESQUERDA: RAIO-X CONTEXTUALIZADO DESTE CHAMADO + COPILOTO + DADOS + SETOR + FECHAMENTO -->
                     <div>
+                        <!-- RAIO-X AUTOMÁTICO EXCLUSIVO DESTE CHAMADO (MANTÉM O CHAMADO ABERTO!) -->
+                        <div class="panel" style="background: rgba(13, 21, 38, 0.94); border-color: rgba(56, 189, 248, 0.45);">
+                            <div class="panel-title" style="color: #38bdf8;">
+                                <span>⚡ Raio-X no MRP Relacionado a Este Chamado (Cliente + Máquina)</span>
+                                <span class="pill pill-blue" id="det-inline-raiox-badge">Consultando MRP...</span>
+                            </div>
+                            <div id="det-inline-raiox-body" style="font-size: 0.73rem; color: #cbd5e1;"></div>
+                        </div>
+
                         <!-- COPILOTO DE ARGUMENTOS COMERCIAIS & WHATSAPP 1 CLIQUE -->
                         <div class="panel" style="background: linear-gradient(135deg, rgba(14, 165, 233, 0.11), rgba(16, 185, 129, 0.09)); border-color: rgba(56, 189, 248, 0.4);">
                             <div class="panel-title" style="color: #7dd3fc;">
@@ -2001,6 +2005,9 @@
                 };
                 advBtn.textContent = advLabels[t.stage] || '✅ Avançar Etapa ➔';
             }
+
+            // Carrega automaticamente o Raio-X contextualizado DESTE chamado sem fechar o modal!
+            loadInlineTicketRaioX(false);
         }
 
         function copyWhatsappReply() {
@@ -2010,13 +2017,117 @@
             });
         }
 
-        function openRaioXFromCurrentTicket() {
+        async function loadInlineTicketRaioX(fromCurrentInputs = false) {
             const t = getActiveTicket();
             if (!t) return;
-            const term = t.machine_sku || t.client_name || t.machine_name;
-            closeModal('modal-ticket-detail');
-            quickRaioX(term);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            const bodyEl = document.getElementById('det-inline-raiox-body');
+            const badgeEl = document.getElementById('det-inline-raiox-badge');
+            if (!bodyEl) return;
+
+            const client = fromCurrentInputs ? document.getElementById('det-client-name').value.trim() : (t.client_name || '');
+            const sku = fromCurrentInputs ? document.getElementById('det-machine-sku').value.trim() : (t.machine_sku || '');
+            const machine = fromCurrentInputs ? document.getElementById('det-machine-name').value.trim() : (t.machine_name || '');
+            const ref = fromCurrentInputs ? document.getElementById('det-erp-ref').value.trim() : (t.erp_order_or_nf || '');
+
+            badgeEl.textContent = 'Consultando MRP...';
+            bodyEl.innerHTML = `<div style="color:#7dd3fc;">Buscando Projetos, Saldos EADI/Navio, Peças SOL-PEC e Guia Técnico de <strong>${escapeHtml(sku || machine || client)}</strong>...</div>`;
+
+            try {
+                const qs = new URLSearchParams({ client, sku, machine, ref }).toString();
+                const data = await apiFetch('/api/customer-voice-test/raio-x?' + qs);
+                const totalHits = (data.projects || []).length + (data.transit_and_eadi || []).length + (data.spare_parts || []).length + (data.technical_guides || []).length;
+                badgeEl.textContent = totalHits > 0 ? `${totalHits} vínculo(s) encontrado(s) no MRP` : 'Sem pendência internacional no MRP (ver 10% no Next)';
+
+                const blocks = [];
+                STATE.inlineRaioXCandidates = [];
+                const pushCand = (txt) => {
+                    STATE.inlineRaioXCandidates.push(txt);
+                    return STATE.inlineRaioXCandidates.length - 1;
+                };
+
+                if ((data.projects || []).length > 0) {
+                    blocks.push(`
+                        <div style="padding:8px 10px; border-radius:8px; background:rgba(14,165,233,0.1); border:1px solid rgba(56,189,248,0.3);">
+                            <div style="font-weight:900; color:#7dd3fc; margin-bottom:4px;">🤖 Projeto(s) deste Cliente / Máquina no MRP:</div>
+                            ${data.projects.map((p) => {
+                                const cIdx = pushCand(`Projeto ${p.project_code} na ${p.phase_label} (${p.eta_reference})`);
+                                return `
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
+                                    <div><strong>${escapeHtml(p.project_code)}</strong> (${escapeHtml(p.client_name)}) — <span style="color:#6ee7b7; font-weight:700;">${escapeHtml(p.phase_label)}</span> • Ref: ${escapeHtml(p.eta_reference)}</div>
+                                    <button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${cIdx})">📌 Usar no Chamado</button>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    `);
+                }
+
+                if ((data.transit_and_eadi || []).length > 0) {
+                    blocks.push(`
+                        <div style="padding:8px 10px; border-radius:8px; background:rgba(16,185,129,0.09); border:1px solid rgba(16,185,129,0.3);">
+                            <div style="font-weight:900; color:#6ee7b7; margin-bottom:4px;">🚢 Posição de Estoque Internacional & Porto Seco EADI desta Máquina:</div>
+                            ${data.transit_and_eadi.slice(0, 3).map((s) => {
+                                const cIdx = pushCand(`Modelo ${s.sku}: ${s.logistics_status} (${s.available_qty} un. • Previsão: ${s.eta_forecast})`);
+                                return `
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
+                                    <div><strong>${escapeHtml(s.sku)}</strong> (${s.available_qty} un.) — <span style="color:#a7f3d0; font-weight:700;">${escapeHtml(s.logistics_status)}</span> • ${escapeHtml(s.modality)} • ETA: ${escapeHtml(s.eta_forecast)}</div>
+                                    <button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${cIdx})">📌 Usar no Chamado</button>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    `);
+                }
+
+                if ((data.spare_parts || []).length > 0) {
+                    blocks.push(`
+                        <div style="padding:8px 10px; border-radius:8px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.32);">
+                            <div style="font-weight:900; color:#fde68a; margin-bottom:4px;">⚙️ Solicitações em Peças & Reposição (SOL-PEC):</div>
+                            ${data.spare_parts.slice(0, 3).map((sp) => {
+                                const cIdx = pushCand(`Peça ${sp.req_code} na etapa ${sp.stage_label} (${sp.items_summary})`);
+                                return `
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;">
+                                    <div><strong>${escapeHtml(sp.req_code)}</strong> (${escapeHtml(sp.client_name)}) — <span style="color:#6ee7b7; font-weight:700;">${escapeHtml(sp.stage_label)}</span> • ${escapeHtml(sp.items_summary)}</div>
+                                    <button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${cIdx})">📌 Usar no Chamado</button>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    `);
+                }
+
+                if ((data.technical_guides || []).length > 0) {
+                    const tg = data.technical_guides[0];
+                    blocks.push(`
+                        <div style="padding:8px 10px; border-radius:8px; background:rgba(168,85,247,0.1); border:1px solid rgba(168,85,247,0.32);">
+                            <div style="font-weight:900; color:#e9d5ff; margin-bottom:3px;">
+                                🛠️ Guia de Triagem Oficial desta Máquina (${escapeHtml(tg.title)}):
+                                ${tg.requires_compressed_air ? '<span class="pill pill-warn" style="margin-left:5px;">💨 Exige Ar Comprimido (6 bar)</span>' : ''}
+                            </div>
+                            ${(tg.triage_questions || []).map((q) => `<div style="margin-top:2px; color:#e2e8f0;">• ${escapeHtml(q)}</div>`).join('')}
+                        </div>
+                    `);
+                }
+
+                if (!blocks.length) {
+                    blocks.push(`
+                        <div style="padding:8px 10px; border-radius:8px; background:rgba(15,23,42,0.7); border:1px dashed rgba(148,163,184,0.3); color:#94a3b8;">
+                            Nenhuma importação/projeto/SOL-PEC pendente no MRP para <strong>${escapeHtml(client || sku || 'este filtro')}</strong>. Caso a dúvida seja sobre os <strong>10% do ERP NEXT ONE</strong> (saldo na prateleira nacionalizada, 2ª via de boleto, rastreio de transportadora ou garantia), basta despachar abaixo para o departamento responsável!
+                        </div>
+                    `);
+                }
+
+                bodyEl.innerHTML = `<div style="display:flex; flex-direction:column; gap:7px;">${blocks.join('')}</div>`;
+                if (fromCurrentInputs) {
+                    showToast('⚡ Raio-X atualizado dentro do próprio chamado!');
+                }
+            } catch (err) {
+                bodyEl.innerHTML = `<div style="color:#fca5a5;">⚠️ ${escapeHtml(err.message)}</div>`;
+            }
+        }
+
+        function applyRaioXCandidate(idx) {
+            const txt = (STATE.inlineRaioXCandidates || [])[idx] || '';
+            if (!txt) return;
+            document.getElementById('det-mrp-ref').value = txt;
+            showToast('📌 Posição do MRP vinculada ao chamado! Clique em Salvar Alterações para atualizar o Copiloto.');
         }
 
         async function confirmSellerCallbackDone() {

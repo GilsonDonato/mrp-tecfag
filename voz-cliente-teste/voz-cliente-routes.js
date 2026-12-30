@@ -467,24 +467,36 @@ module.exports = function registerCustomerVoiceTestModule({
         return stage || 'Em andamento';
     }
 
-    async function runCustomerRaioX(rawQuery) {
-        const q = String(rawQuery || '').trim();
-        if (q.length < 2) {
-            return { query: q, projects: [], transit_and_eadi: [], spare_parts: [], technical_guides: [], blindSpotsNote: [] };
+    async function runCustomerRaioX(input) {
+        const opts = (typeof input === 'string') ? { q: input } : (input || {});
+        const rawTerms = [opts.q, opts.client, opts.sku, opts.machine, opts.ref]
+            .map((x) => String(x || '').trim())
+            .filter((x) => x.length >= 2);
+        const uniqueTerms = [...new Set(rawTerms)];
+        const primaryLabel = uniqueTerms.join(' • ');
+
+        if (!uniqueTerms.length) {
+            return { query: '', projects: [], transit_and_eadi: [], spare_parts: [], technical_guides: [], blindSpotsNote: [] };
         }
-        const qLike = `%${q}%`;
-        const qNorm = normalizeStem(q);
+
+        const clientAndRefTerms = [opts.client, opts.ref, opts.q, opts.sku].map((x) => String(x || '').trim()).filter((x) => x.length >= 2);
+        const machineTerms = [opts.sku, opts.machine, opts.q, opts.ref].map((x) => String(x || '').trim()).filter((x) => x.length >= 2);
 
         // 1) Projetos no MRP (projects) — SEM expor fornecedor chinês nem valores FOB
-        const rawProjects = await mrpReadAll(
-            `SELECT code, client, cnpj, contact, contact_phone, pm, sku, project_name, serial, fase, prazos, lastUpdate, sellers_json, import_eta_warehouse_date, import_eta_port_date
-             FROM projects
-             WHERE COALESCE(is_archived, 0) = 0
-               AND (UPPER(client) LIKE UPPER(?) OR UPPER(code) LIKE UPPER(?) OR UPPER(sku) LIKE UPPER(?) OR UPPER(COALESCE(project_name, '')) LIKE UPPER(?))
-             ORDER BY lastUpdate DESC LIMIT 8`,
-            [qLike, qLike, qLike, qLike]
-        );
-        const safeProjects = rawProjects.map((p) => {
+        const projMap = new Map();
+        for (const term of clientAndRefTerms.slice(0, 3)) {
+            const tLike = `%${term}%`;
+            const rows = await mrpReadAll(
+                `SELECT code, client, cnpj, contact, contact_phone, pm, sku, project_name, serial, fase, prazos, lastUpdate, sellers_json, import_eta_warehouse_date, import_eta_port_date
+                 FROM projects
+                 WHERE COALESCE(is_archived, 0) = 0
+                   AND (UPPER(client) LIKE UPPER(?) OR UPPER(code) LIKE UPPER(?) OR UPPER(sku) LIKE UPPER(?) OR UPPER(COALESCE(project_name, '')) LIKE UPPER(?))
+                 ORDER BY lastUpdate DESC LIMIT 6`,
+                [tLike, tLike, tLike, tLike]
+            );
+            rows.forEach((r) => { if (!projMap.has(r.code)) projMap.set(r.code, r); });
+        }
+        const safeProjects = [...projMap.values()].slice(0, 6).map((p) => {
             let etaDelivery = p.import_eta_warehouse_date || p.import_eta_port_date || '';
             try {
                 const pr = JSON.parse(p.prazos || '{}');
@@ -513,18 +525,23 @@ module.exports = function registerCustomerVoiceTestModule({
 
         // 2) Máquinas em Trânsito & Saldo no Porto Seco EADI Bauru (stock_order_items + stock_orders)
         // ZERO supplier_name, ZERO invoice_number, ZERO unit_price_fob!
-        const rawStock = await mrpReadAll(
-            `SELECT i.id as item_id, i.sku, i.description, i.qty_ordered, i.qty_shipped,
-                    o.stage, o.eta_port_date, o.eta_warehouse_date, o.transport_mode, o.courier_service, o.project_code, o.client_name,
-                    COALESCE((SELECT SUM(ci.qty_cleared) FROM stock_eadi_clearance_items ci WHERE ci.order_item_id = i.id), 0) as qty_cleared
-             FROM stock_order_items i
-             JOIN stock_orders o ON o.id = i.order_id
-             WHERE (UPPER(i.sku) LIKE UPPER(?) OR UPPER(i.description) LIKE UPPER(?) OR UPPER(COALESCE(o.project_code, '')) LIKE UPPER(?) OR UPPER(COALESCE(o.client_name, '')) LIKE UPPER(?))
-               AND UPPER(COALESCE(o.stage, '')) NOT IN ('CANCELADO')
-             ORDER BY o.id DESC LIMIT 10`,
-            [qLike, qLike, qLike, qLike]
-        );
-        const safeTransitAndEadi = rawStock.map((r) => {
+        const stockMap = new Map();
+        for (const term of [...new Set([...machineTerms, ...clientAndRefTerms])].slice(0, 3)) {
+            const tLike = `%${term}%`;
+            const rows = await mrpReadAll(
+                `SELECT i.id as item_id, i.sku, i.description, i.qty_ordered, i.qty_shipped,
+                        o.stage, o.eta_port_date, o.eta_warehouse_date, o.transport_mode, o.courier_service, o.project_code, o.client_name,
+                        COALESCE((SELECT SUM(ci.qty_cleared) FROM stock_eadi_clearance_items ci WHERE ci.order_item_id = i.id), 0) as qty_cleared
+                 FROM stock_order_items i
+                 JOIN stock_orders o ON o.id = i.order_id
+                 WHERE (UPPER(i.sku) LIKE UPPER(?) OR UPPER(i.description) LIKE UPPER(?) OR UPPER(COALESCE(o.project_code, '')) LIKE UPPER(?) OR UPPER(COALESCE(o.client_name, '')) LIKE UPPER(?))
+                   AND UPPER(COALESCE(o.stage, '')) NOT IN ('CANCELADO')
+                 ORDER BY o.id DESC LIMIT 8`,
+                [tLike, tLike, tLike, tLike]
+            );
+            rows.forEach((r) => { if (!stockMap.has(r.item_id)) stockMap.set(r.item_id, r); });
+        }
+        const safeTransitAndEadi = [...stockMap.values()].map((r) => {
             const baseQty = Number(r.qty_shipped) > 0 ? Number(r.qty_shipped) : Number(r.qty_ordered) || 0;
             const cleared = Number(r.qty_cleared) || 0;
             const isEadi = String(r.stage || '').toUpperCase().includes('EADI');
@@ -542,27 +559,32 @@ module.exports = function registerCustomerVoiceTestModule({
                 eta_forecast: r.eta_warehouse_date || r.eta_port_date || 'Em atualização logística',
                 destination_tag: r.project_code ? `Vinculado ao Projeto ${r.project_code}${r.client_name ? ' (' + r.client_name + ')' : ''}` : 'Reposição de Estoque Tecfag'
             };
-        }).filter((x) => x.available_qty > 0);
+        }).filter((x) => x.available_qty > 0).slice(0, 8);
 
         // 3) Solicitações de Peças (tecfag_pecas.db — SOL-PEC) em modo 100% READ-ONLY e SEM fornecedor/FOB
-        const rawParts = await partsReadAll(
-            `SELECT r.id, r.req_code, r.stage, r.urgency, r.client_name, r.machine_sku, r.machine_name, r.created_at,
-                    GROUP_CONCAT(i.qty || 'x ' || i.part_name_pt || ' (' || COALESCE(i.intl_modality, 'Padrão') || ', ~' || COALESCE(i.intl_lead_time_days, 15) || 'd)', ' | ') as items_summary
-             FROM parts_requests r
-             LEFT JOIN parts_request_items i ON i.request_id = r.id
-             WHERE UPPER(r.client_name) LIKE UPPER(?)
-                OR UPPER(r.req_code) LIKE UPPER(?)
-                OR UPPER(COALESCE(r.machine_sku, '')) LIKE UPPER(?)
-                OR UPPER(COALESCE(r.machine_name, '')) LIKE UPPER(?)
-                OR EXISTS (
-                    SELECT 1 FROM parts_request_items pi
-                    WHERE pi.request_id = r.id AND (UPPER(pi.part_name_pt) LIKE UPPER(?) OR UPPER(COALESCE(pi.erp_sku, '')) LIKE UPPER(?))
-                )
-             GROUP BY r.id
-             ORDER BY r.id DESC LIMIT 8`,
-            [qLike, qLike, qLike, qLike, qLike, qLike]
-        );
-        const safeParts = rawParts.map((pr) => ({
+        const partsMap = new Map();
+        for (const term of [...new Set([...clientAndRefTerms, ...machineTerms])].slice(0, 3)) {
+            const tLike = `%${term}%`;
+            const rows = await partsReadAll(
+                `SELECT r.id, r.req_code, r.stage, r.urgency, r.client_name, r.machine_sku, r.machine_name, r.created_at,
+                        GROUP_CONCAT(i.qty || 'x ' || i.part_name_pt || ' (' || COALESCE(i.intl_modality, 'Padrão') || ', ~' || COALESCE(i.intl_lead_time_days, 15) || 'd)', ' | ') as items_summary
+                 FROM parts_requests r
+                 LEFT JOIN parts_request_items i ON i.request_id = r.id
+                 WHERE UPPER(r.client_name) LIKE UPPER(?)
+                    OR UPPER(r.req_code) LIKE UPPER(?)
+                    OR UPPER(COALESCE(r.machine_sku, '')) LIKE UPPER(?)
+                    OR UPPER(COALESCE(r.machine_name, '')) LIKE UPPER(?)
+                    OR EXISTS (
+                        SELECT 1 FROM parts_request_items pi
+                        WHERE pi.request_id = r.id AND (UPPER(pi.part_name_pt) LIKE UPPER(?) OR UPPER(COALESCE(pi.erp_sku, '')) LIKE UPPER(?))
+                    )
+                 GROUP BY r.id
+                 ORDER BY r.id DESC LIMIT 6`,
+                [tLike, tLike, tLike, tLike, tLike, tLike]
+            );
+            rows.forEach((r) => { if (!partsMap.has(r.req_code)) partsMap.set(r.req_code, r); });
+        }
+        const safeParts = [...partsMap.values()].slice(0, 6).map((pr) => ({
             req_code: pr.req_code,
             client_name: pr.client_name,
             stage_label: translatePartsStageCustomerSafe(pr.stage),
@@ -573,39 +595,47 @@ module.exports = function registerCustomerVoiceTestModule({
 
         // 4) Guia de Triagem Rápida dos 65 Checklists Técnicos Oficiais + Catálogo de SKUs
         const templates = getOfficialChecklists();
-        const qCompact = qNorm.replace(/[^A-Z0-9]/g, '');
         const matchedTemplates = [];
-        for (const tpl of templates) {
-            const hay = normalizeStem(`${tpl.category} ${tpl.fileTitle} ${(tpl.modelTokens || []).join(' ')}`);
-            const tokenHit = (tpl.modelTokens || []).some((tok) => {
-                const c = String(tok || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-                return c.length >= 3 && (qCompact.includes(c) || c.includes(qCompact));
-            });
-            if (tokenHit || hay.includes(qNorm)) {
-                const infraExamples = [];
-                (tpl.sections || []).forEach((sec) => {
-                    if (Array.isArray(sec.examples)) {
-                        sec.examples.forEach((ex) => {
-                            if (infraExamples.length < 4) infraExamples.push(ex);
-                        });
-                    }
+        const seenTplIds = new Set();
+        for (const mTerm of machineTerms) {
+            const mNorm = normalizeStem(mTerm);
+            const mCompact = mNorm.replace(/[^A-Z0-9]/g, '');
+            if (mCompact.length < 2) continue;
+            for (const tpl of templates) {
+                if (seenTplIds.has(tpl.id)) continue;
+                const hay = normalizeStem(`${tpl.category} ${tpl.fileTitle} ${(tpl.modelTokens || []).join(' ')}`);
+                const tokenHit = (tpl.modelTokens || []).some((tok) => {
+                    const c = String(tok || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+                    return c.length >= 3 && (mCompact.includes(c) || c.includes(mCompact));
                 });
-                matchedTemplates.push({
-                    template_id: tpl.id,
-                    category: tpl.category,
-                    title: tpl.fileTitle,
-                    requires_compressed_air: !!tpl.hasCompressedAir,
-                    triage_questions: [
-                        tpl.hasCompressedAir
-                            ? '💨 Confira c/ o cliente: o compressor está mantendo pressão constante (mín. 6 bar) sem queda durante o ciclo?'
-                            : '⚡ Confira c/ o cliente: a tensão da tomada está estável na voltagem nominal da máquina (220V/380V) sem oscilação?',
-                        '🎥 Peça ao cliente um vídeo curto de 15 segundos no WhatsApp mostrando o sintoma exato e o painel da máquina.',
-                        '🏷️ Confirme o Nº de Série na plaqueta lateral da máquina (para checarmos garantia no NEXT ONE).'
-                    ],
-                    engineering_specs: infraExamples
-                });
-                if (matchedTemplates.length >= 3) break;
+                if (tokenHit || hay.includes(mNorm)) {
+                    seenTplIds.add(tpl.id);
+                    const infraExamples = [];
+                    (tpl.sections || []).forEach((sec) => {
+                        if (Array.isArray(sec.examples)) {
+                            sec.examples.forEach((ex) => {
+                                if (infraExamples.length < 4) infraExamples.push(ex);
+                            });
+                        }
+                    });
+                    matchedTemplates.push({
+                        template_id: tpl.id,
+                        category: tpl.category,
+                        title: tpl.fileTitle,
+                        requires_compressed_air: !!tpl.hasCompressedAir,
+                        triage_questions: [
+                            tpl.hasCompressedAir
+                                ? '💨 Confira c/ o cliente: o compressor está mantendo pressão constante (mín. 6 bar) sem queda durante o ciclo?'
+                                : '⚡ Confira c/ o cliente: a tensão da tomada está estável na voltagem nominal da máquina (220V/380V) sem oscilação?',
+                            '🎥 Peça ao cliente um vídeo curto de 15 segundos no WhatsApp mostrando o sintoma exato e o painel da máquina.',
+                            '🏷️ Confirme o Nº de Série na plaqueta lateral da máquina (para checarmos garantia no NEXT ONE).'
+                        ],
+                        engineering_specs: infraExamples
+                    });
+                    if (matchedTemplates.length >= 2) break;
+                }
             }
+            if (matchedTemplates.length >= 2) break;
         }
 
         // Resumo automático p/ alimentar o Copiloto de Argumentos
@@ -621,17 +651,19 @@ module.exports = function registerCustomerVoiceTestModule({
             autoContext = `o modelo ${tr0.sku} consta com status "${tr0.logistics_status}" e previsão de referência ${tr0.eta_forecast}`;
         }
 
+        const dispClient = opts.client || opts.q || primaryLabel;
+        const dispMachine = opts.machine || opts.sku || opts.q || primaryLabel;
         return {
-            query: q,
+            query: primaryLabel,
             auto_context_summary: autoContext,
             projects: safeProjects,
             transit_and_eadi: safeTransitAndEadi,
             spare_parts: safeParts,
             technical_guides: matchedTemplates,
             suggested_arguments: {
-                PRAZO_ATRASO_MAQUINA: generateCommercialArguments({ topic: 'PRAZO_ATRASO_MAQUINA', clientName: q, machineName: q, mrpContextSummary: autoContext }),
-                PECA_REPOSICAO: generateCommercialArguments({ topic: 'PECA_REPOSICAO', clientName: q, machineName: q, mrpContextSummary: autoContext }),
-                DIFICULDADE_USO_TECNICA: generateCommercialArguments({ topic: 'DIFICULDADE_USO_TECNICA', clientName: q, machineName: q, mrpContextSummary: autoContext })
+                PRAZO_ATRASO_MAQUINA: generateCommercialArguments({ topic: 'PRAZO_ATRASO_MAQUINA', clientName: dispClient, machineName: dispMachine, mrpContextSummary: autoContext }),
+                PECA_REPOSICAO: generateCommercialArguments({ topic: 'PECA_REPOSICAO', clientName: dispClient, machineName: dispMachine, mrpContextSummary: autoContext }),
+                DIFICULDADE_USO_TECNICA: generateCommercialArguments({ topic: 'DIFICULDADE_USO_TECNICA', clientName: dispClient, machineName: dispMachine, mrpContextSummary: autoContext })
             },
             next_10_percent_reminder: [
                 'Saldo físico da gaveta nacionalizada (Almoxarifado) ➔ Acionar Peças/Estoque (1 clique)',
@@ -1020,7 +1052,13 @@ module.exports = function registerCustomerVoiceTestModule({
     // Motor Raio-X em 3 Segundos (Projetos + Importações/EADI + Peças SOL-PEC + 65 Checklists + Argumentos)
     app.get('/api/customer-voice-test/raio-x', authenticateToken, requireVoicePilotAccess, async (req, res) => {
         try {
-            const data = await runCustomerRaioX(req.query.q || '');
+            const data = await runCustomerRaioX({
+                q: req.query.q || '',
+                client: req.query.client || '',
+                sku: req.query.sku || '',
+                machine: req.query.machine || '',
+                ref: req.query.ref || ''
+            });
             res.json(data);
         } catch (err) {
             res.status(500).json({ error: err.message });
