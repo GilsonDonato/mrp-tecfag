@@ -833,13 +833,13 @@ module.exports = function registerCustomerVoiceTestModule({
                 erp_order_or_nf: 'NF 0079310',
                 linked_mrp_ref: 'Consulta dos 10% no ERP NEXT ONE (Módulo Financeiro)',
                 customer_question: 'Cliente pediu 2ª via atualizada do 2º boleto no Next e confirmação do XML da NF 0079310.',
-                seller_triage_notes: 'Cliente chamou no meu WhatsApp no TecfagChat. Acolhi na hora e direcionei para a Fernanda.',
+                seller_triage_notes: 'Cliente chamou no meu WhatsApp comercial. Acolhi na hora e direcionei para a Fernanda.',
                 department_owner_name: 'Fernanda Cristina (Financeiro)',
                 department_response: 'Em emissão da 2ª via no banco dentro do NEXT ONE — anexo em instantes.',
                 sla_due_at: plus4h,
                 next_followup_at: plus2d,
-                tecfagchat_deal_id: 'deal_demo_79310',
-                tecfagchat_conversation_id: 'conv_demo_serranegra',
+                tecfagchat_deal_id: '',
+                tecfagchat_conversation_id: '',
                 timeline: [
                     { at: minus45m, type: 'CREATED', actor: 'Denise Gomes', role: 'Comercial', text: '💬 Solicitação aberta pelo vendedor e direcionada ao Financeiro (Fernanda).' },
                     { at: minus15m, type: 'DEPT_ASSUMED', actor: 'Fernanda Cristina', role: 'Financeiro', text: '💰 Chamado assumido no Financeiro: gerando boleto atualizado no NEXT ONE.' }

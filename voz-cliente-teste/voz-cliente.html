@@ -477,7 +477,6 @@
                 <div class="brand-title">
                     <span>📣 Eu Sou Sua Voz Aqui</span>
                     <span class="pilot-pill">🧪 Página Teste Isolada (Piloto)</span>
-                    <span class="tecfagchat-pill">🔗 Plug & Play p/ TecfagChat</span>
                 </div>
                 <div class="brand-sub">
                     Portaria da Recepção (15s) • Raio-X do MRP em 3s • Copiloto de Argumentos Comerciais • Banco 100% isolado
@@ -491,9 +490,6 @@
             </button>
             <button class="btn btn-green" onclick="openSellerNewModal()" title="Vendedor abre e direciona solicitação do cliente em 30 segundos">
                 <span>➕</span> Nova Solicitação (Vendedor 30s)
-            </button>
-            <button class="btn btn-primary" onclick="simulateTecfagChatWebhook()" title="Simular chegada automática de chamado pós-venda vindo do WhatsApp / TecfagChat do Tarcísio">
-                <span>💬</span> Simular Webhook TecfagChat
             </button>
             <button class="btn" onclick="resetDemoData('SEED_DEMO')" title="Restaurar os 5 cenários reais de demonstração">
                 <span>🔄</span> Restaurar Exemplos
@@ -799,7 +795,7 @@
                         <input type="text" id="new-client-name" class="input" placeholder="Ex: Alimentos São José Ltda">
                     </div>
                     <div class="field">
-                        <label>CNPJ / CPF (Chave p/ TecfagChat & Next)</label>
+                        <label>CNPJ / CPF</label>
                         <input type="text" id="new-client-cnpj" class="input" placeholder="00.000.000/0001-00">
                     </div>
                 </div>
@@ -923,11 +919,10 @@
                             </div>
                         </div>
 
-                        <!-- DADOS DO CLIENTE, ROTEAMENTO & CHAVES TECFAGCHAT -->
+                        <!-- DADOS DO CLIENTE & ROTEAMENTO -->
                         <div class="panel">
                             <div class="panel-title">
                                 <span>📦 Dados do Cliente, Máquina & Direcionamento Interno</span>
-                                <span id="det-tecfagchat-badge"></span>
                             </div>
                             <div class="form-grid-3">
                                 <div class="field">
@@ -1017,17 +1012,9 @@
                         </div>
                     </div>
 
-                    <!-- COLUNA DIREITA: LINHA DO TEMPO + METADADOS PLUG & PLAY TECFAGCHAT -->
+                    <!-- COLUNA DIREITA: LINHA DO TEMPO ÚNICA -->
                     <div>
-                        <div class="panel">
-                            <div class="panel-title">
-                                <span>🔗 Chaves Plug & Play (TecfagChat)</span>
-                                <span class="pill pill-blue">Pronto p/ Integração</span>
-                            </div>
-                            <div style="font-size: 0.71rem; color: var(--muted); line-height: 1.45;" id="det-tecfagchat-meta"></div>
-                        </div>
-
-                        <div class="panel">
+                        <div class="panel" style="position: sticky; top: 0;">
                             <div class="panel-title">
                                 <span>💬 Linha do Tempo Única</span>
                                 <span style="font-size: 0.67rem; color: var(--muted);">Recepção + Vendedor + Setor</span>
@@ -1987,19 +1974,6 @@
                 `;
             }
 
-            // Metadados Plug & Play TecfagChat
-            document.getElementById('det-tecfagchat-badge').innerHTML = t.tecfagchat_conversation_id
-                ? `<span class="pill pill-blue">💬 Conversa Vinculada: ${escapeHtml(t.tecfagchat_conversation_id)}</span>`
-                : `<span class="pill pill-ok">🔗 Chaves Prontas p/ TecfagChat</span>`;
-
-            document.getElementById('det-tecfagchat-meta').innerHTML = `
-                <div>• <strong>Tenant:</strong> <code>${escapeHtml(t.tecfagchat_tenant_id || 'tecfag')}</code></div>
-                <div>• <strong>CNPJ Limpo (Account Key):</strong> <code>${escapeHtml(t.client_cnpj_clean || 'pendente')}</code></div>
-                <div>• <strong>WhatsApp E.164 (Contact Key):</strong> <code>${escapeHtml(t.client_whatsapp_e164 || 'pendente')}</code></div>
-                <div>• <strong>E-mail Operador (Seller Key):</strong> <code>${escapeHtml(t.seller_email || '-')}</code></div>
-                <div>• <strong>Deal ID / Conversation ID:</strong> <code>${escapeHtml(t.tecfagchat_deal_id || '-')}</code> / <code>${escapeHtml(t.tecfagchat_conversation_id || '-')}</code></div>
-            `;
-
             // Timeline
             const tl = [...(t.timeline || [])].reverse();
             document.getElementById('det-timeline').innerHTML = tl.map((ev) => `
@@ -2032,7 +2006,7 @@
         function copyWhatsappReply() {
             const txt = document.getElementById('det-copilot-whatsapp').value;
             navigator.clipboard.writeText(txt).then(() => {
-                showToast('📲 Mensagem comercial copiada! Pronto para colar no WhatsApp / TecfagChat do cliente.');
+                showToast('📲 Mensagem comercial copiada! Pronto para colar no WhatsApp do cliente.');
             });
         }
 
