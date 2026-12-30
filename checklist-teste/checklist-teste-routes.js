@@ -1838,6 +1838,18 @@ Retorne ESTRITAMENTE este JSON:
         res.sendFile(path.join(__dirname, 'guia-teste-checklist.html'));
     });
 
+    app.get('/checklist-pedidos/guia.pdf', (req, res) => {
+        const pdfPath = path.join(__dirname, 'Guia_Passo_a_Passo_Checklist_Pedidos_Tecfag.pdf');
+        if (!fs.existsSync(pdfPath)) {
+            return res.status(404).send('PDF do guia não encontrado.');
+        }
+        const disposition = String(req.query.download || '') === '1' ? 'attachment' : 'inline';
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `${disposition}; filename="Guia_Passo_a_Passo_Checklist_Pedidos_Tecfag.pdf"`);
+        res.sendFile(pdfPath);
+    });
+
     app.get('/api/order-checklist-test/badge-summary', authenticateToken, async (req, res) => {
         try {
             if (!isSuperAdminUser(req.user)) {
