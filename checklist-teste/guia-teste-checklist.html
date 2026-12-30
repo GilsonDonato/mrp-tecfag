@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guia Passo a Passo de Validação — Checklist Técnico & Liberação | Tecfag</title>
+<link rel="icon" type="image/png" href="/media/tecfag_emblem.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0f19;
+    --surface: #111827;
+    --card: #161f30;
+    --border: rgba(148, 163, 184, 0.16);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --primary: #0ea5e9;
+    --green: #10b981;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    padding: 28px 18px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+  .top-actions-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 7px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { background: var(--card); }
+  .btn-primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+  .btn-primary:hover { background: #0369a1; }
+
+  .sheet {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 30px;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .header-left img { height: 28px; }
+  .title { font-size: 1.18rem; font-weight: 700; color: #fff; }
+  .subtitle { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+  .badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(14, 165, 233, 0.14);
+    color: #7dd3fc;
+    border: 1px solid rgba(14, 165, 233, 0.32);
+  }
+
+  .notice {
+    background: rgba(14, 165, 233, 0.08);
+    border: 1px solid rgba(14, 165, 233, 0.25);
+    border-left: 3px solid var(--primary);
+    border-radius: 8px;
+    padding: 12px 15px;
+    font-size: 0.82rem;
+    color: #e2e8f0;
+    margin-bottom: 22px;
+  }
+
+  h2 {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 22px 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .flow-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 740px) { .flow-grid { grid-template-columns: 1fr 1fr; } }
+  .flow-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--primary);
+    border-radius: 8px;
+    padding: 11px 12px;
+    font-size: 0.76rem;
+    color: var(--muted);
+  }
+  .flow-card strong { display: block; color: #fff; font-size: 0.8rem; margin-bottom: 4px; }
+
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 15px 18px;
+    margin-bottom: 12px;
+    page-break-inside: avoid;
+  }
+  .step-head {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #7dd3fc;
+    margin-bottom: 8px;
+  }
+  ol, ul { padding-left: 20px; font-size: 0.82rem; color: #cbd5e1; }
+  li { margin-bottom: 6px; }
+  li strong { color: #fff; }
+  code {
+    background: rgba(255, 255, 255, 0.07);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    color: #f8fafc;
+  }
+
+  .feedback-card {
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 9px;
+    padding: 15px 18px;
+    margin-top: 18px;
+    page-break-inside: avoid;
+  }
+
+  @media print {
+    @page { size: A4; margin: 12mm 14mm; }
+    body { background: #fff !important; color: #0f172a !important; padding: 0; font-size: 9.8pt; }
+    .top-actions-bar { display: none !important; }
+    .sheet { background: #fff !important; border: none !important; padding: 0 !important; }
+    .header { background: #0f172a !important; color: #fff !important; padding: 14px 18px !important; border-radius: 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .notice { background: #f1f5f9 !important; color: #0f172a !important; border-color: #cbd5e1 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    h2 { color: #0f172a !important; border-bottom-color: #cbd5e1 !important; margin: 14px 0 8px; }
+    .flow-card, .step-card { background: #f8fafc !important; border-color: #cbd5e1 !important; color: #334155 !important; padding: 10px 12px; margin-bottom: 8px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .flow-card strong, li strong { color: #0f172a !important; }
+    .step-head { color: #0369a1 !important; }
+    ol, ul { color: #1e293b !important; font-size: 9.4pt; }
+    code { background: #e2e8f0 !important; color: #0f172a !important; }
+    .feedback-card { background: #ecfdf5 !important; border-color: #6ee7b7 !important; color: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-actions-bar">
+      <a href="/checklist-pedidos" class="btn">← Abrir Ferramenta de Checklist</a>
+      <div style="display: flex; gap: 8px;">
+        <button type="button" class="btn" onclick="window.print()">🖨️ Salvar em PDF / Imprimir Guia</button>
+        <a href="/checklist-pedidos" class="btn btn-primary">Iniciar Testes na Ferramenta →</a>
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="header">
+        <div class="header-left">
+          <img src="/media/tecfag_logo_white.png" alt="Grupo Tecfag">
+          <div>
+            <div class="title">Guia Passo a Passo de Testes — Checklist & Liberação de Pedidos</div>
+            <div class="subtitle">Fluxo 100% Digital (Zero Papel Impresso) • 65 Modelos Oficiais Tecfag Integrados</div>
+          </div>
+        </div>
+        <span class="badge">Estudo Preliminar</span>
+      </div>
+
+      <div class="notice">
+        <strong>Acesso à ferramenta:</strong> https://tecfag-mrp.onrender.com/checklist-pedidos &nbsp;•&nbsp;
+        <strong>Login:</strong> <code>contato@tecfag.com.br</code> (mesma senha do MRP)<br>
+        <strong>Fique 100% à vontade:</strong> esta página usa um banco de dados exclusivo e isolado para simulação. Você pode criar, preencher, travar, devolver e excluir cards livremente, sem nenhum impacto no ERP NEXT ONE nem no MRP em produção.
+      </div>
+
+      <h2>1. Como Funciona o Fluxo Enxuto de 4 Etapas</h2>
+      <div class="flow-grid">
+        <div class="flow-card">
+          <strong>1. Venda & Checklist</strong>
+          Comercial anexa a Proposta Assinada e preenche o Checklist Oficial Digital da máquina.
+        </div>
+        <div class="flow-card" style="border-top-color: #a855f7;">
+          <strong>2. Conferência Pré-NF</strong>
+          Back Office confere os dados e bloqueia o faturamento se faltar infraestrutura no cliente.
+        </div>
+        <div class="flow-card" style="border-top-color: #f59e0b;">
+          <strong>3. Espelho & Faturamento</strong>
+          Financeiro compara Proposta × Pedido Next automaticamente e audita a DANFE.
+        </div>
+        <div class="flow-card" style="border-top-color: #10b981;">
+          <strong>4. Pós-Venda & Start</strong>
+          Recebe tudo validado na tela p/ orientar pré-instalação e Start (Estoque segue no NEXT ONE).
+        </div>
+      </div>
+
+      <h2>2. Roteiro Passo a Passo para Testar em Profundidade</h2>
+
+      <div class="step-card">
+        <div class="step-head">Passo 1 — Abrir um Novo Pedido e Ver a Seleção Automática entre os 65 Checklists</div>
+        <ol>
+          <li>No topo direito da ferramenta, clique no botão azul <strong>＋ Novo Pedido</strong>.</li>
+          <li>Teste as duas maneiras de abertura:
+            <br>• <strong>Com PDF da Proposta:</strong> arraste qualquer PDF de Proposta Comercial Assinada na caixa pontilhada superior — o sistema preenche Cliente, CNPJ, Proposta, Valor, Pagamento, Vendedor e Máquina sozinho;
+            <br>• <strong>Pela busca do Catálogo (6.380 itens):</strong> digite no campo de busca um modelo como <code>DGF500</code> (envasadora pneumática) ou <code>FRD1000</code> (seladora contínua) e selecione o item.</li>
+          <li>Veja que o campo <strong>Modelo Oficial de Checklist Tecfag</strong> já seleciona sozinho o formulário exato da máquina dentre os <strong>65 modelos oficiais (29 categorias)</strong>. Preencha um nome de cliente de teste e clique em <strong>Criar Card na Etapa 1 e Abrir Checklist</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head">Passo 2 — Preencher o Checklist Digital, Testar a Trava Pré-NF e o Botão "Recompra"</div>
+        <ol>
+          <li><strong>Preenchimento 100% digital:</strong> percorra as seções numeradas (1 a 8) clicando nas opções interativas e observando as <em>Referências Técnicas Oficiais</em> da máquina no rodapé de cada seção.</li>
+          <li><strong>Testar a Trava Automática de Ar Comprimido:</strong> em uma máquina pneumática (como <code>DGF500</code>), vá até a seção de <em>Infraestrutura Disponível</em> e marque <strong>Não</strong> em <em>AR COMPRIMIDO DISPONÍVEL?</em>. Veja que o item fica vermelho (<strong>Impede NF</strong>) e o sistema bloqueia o avanço até ser alterado para <strong>Sim</strong>.</li>
+          <li><strong>Testar o Modo Recompra:</strong> ative no cabeçalho do formulário a opção <strong>🔄 Recompra (Cliente já opera este equipamento)</strong>. Veja que as medidas repetitivas (seções 1 a 6) ficam recolhidas/opcionais, mas <strong>Tensão Elétrica, Ar Comprimido, NR12 e Suporte</strong> continuam 100% obrigatórios.</li>
+          <li>Clique no botão verde do rodapé para concluir a Etapa 1 — a janela fecha sozinha e o card passa para a <strong>Coluna 2 (Conferência Pré-NF)</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head">Passo 3 — Etapa 2 (Back Office): Simular um Bloqueio Transparente ou Devolução</div>
+        <ol>
+          <li>Abra o card na coluna <strong>2. Conferência Pré-NF</strong> e clique em <strong>🚨 Sinalizar Pendência / Travar</strong> (canto inferior esquerdo).</li>
+          <li>Escolha a categoria exata da pendência, descreva o motivo e confirme. Ao fechar a janela, repare como o card exibe na capa o motivo exato para todas as áreas (e entra no filtro rápido <strong>Travados</strong> lá no topo), eliminando ruídos por e-mail.</li>
+          <li>Reabra o card, clique em <strong>Resolver Pendência & Destravar</strong> (tudo fica registrado com nome, data e hora na <em>Linha do Tempo Única</em> à direita) e aprove a Pré-NF para enviar à Etapa 3.</li>
+        </ol>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head">Passo 4 — Etapa 3 (Financeiro): Comparador Espelho (Proposta × Next) e Leitura de DANFE</div>
+        <ol>
+          <li><strong>Passo 3.1 — Conferência Espelho Automática:</strong> caso tenha anexado uma Proposta Assinada na Etapa 1, suba no Passo 3.1 o PDF do <strong>Pedido de Venda salvo do Next</strong>. O sistema compara automaticamente <em>Valor Total, Parcelas, Forma de Pagamento, Frete CIF/FOB, CNPJ e SKUs</em>, apontando em vermelho qualquer divergência com botão de devolução em 1 clique.</li>
+          <li><strong>Passo 3.2 — Leitura e Auditoria da DANFE:</strong> anexe um XML ou PDF de Nota Fiscal (ou apenas digite um número de NF para teste). Com arquivo anexado, o sistema lê Nº da NF, Data, Chave e Transportadora sozinho e audita se o CNPJ, o SKU e a <strong>voltagem da Nota Fiscal batem com o Checklist Oficial</strong>.</li>
+          <li>Marque <em>Pagamento / Crédito validado</em> e avance para enviar o card direto ao Pós-Venda na Etapa 4.</li>
+        </ol>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head">Passo 5 — Etapa 4 (Pós-Venda & Start Técnico) e Histórico sem Acúmulo</div>
+        <ol>
+          <li>Abra o card na coluna <strong>4. Pós-Venda & Start</strong>: confira o <em>Resumo Validado</em> já pronto para orientar a pré-instalação do cliente, os botões diretos para abrir a Proposta/DANFE e o botão <strong>Ver / Editar Checklist Oficial Completo</strong> (consulta 100% em tela, zero papel).</li>
+          <li>No topo direito da ficha, clique em <strong>📄 Ficha Digital / PDF</strong> para visualizar o documento limpo com as <strong>4 aprovações eletrônicas autenticadas no MRP</strong>.</li>
+          <li>Marque <em>Orientação pré-chegada</em>, <em>Entrega física confirmada</em> e <em>Start técnico concluído</em>, preencha a observação final e conclua: o card <strong>sai imediatamente da Coluna 4</strong> (sem acumular cards antigos na tela!) e fica guardado na aba <strong>Concluídos</strong> (com busca rápida e botão <strong>Exportar CSV</strong>).</li>
+          <li><em>Dica útil:</em> pelo menu <strong>⚙️ Opções ▾ → Restaurar Exemplos</strong> no topo direito você pode recarregar os exemplos iniciais sempre que desejar.</li>
+        </ol>
+      </div>
+
+      <div class="feedback-card">
+        <strong style="color: #6ee7b7; display: block; margin-bottom: 6px;">Pontos para observar e anotar com calma (sem nenhuma pressa):</strong>
+        <ul>
+          <li>Nos <strong>65 checklists digitais</strong>, falta algum campo importante para apoiar o Pós-Venda na orientação pré-chegada e no Start?</li>
+          <li>A regra do modo <strong>Recompra</strong> (mantendo Elétrica, Ar Comprimido, NR12 e Suporte sempre obrigatórios) atende bem a segurança técnica?</li>
+          <li>O formato enxuto de <strong>4 etapas</strong> (mantendo a separação/plaqueta do Estoque no NEXT ONE) entrega tudo o que o Pós-Venda precisa na Etapa 4?</li>
+          <li>Qualquer dificuldade encontrada ou sugestão para deixar a tela ainda mais simples será muito bem-vinda!</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

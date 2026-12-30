@@ -1833,6 +1833,11 @@ Retorne ESTRITAMENTE este JSON:
         res.sendFile(path.join(__dirname, 'checklist-teste.html'));
     });
 
+    app.get('/checklist-pedidos/guia', (req, res) => {
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.sendFile(path.join(__dirname, 'guia-teste-checklist.html'));
+    });
+
     app.get('/api/order-checklist-test/badge-summary', authenticateToken, async (req, res) => {
         try {
             if (!isSuperAdminUser(req.user)) {
