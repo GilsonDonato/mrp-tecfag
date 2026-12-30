@@ -989,6 +989,18 @@ module.exports = function registerCustomerVoiceTestModule({
         res.sendFile(path.join(__dirname, 'voz-cliente.html'));
     });
 
+    app.get(['/sou-sua-voz/guia.pdf', '/eu-sou-sua-voz/guia.pdf'], (req, res) => {
+        const pdfPath = path.join(__dirname, 'Guia_de_Uso_Eu_Sou_Sua_Voz_Aqui_Tecfag.pdf');
+        if (!fs.existsSync(pdfPath)) {
+            return res.status(404).send('PDF do guia não encontrado.');
+        }
+        const disposition = String(req.query.download || '') === '1' ? 'attachment' : 'inline';
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `${disposition}; filename="Guia_de_Uso_Eu_Sou_Sua_Voz_Aqui_Tecfag.pdf"`);
+        res.sendFile(pdfPath);
+    });
+
     app.get('/api/customer-voice-test/badge-summary', authenticateToken, async (req, res) => {
         try {
             const allowed = canAccessVoicePilot(req.user);
