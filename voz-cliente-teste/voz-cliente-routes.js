@@ -71,37 +71,29 @@ module.exports = function registerCustomerVoiceTestModule({
     }
 
     // =========================================================================
-    // CONSTANTES DE GOVERNANÇA, DEPARTAMENTOS, ETAPAS, SLAs & VENDEDORES
+    // CONSTANTES DE GOVERNANÇA, DEPARTAMENTOS, 3 ETAPAS ENXUTAS & DESTINATÁRIOS
     // =========================================================================
     const STAGES = [
         {
             stage: 1,
             key: 'ACOLHIMENTO_VENDEDOR',
-            title: '1. Acolhimento & Triagem (Vendedor)',
+            title: '1. Acolher / Retornar',
             ownerLabel: 'Vendedor (Dono da Conta)',
             color: '#38bdf8',
             sla: 'Retorno lig.: até 30 min'
         },
         {
             stage: 2,
-            key: 'FILA_SETOR',
-            title: '2. Aguardando Setor Destino',
+            key: 'COM_SETOR_INTERNO',
+            title: '2. Com o Setor Interno',
             ownerLabel: 'Departamento Acionado',
             color: '#f59e0b',
-            sla: 'Conforme gravidade'
+            sla: 'Resolver e devolver'
         },
         {
             stage: 3,
-            key: 'EM_TRATATIVA_SETOR',
-            title: '3. Em Tratativa no Setor',
-            ownerLabel: 'Especialista do Setor',
-            color: '#a855f7',
-            sla: 'Monitorado c/ Follow-up'
-        },
-        {
-            stage: 4,
             key: 'RETORNO_AO_CLIENTE',
-            title: '4. Solução Pronta ➔ Avisar Cliente',
+            title: '3. Pronto ➔ Avisar Cliente',
             ownerLabel: 'Vendedor (Fechar na Ponta)',
             color: '#10b981',
             sla: 'Avisar no mesmo dia'
@@ -109,12 +101,41 @@ module.exports = function registerCustomerVoiceTestModule({
     ];
 
     const DEPARTMENTS = [
-        { code: 'PECAS', label: '⚙️ Peças & Reposição', leader: 'Guilherme / Raiane / Compras', color: '#f59e0b', nextIntegrationHint: 'Consulta prateleira Next + SOL-PEC no MRP' },
+        { code: 'PECAS', label: '⚙️ Peças & Reposição', leader: 'Guilherme / Keicy / Raiane', color: '#f59e0b', nextIntegrationHint: 'Consulta prateleira Next + SOL-PEC no MRP' },
         { code: 'ASSISTENCIA', label: '🛠️ Assistência Técnica & Pós-Venda', leader: 'Patrícia / Raiane', color: '#ec4899', nextIntegrationHint: 'Triagem técnica, garantia e suporte em vídeo/campo' },
-        { code: 'FINANCEIRO', label: '💰 Financeiro & Faturamento', leader: 'Fernanda Cristina', color: '#10b981', nextIntegrationHint: '2ª via boleto, prorrogação, crédito e NF no NEXT ONE' },
-        { code: 'LOGISTICA', label: '📦 Logística, Estoque & Expedição', leader: 'Márcio Floriano / Apoio', color: '#06b6d4', nextIntegrationHint: 'Coleta, rastreio transportadora e entrega' },
+        { code: 'FINANCEIRO', label: '💰 Financeiro & Faturamento', leader: 'Fernanda Cristina', color: '#10b981', nextIntegrationHint: '2ª via boleto, liberação financeira e NF no NEXT ONE' },
+        { code: 'LOGISTICA', label: '📦 Expedição & Estoque (Doca)', leader: 'Márcio / Viviane / Alifer', color: '#06b6d4', nextIntegrationHint: 'Retirada máquina nova, coleta e rastreio transportadora' },
         { code: 'PROJETOS', label: '🤖 Engenharia & Projetos', leader: 'Fernando Mendes', color: '#8b5cf6', nextIntegrationHint: 'Cronograma técnico, amostras, SAT e customizações' },
-        { code: 'BACKOFFICE', label: '📋 Back Office Comercial', leader: 'Rafaela Lima', color: '#38bdf8', nextIntegrationHint: 'Pedidos Next, contratos, aditivos e documentação' }
+        { code: 'BACKOFFICE', label: '📋 Back Office Comercial', leader: 'Rafaela Lima', color: '#38bdf8', nextIntegrationHint: 'Pedidos Next, contratos, aditivos e documentação' },
+        { code: 'COMEX', label: '🛃 Importação & Comex', leader: 'Jhenifer', color: '#a855f7', nextIntegrationHint: 'Documentos originais FedEx, desembaraço e importação' }
+    ];
+
+    const WALKIN_PURPOSES = [
+        { code: 'RETIRADA_PECA', label: '⚙️ Buscar / Comprar Peça', defaultArea: 'Peças (Guilherme / Keicy)' },
+        { code: 'MAQUINA_MANUTENCAO', label: '🛠️ Máquina p/ Conserto / Manutenção', defaultArea: 'Assistência (Patrícia / Raiane)' },
+        { code: 'MAQUINA_NOVA', label: '📦 Retirar Máquina Nova (Expedição)', defaultArea: 'Expedição (Márcio / Viviane / Alifer)' },
+        { code: 'VISITA_COMERCIAL', label: '🤝 Visita / Show Room / Reunião', defaultArea: 'Comercial / Engenharia' }
+    ];
+
+    const DELIVERY_CATEGORIES = [
+        { code: 'FEDEX_COMEX', label: '✈️ FedEx (Importação / Exportação)', defaultRecipient: 'JHENIFER_COMEX' },
+        { code: 'CARTORIO', label: '⚖️ Carta de Cartório / Notificação', defaultRecipient: 'FINANCEIRO' },
+        { code: 'CARTAO_RH', label: '💳 Cartão / Cartão Alimentação', defaultRecipient: 'RH_JERLAYNE' },
+        { code: 'CONTA_CONSUMO', label: '💧 Conta de Água / Luz / Telefonia', defaultRecipient: 'FINANCEIRO' },
+        { code: 'MERCADO_LIVRE', label: '📦 Mercado Livre / Compras Internas', defaultRecipient: 'DOCA_EXPEDICAO' },
+        { code: 'CORREIOS_DOCA', label: '📮 Correios (Apoio à Expedição / Doca)', defaultRecipient: 'DOCA_EXPEDICAO' },
+        { code: 'AMOSTRA_CLIENTE', label: '🧪 Amostra de Cliente p/ Teste', defaultRecipient: 'PROJETOS_FERNANDO' }
+    ];
+
+    const RECEPTION_RECIPIENTS = [
+        { key: 'JHENIFER_COMEX', label: 'Jhenifer (Importação / Comex)', matchUsers: ['jhenifer', 'adm@tecfag.com.br'] },
+        { key: 'DOCA_EXPEDICAO', label: 'Expedição / Doca (Márcio, Viviane, Alifer)', matchUsers: ['marcio', 'almoxarifado2', 'almoxarifado2@tecfag.com.br', 'viviane', 'alifer', 'estoque'] },
+        { key: 'FINANCEIRO', label: 'Financeiro (Fernanda Cristina)', matchUsers: ['fernanda', 'financeiro3', 'financeiro3@tecfag.com.br', 'financeiro@tecfag.com.br', 'financeiro4@tecfag.com.br'] },
+        { key: 'RH_JERLAYNE', label: 'RH / DHO (Jerlayne)', matchUsers: ['jerlayne', 'dho@tecfag.com.br', 'rh@tecfag.com.br'] },
+        { key: 'PROJETOS_FERNANDO', label: 'Engenharia & Projetos (Fernando)', matchUsers: ['fernando', 'projetos', 'projetos@grupo.tecfag.com.br', 'engenharia'] },
+        { key: 'ASSISTENCIA', label: 'Assistência / Pós-Venda (Patrícia / Raiane)', matchUsers: ['patricia', 'vendas6', 'contato@tecfag.com.br', 'raiane', 'assistencia', 'assistencia@tecfag.com.br'] },
+        { key: 'PECAS_BALCAO', label: 'Vendas de Peças (Guilherme / Keicy)', matchUsers: ['vendas18', 'vendas18@tecfag.com.br', 'vendas21', 'vendas21@tecfag.com.br'] },
+        { key: 'DIRETORIA', label: 'Diretoria / Gerência (Gilson / Vinícius)', matchUsers: ['admin', 'gilson', 'gilson@tecfag.com.br', 'vendas9', 'vendas9@tecfag.com.br', 'vinicius'] }
     ];
 
     const URGENCY_LEVELS = [
@@ -357,6 +378,69 @@ module.exports = function registerCustomerVoiceTestModule({
                 )
             `);
 
+            // =========================================================
+            // TABELAS DO BALCÃO DA RECEPÇÃO (INTEGRADAS NO MESMO MÓDULO)
+            // =========================================================
+            await vRun(`
+                CREATE TABLE IF NOT EXISTS reception_walkins (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    client_name TEXT NOT NULL,
+                    client_cnpj TEXT DEFAULT '',
+                    visitor_person_name TEXT DEFAULT '',
+                    visit_purpose TEXT NOT NULL DEFAULT 'RETIRADA_PECA',
+                    contract_or_order TEXT DEFAULT '',
+                    machine_desc TEXT DEFAULT '',
+                    assigned_area TEXT DEFAULT '',
+                    seller_name TEXT DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'WAITING',
+                    linked_ticket_id INTEGER DEFAULT 0,
+                    notes TEXT DEFAULT '',
+                    arrived_at TEXT NOT NULL,
+                    departed_at TEXT DEFAULT '',
+                    wait_minutes INTEGER DEFAULT 0,
+                    created_by TEXT DEFAULT 'Recepção'
+                )
+            `);
+
+            await vRun(`
+                CREATE TABLE IF NOT EXISTS reception_deliveries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    category TEXT NOT NULL DEFAULT 'FEDEX_COMEX',
+                    sender_or_carrier TEXT DEFAULT '',
+                    description TEXT NOT NULL,
+                    recipient_key TEXT NOT NULL DEFAULT 'DOCA_EXPEDICAO',
+                    recipient_label TEXT DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'PENDING_PICKUP',
+                    picked_up_by TEXT DEFAULT '',
+                    received_at TEXT NOT NULL,
+                    delivered_at TEXT DEFAULT '',
+                    received_by TEXT DEFAULT 'Recepção'
+                )
+            `);
+
+            await vRun(`
+                CREATE TABLE IF NOT EXISTS reception_contacts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    category TEXT NOT NULL DEFAULT 'MANUTENCAO_PREDIAL',
+                    name TEXT NOT NULL,
+                    phone TEXT NOT NULL,
+                    notes TEXT DEFAULT '',
+                    updated_at TEXT NOT NULL
+                )
+            `);
+
+            // Migração suave de cards antigos de 4 etapas para o novo fluxo enxuto de 3 etapas!
+            const mig3Done = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'migrated_3_stages_v2'`);
+            if (!mig3Done) {
+                // Etapa 4 antiga ("Avisar Cliente") vira Etapa 3; Etapa 3 antiga sem resposta ("Em Tratativa") junta na Etapa 2 ("Com o Setor")
+                await vRun(`UPDATE voice_tickets SET stage = 3 WHERE stage >= 4`);
+                await vRun(`UPDATE voice_tickets SET stage = 2 WHERE stage = 3 AND is_resolved = 0 AND TRIM(COALESCE(department_response, '')) = ''`);
+                await vRun(
+                    `INSERT OR REPLACE INTO voice_pilot_settings (setting_key, setting_val, updated_at) VALUES ('migrated_3_stages_v2', '1', ?)`,
+                    [new Date().toISOString()]
+                );
+            }
+
             const guestRow = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'pilot_guest_users'`);
             if (guestRow && guestRow.setting_val) {
                 try {
@@ -373,6 +457,15 @@ module.exports = function registerCustomerVoiceTestModule({
                 await seedVoiceDemoScenarios();
                 await vRun(
                     `INSERT OR REPLACE INTO voice_pilot_settings (setting_key, setting_val, updated_at) VALUES ('initial_demo_seeded_v1', '1', ?)`,
+                    [new Date().toISOString()]
+                );
+            }
+
+            const recSeeded = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'reception_desk_seeded_v1'`);
+            if (!recSeeded) {
+                await seedReceptionDeskDefaults();
+                await vRun(
+                    `INSERT OR REPLACE INTO voice_pilot_settings (setting_key, setting_val, updated_at) VALUES ('reception_desk_seeded_v1', '1', ?)`,
                     [new Date().toISOString()]
                 );
             }
@@ -423,8 +516,15 @@ module.exports = function registerCustomerVoiceTestModule({
         if (u === 'vendas9' || u === 'vendas9@tecfag.com.br' || u.includes('vinicius')) {
             return { persona: 'GESTAO', greetingName: 'Vinícius', roleBadge: 'Gerência Comercial' };
         }
-        if (u.includes('recep') || u.includes('portaria') || u.includes('telefon')) {
-            return { persona: 'RECEPCAO', greetingName: 'Recepção', roleBadge: 'Portaria & Atendimento' };
+        if (u.includes('recep') || u.includes('portaria') || u.includes('telefon') || u.includes('rodeli') || u.includes('roseli')) {
+            const gName = (u.includes('rodeli') || u.includes('roseli')) ? 'Roseli' : 'Recepção';
+            return { persona: 'RECEPCAO', greetingName: gName, roleBadge: 'Recepção & Atendimento' };
+        }
+        if (u === 'adm@tecfag.com.br' || u.includes('jhenifer')) {
+            return { persona: 'SETOR', greetingName: 'Jhenifer', roleBadge: 'Importação & Comex' };
+        }
+        if (u.includes('jerlayne') || u.startsWith('dho') || u.startsWith('rh@')) {
+            return { persona: 'SETOR', greetingName: 'Jerlayne', roleBadge: 'RH / DHO' };
         }
         if (u === 'contato@tecfag.com.br' || u === 'vendas6' || u.includes('patricia')) {
             return { persona: 'SETOR', greetingName: 'Patrícia', roleBadge: 'Pós-Venda & Assistência' };
@@ -1034,7 +1134,7 @@ module.exports = function registerCustomerVoiceTestModule({
             },
             {
                 ticket_code: 'VOZ-PILOTO-003',
-                stage: 3,
+                stage: 2,
                 is_resolved: 0,
                 entry_channel: 'WHATSAPP_DIRETO',
                 receptionist_name: '',
@@ -1057,19 +1157,18 @@ module.exports = function registerCustomerVoiceTestModule({
                 customer_question: 'Cliente pediu 2ª via atualizada do 2º boleto no Next e confirmação do XML da NF 0079310.',
                 seller_triage_notes: 'Cliente chamou no meu WhatsApp comercial. Acolhi na hora e direcionei para a Fernanda.',
                 department_owner_name: 'Fernanda Cristina (Financeiro)',
-                department_response: 'Em emissão da 2ª via no banco dentro do NEXT ONE — anexo em instantes.',
+                department_response: '',
                 sla_due_at: plus4h,
                 next_followup_at: plus2d,
                 tecfagchat_deal_id: '',
                 tecfagchat_conversation_id: '',
                 timeline: [
-                    { at: minus45m, type: 'CREATED', actor: 'Denise Gomes', role: 'Comercial', text: '💬 Solicitação aberta pelo vendedor e direcionada ao Financeiro (Fernanda).' },
-                    { at: minus15m, type: 'DEPT_ASSUMED', actor: 'Fernanda Cristina', role: 'Financeiro', text: '💰 Chamado assumido no Financeiro: gerando boleto atualizado no NEXT ONE.' }
+                    { at: minus45m, type: 'CREATED', actor: 'Denise Gomes', role: 'Comercial', text: '💬 Solicitação aberta pelo vendedor e direcionada ao Financeiro (Fernanda).' }
                 ]
             },
             {
                 ticket_code: 'VOZ-PILOTO-004',
-                stage: 4,
+                stage: 3,
                 is_resolved: 0,
                 entry_channel: 'RECEPCAO_TELEFONE',
                 receptionist_name: 'Recepção Tecfag',
@@ -1104,7 +1203,7 @@ module.exports = function registerCustomerVoiceTestModule({
             },
             {
                 ticket_code: 'VOZ-PILOTO-000',
-                stage: 4,
+                stage: 3,
                 is_resolved: 1,
                 entry_channel: 'ALERTA_PROATIVO_MRP',
                 receptionist_name: '',
@@ -1162,6 +1261,96 @@ module.exports = function registerCustomerVoiceTestModule({
                     JSON.stringify(d.timeline || []), nowIso, nowIso, d.resolved_at || ''
                 ]
             );
+        }
+    }
+
+    async function seedReceptionDeskDefaults() {
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const minus19m = addMinutesIso(now, -19);
+        const minus2h = addHoursIso(now, -2);
+        const minus95m = addMinutesIso(now, -95);
+
+        const wCnt = await vGet(`SELECT COUNT(*) as cnt FROM reception_walkins`);
+        if (!wCnt || wCnt.cnt === 0) {
+            await vRun(
+                `INSERT INTO reception_walkins (
+                    client_name, client_cnpj, visitor_person_name, visit_purpose, contract_or_order, machine_desc,
+                    assigned_area, seller_name, status, notes, arrived_at, departed_at, wait_minutes, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, 'Recepção')`,
+                [
+                    'PANIFICADORA SABOR DO TRIGO LTDA',
+                    '19.442.810/0001-33',
+                    'Sr. Roberto (Motorista da empresa)',
+                    'MAQUINA_NOVA',
+                    'Ped. 0089310',
+                    'Seladora Contínua FRD-1000',
+                    'Expedição (Márcio / Viviane / Alifer)',
+                    'Beatriz Ribeiro',
+                    'WAITING',
+                    'Aguardando confirmação de baixa do boleto de entrada no Financeiro para liberar na doca.',
+                    minus19m
+                ]
+            );
+            await vRun(
+                `INSERT INTO reception_walkins (
+                    client_name, client_cnpj, visitor_person_name, visit_purpose, contract_or_order, machine_desc,
+                    assigned_area, seller_name, status, notes, arrived_at, departed_at, wait_minutes, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 11, 'Recepção')`,
+                [
+                    'GRÁFICA RÁPIDA BAURU LTDA',
+                    '22.118.904/0001-50',
+                    'Lucas (Portador)',
+                    'RETIRADA_PECA',
+                    'Ped. Peça 4412',
+                    'Fita de Teflon + Resistência',
+                    'Peças (Guilherme / Keicy)',
+                    'Guilherme Bertola',
+                    'COMPLETED',
+                    'Atendido pelo Guilherme no balcão de peças.',
+                    minus2h,
+                    minus95m
+                ]
+            );
+        }
+
+        const dCnt = await vGet(`SELECT COUNT(*) as cnt FROM reception_deliveries`);
+        if (!dCnt || dCnt.cnt === 0) {
+            await vRun(
+                `INSERT INTO reception_deliveries (
+                    category, sender_or_carrier, description, recipient_key, recipient_label, status, received_at, received_by
+                ) VALUES (?, ?, ?, ?, ?, 'PENDING_PICKUP', ?, 'Recepção')`,
+                ['FEDEX_COMEX', 'FedEx Express', 'Envelope Original B/L + Documentos Importação', 'JHENIFER_COMEX', 'Jhenifer (Importação / Comex)', minus19m]
+            );
+            await vRun(
+                `INSERT INTO reception_deliveries (
+                    category, sender_or_carrier, description, recipient_key, recipient_label, status, received_at, received_by
+                ) VALUES (?, ?, ?, ?, ?, 'PENDING_PICKUP', ?, 'Recepção')`,
+                ['MERCADO_LIVRE', 'Mercado Livre', '2 caixas pequenas (insumos oficina — recebido p/ apoiar Doca em dia de container)', 'DOCA_EXPEDICAO', 'Expedição / Doca (Márcio, Viviane, Alifer)', minus95m]
+            );
+            await vRun(
+                `INSERT INTO reception_deliveries (
+                    category, sender_or_carrier, description, recipient_key, recipient_label, status, picked_up_by, received_at, delivered_at, received_by
+                ) VALUES (?, ?, ?, ?, ?, 'DELIVERED', 'Fernanda Cristina', ?, ?, 'Recepção')`,
+                ['CONTA_CONSUMO', 'CPFL Paulista', 'Fatura mensal de energia elétrica', 'FINANCEIRO', 'Financeiro (Fernanda Cristina)', minus2h, minus95m]
+            );
+        }
+
+        const cCnt = await vGet(`SELECT COUNT(*) as cnt FROM reception_contacts`);
+        if (!cCnt || cCnt.cnt === 0) {
+            const starterContacts = [
+                ['MANUTENCAO_PREDIAL', 'Sr. Cidinho (Manutenção Geral & Apoio Predial)', '(14) 99700-0000', 'Apoio geral predial, reparos e emergências da estrutura'],
+                ['UTILIDADES_AGUA_LUZ', 'Fornecedor de Água Mineral (Galões Recepção/Copa)', '(14) 3200-0000', 'Pedido rápido de reposição de galões de água'],
+                ['IMPRESSORAS_TI', 'Assistência Técnica de Impressoras (Locação/Toner)', '(14) 3200-0001', 'Manutenção de impressoras, atolamento e troca de toner'],
+                ['EMERGENCIA', 'CPFL Energia — Falta de Força / Emergência (0800)', '0800 010 1010', 'Informar código da unidade consumidora em caso de queda de energia'],
+                ['IMPRESSORAS_TI', 'Operadora de Internet & Telefonia Fixa (PABX)', '0800 777 0000', 'Suporte prioritário em caso de queda de link ou ramais']
+            ];
+            for (const [cat, name, phone, notes] of starterContacts) {
+                await vRun(
+                    `INSERT INTO reception_contacts (category, name, phone, notes, updated_at) VALUES (?, ?, ?, ?, ?)`,
+                    [cat, name, phone, notes, nowIso]
+                );
+            }
         }
     }
 
@@ -1246,7 +1435,7 @@ module.exports = function registerCustomerVoiceTestModule({
                 pending_callbacks: active.filter((t) => t.callback_pending).length,
                 transfer_penalties: tickets.filter((t) => t.call_outcome === 'SELLER_ASKED_TRANSFER').length,
                 machine_down: active.filter((t) => t.urgency === 'MAQUINA_PARADA').length,
-                awaiting_seller_close: active.filter((t) => t.stage === 4).length,
+                awaiting_seller_close: active.filter((t) => t.stage === 3).length,
                 resolved_count: resolved.length
             };
 
@@ -1260,12 +1449,45 @@ module.exports = function registerCustomerVoiceTestModule({
                 ? await vAll(`SELECT * FROM voice_guide_feedback ORDER BY id DESC LIMIT 25`)
                 : await vAll(`SELECT * FROM voice_guide_feedback WHERE LOWER(author_username) = ? ORDER BY id DESC LIMIT 10`, [String(req.user.username || '').toLowerCase()]);
 
+            const isReceptionUser = personaInfo.persona === 'RECEPCAO';
+            const canSeeReceptionDesk = isReceptionUser || canVac; // Somente Recepção, Gilson e Vinícius veem o Balcão da Recepção!
+            const defaultWorkspaceMode = isReceptionUser ? 'RECEPTION' : 'COMMERCIAL';
+
+            const walkinsRaw = canSeeReceptionDesk
+                ? await vAll(`SELECT * FROM reception_walkins ORDER BY CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END ASC, id DESC LIMIT 60`)
+                : [];
+            const nowMs = Date.now();
+            const walkins = walkinsRaw.map((w) => {
+                const liveWait = w.status === 'COMPLETED'
+                    ? (Number(w.wait_minutes) || 0)
+                    : Math.max(0, Math.round((nowMs - new Date(w.arrived_at).getTime()) / 60000));
+                return Object.assign({}, w, { live_wait_minutes: liveWait });
+            });
+
+            const allDeliveries = await vAll(`SELECT * FROM reception_deliveries ORDER BY CASE WHEN status = 'DELIVERED' THEN 1 ELSE 0 END ASC, id DESC LIMIT 80`);
+            const deliveries = canSeeReceptionDesk ? allDeliveries : [];
+
+            // Aviso discreto p/ destinatários internos (ex.: Jhenifer vê que há FedEx p/ ela retirar na recepção, sem ver o resto!)
+            const unameLow = String(req.user.username || '').toLowerCase().trim();
+            const myRecipientKeys = RECEPTION_RECIPIENTS
+                .filter((rr) => rr.matchUsers.some((mu) => unameLow === mu || unameLow.startsWith(mu + '@')))
+                .map((rr) => rr.key);
+            const myPendingDeliveries = allDeliveries.filter((d) =>
+                d.status === 'PENDING_PICKUP' && myRecipientKeys.includes(d.recipient_key)
+            );
+
+            const contacts = canSeeReceptionDesk
+                ? await vAll(`SELECT * FROM reception_contacts ORDER BY category ASC, name ASC`)
+                : [];
+
             res.json({
                 user: {
                     username: req.user.username,
                     role: req.user.role,
                     isSuperAdmin: isSuper,
                     canManageVacations: canVac,
+                    canSeeReceptionDesk,
+                    defaultWorkspaceMode,
                     detectedPersona: personaInfo.persona,
                     greetingName: personaInfo.greetingName,
                     roleBadge: personaInfo.roleBadge
@@ -1276,9 +1498,20 @@ module.exports = function registerCustomerVoiceTestModule({
                 topics: REQUEST_TOPICS,
                 callOutcomes: CALL_OUTCOMES,
                 sellers: OFFICIAL_SELLERS,
+                walkinPurposes: WALKIN_PURPOSES,
+                deliveryCategories: DELIVERY_CATEGORIES,
+                receptionRecipients: RECEPTION_RECIPIENTS,
                 vacationRules,
                 guestUsers: [...pilotGuestUsers],
                 summary,
+                receptionSummary: {
+                    waiting_walkins: walkins.filter((w) => w.status !== 'COMPLETED').length,
+                    pending_deliveries: allDeliveries.filter((d) => d.status === 'PENDING_PICKUP').length
+                },
+                walkins,
+                deliveries,
+                myPendingDeliveries,
+                contacts,
                 efficiencyStats,
                 guideFeedback: feedbackRows,
                 disciplineScorecard: buildSellerDisciplineScorecard(tickets),
@@ -1695,10 +1928,21 @@ module.exports = function registerCustomerVoiceTestModule({
                 }
             }
 
-            // Se veio da Recepção e o vendedor NÃO atendeu ou mandou transferir, nasce na Etapa 1 com cronômetro de 30 min!
-            // Se o próprio vendedor já acolheu e marcou "Enviar direto ao Departamento", já nasce na Etapa 2 (Fila do Setor)!
+            // NOVA REGRA ANTI-BUROCRACIA:
+            // Se foi ligação na Recepção e o vendedor ATENDEU NA HORA (sem marcar que precisa abrir ação p/ outro setor),
+            // pontua +1 no Placar de Acolhimento e JÁ NASCE CONCLUÍDO (não polui a Coluna 1 com card inútil!).
+            const answeredAndResolvedOnPhone =
+                entryChannel === 'RECEPCAO_TELEFONE' &&
+                callOutcome === 'SELLER_ANSWERED' &&
+                !b.keep_open_card;
+
             const sendDirectlyToDept = !!b.route_to_department_now && callOutcome !== 'SELLER_BUSY_CALLBACK' && callOutcome !== 'SELLER_ASKED_TRANSFER';
-            const initialStage = sendDirectlyToDept ? 2 : 1;
+            const initialStage = answeredAndResolvedOnPhone ? 3 : (sendDirectlyToDept ? 2 : 1);
+            const initialResolved = answeredAndResolvedOnPhone ? 1 : 0;
+            const initialResolvedAt = answeredAndResolvedOnPhone ? nowIso : '';
+            const autoInformedNote = answeredAndResolvedOnPhone
+                ? 'Atendido prontamente pelo vendedor no telefone (registrado apenas para crédito no Placar de Acolhimento).'
+                : '';
 
             const needsCallback = callOutcome === 'SELLER_BUSY_CALLBACK' || callOutcome === 'SELLER_ASKED_TRANSFER' || callOutcome === 'SELLER_ABSENT_COVERED';
             const callbackDueAt = needsCallback ? addMinutesIso(now, 30) : '';
@@ -1753,7 +1997,9 @@ module.exports = function registerCustomerVoiceTestModule({
                         type: 'RECEPTION_ANSWERED',
                         actor: b.receptionist_name || actor,
                         role: 'Recepção / Telefone',
-                        text: `🟢 Ligação registrada na Recepção: ${sellerName} acolheu prontamente o cliente na linha!`
+                        text: answeredAndResolvedOnPhone
+                            ? `🟢 Ligação atendida na hora por ${effectiveSellerName}: pontuado no Placar de Acolhimento e encerrado automaticamente sem gerar burocracia.`
+                            : `🟢 Ligação registrada na Recepção: ${effectiveSellerName} acolheu prontamente o cliente na linha!`
                     });
                 }
             } else {
@@ -1776,13 +2022,14 @@ module.exports = function registerCustomerVoiceTestModule({
                     original_seller_name, original_seller_email,
                     request_topic, target_department, urgency, machine_sku, machine_name, machine_serial,
                     erp_order_or_nf, linked_mrp_ref, customer_question, seller_triage_notes,
-                    department_owner_name, department_response, sla_due_at, next_followup_at,
+                    department_owner_name, department_response, client_informed_note, sla_due_at, next_followup_at,
                     tecfagchat_deal_id, tecfagchat_conversation_id, tecfagchat_contact_id, tecfagchat_account_id, tecfagchat_operator_id,
-                    timeline_json, created_at, updated_at
-                ) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    timeline_json, created_at, updated_at, resolved_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     code,
                     initialStage,
+                    initialResolved,
                     entryChannel,
                     String(b.receptionist_name || '').trim(),
                     callOutcome,
@@ -1806,9 +2053,10 @@ module.exports = function registerCustomerVoiceTestModule({
                     String(b.machine_serial || '').trim(),
                     String(b.erp_order_or_nf || '').trim(),
                     String(b.linked_mrp_ref || '').trim(),
-                    String(b.customer_question || 'Cliente solicitou retorno.').trim(),
+                    String(b.customer_question || 'Atendimento telefônico via Recepção.').trim(),
                     String(b.seller_triage_notes || '').trim(),
                     deptObj.leader,
+                    autoInformedNote,
                     slaDueAt,
                     nextFollowupAt,
                     String(b.tecfagchat_deal_id || '').trim(),
@@ -1818,7 +2066,8 @@ module.exports = function registerCustomerVoiceTestModule({
                     String(b.tecfagchat_operator_id || '').trim(),
                     JSON.stringify(timeline),
                     nowIso,
-                    nowIso
+                    nowIso,
+                    initialResolvedAt
                 ]
             );
 
@@ -1974,7 +2223,7 @@ module.exports = function registerCustomerVoiceTestModule({
                 // Trava 1: Se veio da Recepção com retorno telefônico pendente (ou empurrou ramal), o vendedor TEM que falar com o cliente antes!
                 if (hydrated.callback_pending) {
                     return res.status(400).json({
-                        error: '📞 Disciplina "Eu Sou Sua Voz": este cliente ligou na Recepção e ainda não recebeu o retorno do vendedor. Fale com o cliente e clique em "✅ Confirmar que Falei c/ o Cliente" antes de despachar ao setor!'
+                        error: '📞 Disciplina "Eu Sou Sua Voz": este cliente ligou na Recepção e ainda não recebeu o retorno do vendedor. Fale com o cliente e clique em "Confirmar Retorno" antes de despachar ao setor!'
                     });
                 }
                 if (!String(row.customer_question || '').trim()) {
@@ -1985,29 +2234,17 @@ module.exports = function registerCustomerVoiceTestModule({
                     type: 'ROUTED_TO_DEPT',
                     actor,
                     role,
-                    text: `📨 Solicitação acolhida pelo vendedor e direcionada para ${deptObj.label} (${deptObj.leader}).`
+                    text: `📨 Solicitação acolhida pelo vendedor e enviada para ${deptObj.label} (${deptObj.leader}).`
                 });
                 await vRun(
                     `UPDATE voice_tickets SET stage = 2, department_owner_name = ?, timeline_json = ?, updated_at = ? WHERE id = ?`,
                     [row.department_owner_name || deptObj.leader, JSON.stringify(timeline), nowIso, row.id]
                 );
             } else if (row.stage === 2) {
-                timeline.push({
-                    at: nowIso,
-                    type: 'DEPT_ASSUMED',
-                    actor,
-                    role,
-                    text: `⚙️ ${deptObj.label} assumiu o chamado e iniciou a tratativa interna.`
-                });
-                await vRun(
-                    `UPDATE voice_tickets SET stage = 3, department_owner_name = ?, timeline_json = ?, updated_at = ? WHERE id = ?`,
-                    [actor, JSON.stringify(timeline), nowIso, row.id]
-                );
-            } else if (row.stage === 3) {
-                // Trava 3: O departamento PRECISA preencher o posicionamento claro que vai para o vendedor responder ao cliente!
+                // Fluxo enxuto de 3 etapas: o setor já resolve e entrega direto em 1 único passo para a Coluna 3 (Avisar Cliente)!
                 if (!String(row.department_response || '').trim()) {
                     return res.status(400).json({
-                        error: '⚠️ Preencha o campo "Posicionamento / Solução do Departamento" para que o vendedor tenha a resposta exata para passar ao cliente!'
+                        error: '⚠️ Preencha o campo "Resposta / Solução do Departamento" para que o vendedor tenha a resposta exata para passar ao cliente!'
                     });
                 }
                 timeline.push({
@@ -2015,17 +2252,17 @@ module.exports = function registerCustomerVoiceTestModule({
                     type: 'DEPT_READY',
                     actor,
                     role,
-                    text: `💬 Solução entregue pelo setor (${deptObj.label})! Card devolvido à Coluna 4 para o vendedor (${row.seller_name}) dar o retorno final ao cliente.`
+                    text: `💬 Solução entregue pelo setor (${deptObj.label})! Card devolvido à Coluna 3 para o vendedor (${row.seller_name}) dar o retorno final ao cliente.`
                 });
                 await vRun(
-                    `UPDATE voice_tickets SET stage = 4, timeline_json = ?, updated_at = ? WHERE id = ?`,
-                    [JSON.stringify(timeline), nowIso, row.id]
+                    `UPDATE voice_tickets SET stage = 3, department_owner_name = ?, timeline_json = ?, updated_at = ? WHERE id = ?`,
+                    [actor || row.department_owner_name || deptObj.leader, JSON.stringify(timeline), nowIso, row.id]
                 );
-            } else if (row.stage === 4) {
-                // Trava 4 (FECHAMENTO NA PONTA): O setor NÃO encerra sozinho — exige confirmação de que o cliente foi informado!
+            } else if (row.stage >= 3) {
+                // Trava Final (FECHAMENTO NA PONTA): O setor NÃO encerra sozinho — exige confirmação de que o cliente foi informado!
                 if (!String(row.client_informed_note || '').trim()) {
                     return res.status(400).json({
-                        error: '🏁 Trava "Eu Sou Sua Voz Aqui": confirme como o cliente reagiu / foi informado no campo "Confirmação do Retorno Dado ao Cliente" antes de arquivar!'
+                        error: '🏁 Trava "Eu Sou Sua Voz Aqui": confirme como o cliente foi informado no campo "Confirmação Final" antes de concluir!'
                     });
                 }
                 timeline.push({
@@ -2036,7 +2273,7 @@ module.exports = function registerCustomerVoiceTestModule({
                     text: `🏁 Ciclo 100% fechado no cliente por ${actor}: "${row.client_informed_note}"`
                 });
                 await vRun(
-                    `UPDATE voice_tickets SET is_resolved = 1, resolved_at = ?, timeline_json = ?, updated_at = ? WHERE id = ?`,
+                    `UPDATE voice_tickets SET stage = 3, is_resolved = 1, resolved_at = ?, timeline_json = ?, updated_at = ? WHERE id = ?`,
                     [nowIso, JSON.stringify(timeline), nowIso, row.id]
                 );
             }
@@ -2163,12 +2400,251 @@ module.exports = function registerCustomerVoiceTestModule({
         }
     });
 
+    // =========================================================================
+    // ROTAS DO BALCÃO DA RECEPÇÃO (CLIENTES AGUARDANDO + PROTOCOLO + CONTATOS)
+    // =========================================================================
+    app.post('/api/customer-voice-test/reception/walkins', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            const b = req.body || {};
+            const clientName = String(b.client_name || '').trim();
+            if (!clientName) return res.status(400).json({ error: 'Informe o Nome da Empresa / Cliente.' });
+            const purposeObj = WALKIN_PURPOSES.find((p) => p.code === b.visit_purpose) || WALKIN_PURPOSES[0];
+            const nowIso = new Date().toISOString();
+            await vRun(
+                `INSERT INTO reception_walkins (
+                    client_name, client_cnpj, visitor_person_name, visit_purpose, contract_or_order, machine_desc,
+                    assigned_area, seller_name, status, notes, arrived_at, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'WAITING', ?, ?, ?)`,
+                [
+                    clientName,
+                    formatCnpjCpf(b.client_cnpj || ''),
+                    String(b.visitor_person_name || '').trim(),
+                    purposeObj.code,
+                    String(b.contract_or_order || '').trim(),
+                    String(b.machine_desc || '').trim(),
+                    String(b.assigned_area || purposeObj.defaultArea).trim(),
+                    String(b.seller_name || '').trim(),
+                    String(b.notes || '').trim(),
+                    nowIso,
+                    String(req.user.username || 'Recepção')
+                ]
+            );
+            res.json({ ok: true });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    // 1 Clique na Recepção: "🚨 Travou — Acionar Vendedor" (ex: cliente esperando máquina no balcão c/ pendência no Financeiro!)
+    app.post('/api/customer-voice-test/reception/walkins/:id/escalate-seller', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            const w = await vGet(`SELECT * FROM reception_walkins WHERE id = ?`, [req.params.id]);
+            if (!w) return res.status(404).json({ error: 'Registro de balcão não encontrado.' });
+
+            const b = req.body || {};
+            const chosenSeller = String(b.seller_name || w.seller_name || '').trim();
+            if (!chosenSeller) {
+                return res.status(400).json({ error: 'Selecione qual Vendedor deve ser acionado para destravar este atendimento.' });
+            }
+            const reason = String(b.reason || w.notes || 'Cliente aguardando presencialmente na Recepção precisando de liberação/apoio.').trim();
+
+            const activeVacations = await getActiveVacationRules();
+            const vacRule = activeVacations.find((r) => r.absent_seller_name === chosenSeller);
+            const effectiveSeller = (vacRule && vacRule.covering_seller_name) ? vacRule.covering_seller_name : chosenSeller;
+            const origSeller = (vacRule && vacRule.covering_seller_name && vacRule.covering_seller_name !== chosenSeller) ? chosenSeller : '';
+            const effObj = OFFICIAL_SELLERS.find((s) => s.name === effectiveSeller);
+            const origObj = OFFICIAL_SELLERS.find((s) => s.name === origSeller);
+
+            const now = new Date();
+            const nowIso = now.toISOString();
+            const waitMins = Math.max(1, Math.round((now.getTime() - new Date(w.arrived_at).getTime()) / 60000));
+            const code = await generateNextVoiceCode();
+
+            const purposeMap = {
+                RETIRADA_PECA: { topic: 'PECA_REPOSICAO', dept: 'PECAS' },
+                MAQUINA_MANUTENCAO: { topic: 'DIFICULDADE_USO_TECNICA', dept: 'ASSISTENCIA' },
+                MAQUINA_NOVA: { topic: 'FINANCEIRO_BOLETO_NF', dept: 'FINANCEIRO' },
+                VISITA_COMERCIAL: { topic: 'CONTRATO_PEDIDO', dept: 'BACKOFFICE' }
+            };
+            const mapped = purposeMap[w.visit_purpose] || purposeMap.MAQUINA_NOVA;
+            const deptObj = DEPARTMENTS.find((d) => d.code === mapped.dept) || DEPARTMENTS[0];
+
+            const visitorTxt = w.visitor_person_name ? ` (Portador na recepção: ${w.visitor_person_name})` : '';
+            const questionTxt = `🪑 CLIENTE AGUARDANDO NA RECEPÇÃO (${waitMins} min)${visitorTxt}: ${reason}`;
+            const timeline = [{
+                at: nowIso,
+                type: 'RECEPTION_WALKIN_ESCALATED',
+                actor: String(req.user.username || 'Recepção'),
+                role: 'Balcão da Recepção',
+                text: `🚨 Cliente presencial na Recepção há ${waitMins} min (${w.contract_or_order || 's/ nº'} • ${w.machine_desc || ''}). Vendedor ${effectiveSeller} acionado para destravar com urgência!`
+            }];
+
+            const ins = await vRun(
+                `INSERT INTO voice_tickets (
+                    ticket_code, stage, is_resolved, entry_channel, receptionist_name, call_outcome,
+                    callback_due_at, callback_completed_at, client_name, client_cnpj, client_cnpj_clean,
+                    client_contact_name, client_phone, client_whatsapp_e164, seller_name, seller_email,
+                    original_seller_name, original_seller_email,
+                    request_topic, target_department, urgency, machine_sku, machine_name, machine_serial,
+                    erp_order_or_nf, linked_mrp_ref, customer_question, seller_triage_notes,
+                    department_owner_name, department_response, client_informed_note, sla_due_at, next_followup_at,
+                    timeline_json, created_at, updated_at, resolved_at
+                ) VALUES (?, 1, 0, 'BALCAO_RECEPCAO', 'Recepção Tecfag', 'DIRECT', '', ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, 'URGENTE', '', ?, '', ?, '', ?, '', ?, '', '', ?, ?, ?, ?, ?, '')`,
+                [
+                    code,
+                    nowIso,
+                    w.client_name,
+                    w.client_cnpj || '',
+                    cleanDigits(w.client_cnpj),
+                    w.visitor_person_name || '',
+                    effectiveSeller,
+                    effObj ? effObj.email : '',
+                    origSeller,
+                    origObj ? origObj.email : '',
+                    mapped.topic,
+                    mapped.dept,
+                    w.machine_desc || '',
+                    w.contract_or_order || '',
+                    questionTxt,
+                    deptObj.leader,
+                    addHoursIso(now, 2),
+                    addHoursIso(now, 24),
+                    JSON.stringify(timeline),
+                    nowIso,
+                    nowIso
+                ]
+            );
+
+            await vRun(
+                `UPDATE reception_walkins SET status = 'ESCALATED_SELLER', seller_name = ?, linked_ticket_id = ?, notes = ? WHERE id = ?`,
+                [effectiveSeller, ins.lastID, reason, w.id]
+            );
+            const created = await vGet(`SELECT * FROM voice_tickets WHERE id = ?`, [ins.lastID]);
+            res.json({ ok: true, ticket: hydrateTicketRow(created) });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    app.post('/api/customer-voice-test/reception/walkins/:id/checkout', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            const w = await vGet(`SELECT * FROM reception_walkins WHERE id = ?`, [req.params.id]);
+            if (!w) return res.status(404).json({ error: 'Registro não encontrado.' });
+            const now = new Date();
+            const waitMins = Math.max(1, Math.round((now.getTime() - new Date(w.arrived_at).getTime()) / 60000));
+            await vRun(
+                `UPDATE reception_walkins SET status = 'COMPLETED', departed_at = ?, wait_minutes = ? WHERE id = ?`,
+                [now.toISOString(), waitMins, w.id]
+            );
+            res.json({ ok: true, wait_minutes: waitMins });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    app.delete('/api/customer-voice-test/reception/walkins/:id', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            await vRun(`DELETE FROM reception_walkins WHERE id = ?`, [req.params.id]);
+            res.json({ ok: true });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    // Protocolo de Recebimentos (FedEx Comex, Cartório, Mercado Livre, Correios/Apoio Doca, Cartões RH, Contas)
+    app.post('/api/customer-voice-test/reception/deliveries', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            const b = req.body || {};
+            const desc = String(b.description || '').trim();
+            if (!desc) return res.status(400).json({ error: 'Descreva o envelope, documento ou volume recebido.' });
+            const catObj = DELIVERY_CATEGORIES.find((c) => c.code === b.category) || DELIVERY_CATEGORIES[0];
+            const recObj = RECEPTION_RECIPIENTS.find((r) => r.key === (b.recipient_key || catObj.defaultRecipient)) || RECEPTION_RECIPIENTS[0];
+            const nowIso = new Date().toISOString();
+            await vRun(
+                `INSERT INTO reception_deliveries (
+                    category, sender_or_carrier, description, recipient_key, recipient_label, status, received_at, received_by
+                ) VALUES (?, ?, ?, ?, ?, 'PENDING_PICKUP', ?, ?)`,
+                [
+                    catObj.code,
+                    String(b.sender_or_carrier || '').trim(),
+                    desc,
+                    recObj.key,
+                    recObj.label,
+                    nowIso,
+                    String(req.user.username || 'Recepção')
+                ]
+            );
+            res.json({ ok: true });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    app.post('/api/customer-voice-test/reception/deliveries/:id/pickup', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            const pickedBy = String((req.body && req.body.picked_up_by) || req.user.username || 'Destinatário').trim();
+            await vRun(
+                `UPDATE reception_deliveries SET status = 'DELIVERED', picked_up_by = ?, delivered_at = ? WHERE id = ?`,
+                [pickedBy, new Date().toISOString(), req.params.id]
+            );
+            res.json({ ok: true });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    app.delete('/api/customer-voice-test/reception/deliveries/:id', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            await vRun(`DELETE FROM reception_deliveries WHERE id = ?`, [req.params.id]);
+            res.json({ ok: true });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    // Contatos Úteis & Folha de Emergência da Recepção (Sr. Cidinho, Água, Impressoras, Energia, PABX)
+    app.post('/api/customer-voice-test/reception/contacts', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            const b = req.body || {};
+            const name = String(b.name || '').trim();
+            const phone = String(b.phone || '').trim();
+            if (!name || !phone) return res.status(400).json({ error: 'Informe Nome e Telefone do contato.' });
+            const nowIso = new Date().toISOString();
+            if (b.id) {
+                await vRun(
+                    `UPDATE reception_contacts SET category = ?, name = ?, phone = ?, notes = ?, updated_at = ? WHERE id = ?`,
+                    [String(b.category || 'MANUTENCAO_PREDIAL'), name, phone, String(b.notes || '').trim(), nowIso, b.id]
+                );
+            } else {
+                await vRun(
+                    `INSERT INTO reception_contacts (category, name, phone, notes, updated_at) VALUES (?, ?, ?, ?, ?)`,
+                    [String(b.category || 'MANUTENCAO_PREDIAL'), name, phone, String(b.notes || '').trim(), nowIso]
+                );
+            }
+            res.json({ ok: true });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    app.delete('/api/customer-voice-test/reception/contacts/:id', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            await vRun(`DELETE FROM reception_contacts WHERE id = ?`, [req.params.id]);
+            res.json({ ok: true });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
     app.post('/api/customer-voice-test/reset-demo', authenticateToken, requireVoicePilotAccess, async (req, res) => {
         try {
             const mode = (req.body && req.body.mode) || 'SEED_DEMO';
             await vRun(`DELETE FROM voice_tickets`);
+            await vRun(`DELETE FROM reception_walkins`);
+            await vRun(`DELETE FROM reception_deliveries`);
             if (mode !== 'CLEAR_ALL') {
                 await seedVoiceDemoScenarios();
+                await seedReceptionDeskDefaults();
             }
             res.json({ success: true, mode });
         } catch (err) {

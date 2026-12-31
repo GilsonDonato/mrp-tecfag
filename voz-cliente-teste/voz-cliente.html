@@ -229,15 +229,65 @@
         }
         .free-raiox-drawer.open { display: block; }
 
-        /* Clean 4-Column Kanban */
+        /* Clean 3-Column Kanban */
         .board {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(3, 1fr);
             gap: 16px;
             align-items: start;
         }
-        @media (max-width: 1180px) { .board { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 1020px) { .board { grid-template-columns: repeat(2, 1fr); } }
         @media (max-width: 680px) { .board { grid-template-columns: 1fr; } }
+
+        /* Workspace Switcher & Balcão da Recepção */
+        .ws-switcher {
+            display: none;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-strong);
+            padding: 3px;
+            border-radius: 8px;
+            gap: 3px;
+        }
+        .ws-switcher.visible { display: inline-flex; }
+        .ws-btn {
+            appearance: none;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-family: inherit;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 5px 11px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .ws-btn.active {
+            background: #0284c7;
+            color: #fff;
+        }
+        .rec-intake-card {
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+        }
+        .wait-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-variant-numeric: tabular-nums;
+        }
+        .wait-ok { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .wait-warn { background: rgba(245, 158, 11, 0.14); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+        .wait-crit { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
 
         .col {
             background: rgba(17, 24, 39, 0.55);
@@ -894,8 +944,16 @@
             </a>
             <div class="divider-v"></div>
             <div class="page-title">
-                <span>Eu Sou Sua Voz Aqui</span>
+                <span>Atendimento & Voz do Cliente</span>
                 <span class="badge-subtle">Ambiente de Teste</span>
+            </div>
+            <div class="ws-switcher" id="workspace-switcher" style="margin-left: 10px;">
+                <button type="button" class="ws-btn active" id="ws-btn-commercial" onclick="switchWorkspaceMode('COMMERCIAL')">
+                    📣 Voz do Cliente
+                </button>
+                <button type="button" class="ws-btn" id="ws-btn-reception" onclick="switchWorkspaceMode('RECEPTION')">
+                    🛎️ Balcão da Recepção <span class="seg-count" id="ws-rec-badge">0</span>
+                </button>
             </div>
         </div>
 
@@ -948,27 +1006,30 @@
         </div>
     </div>
 
-    <!-- LOGIN DIRETO (SE SESSÃO EXPIRADA) -->
-    <div id="auth-gate" style="display: none; max-width: 400px; margin: 80px auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; padding: 26px;">
-        <h2 style="font-size: 1rem; font-weight: 700; margin-bottom: 6px;">Eu Sou Sua Voz Aqui</h2>
+    <!-- LOGIN DIRETO (COM AUTOCOMPLETE DO GOOGLE CHROME ATIVADO) -->
+    <form id="auth-gate" autocomplete="on" onsubmit="event.preventDefault(); doPilotDirectLogin();" style="display: none; max-width: 400px; margin: 80px auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; padding: 26px;">
+        <h2 style="font-size: 1rem; font-weight: 700; margin-bottom: 6px;">Atendimento & Voz do Cliente</h2>
         <p style="font-size: 0.77rem; color: var(--muted); margin-bottom: 16px;" id="auth-gate-msg">
             Entre com seu login do MRP para acessar o ambiente de teste.
         </p>
         <div class="field" style="margin-bottom: 10px;">
             <label>Usuário ou E-mail</label>
-            <input type="text" id="gate-login-user" class="input" placeholder="admin">
+            <input type="text" id="gate-login-user" name="username" autocomplete="username" class="input" placeholder="gilson@tecfag.com.br">
         </div>
         <div class="field" style="margin-bottom: 16px;">
             <label>Senha</label>
-            <input type="password" id="gate-login-pass" class="input" placeholder="••••••••" onkeydown="if(event.key==='Enter') doPilotDirectLogin()">
+            <input type="password" id="gate-login-pass" name="password" autocomplete="current-password" class="input" placeholder="••••••••">
         </div>
-        <button class="btn btn-primary" id="btn-gate-login" style="width: 100%; justify-content: center; padding: 9px;" onclick="doPilotDirectLogin()">
+        <button type="submit" class="btn btn-primary" id="btn-gate-login" style="width: 100%; justify-content: center; padding: 9px;">
             Entrar
         </button>
-    </div>
+    </form>
 
     <!-- PÁGINA PRINCIPAL CLEAN -->
     <div class="page" id="app-content" style="display: none;">
+
+        <!-- AVISO DISCRETO P/ DESTINATÁRIOS INTERNOS (EX: JHENIFER VÊ FEDEX NA RECEPÇÃO, SEM POLUIR VENDEDORES!) -->
+        <div id="my-deliveries-banner" style="display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 9px; background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(56, 189, 248, 0.35);"></div>
 
         <!-- GAVETA OPCIONAL DE CONSULTA LIVRE AO MRP (OCULTA POR PADRÃO P/ NÃO POLUIR A TELA!) -->
         <div class="free-raiox-drawer" id="free-raiox-drawer">
@@ -982,6 +1043,11 @@
             </div>
             <div id="raiox-results-wrap" style="margin-top: 12px; display: none;"></div>
         </div>
+
+        <!-- =========================================================================
+             ESPAÇO A: VOZ DO CLIENTE (COMERCIAL — ENXUTO EM 3 COLUNAS)
+             ========================================================================= -->
+        <div id="commercial-workspace">
 
         <!-- BARRA ÚNICA DE CONTROLE (VISÕES + FILTROS RÁPIDOS + BUSCA) -->
         <div class="toolbar">
@@ -1071,6 +1137,188 @@
                 </table>
             </div>
         </div>
+        </div><!-- fim #commercial-workspace -->
+
+        <!-- =========================================================================
+             ESPAÇO B: BALCÃO DA RECEPÇÃO (EXCLUSIVO ROSELI / RECEPÇÃO & GESTÃO)
+             Elimina o Bloco de Notas (.txt), o Excel multi-abas e o Word de contatos!
+             ========================================================================= -->
+        <div id="reception-workspace" style="display: none;">
+            <div class="toolbar">
+                <div class="seg-tabs">
+                    <button type="button" class="seg-tab active" id="rec-tab-walkins" onclick="switchReceptionTab('WALKINS')">
+                        🪑 Clientes no Balcão <span class="seg-count" id="rec-cnt-walkins">0</span>
+                    </button>
+                    <button type="button" class="seg-tab" id="rec-tab-deliveries" onclick="switchReceptionTab('DELIVERIES')">
+                        📦 Protocolo de Recebimentos <span class="seg-count" id="rec-cnt-deliveries">0</span>
+                    </button>
+                    <button type="button" class="seg-tab" id="rec-tab-contacts" onclick="switchReceptionTab('CONTACTS')">
+                        📒 Contatos Úteis & Emergência
+                    </button>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="btn" onclick="openReceptionModal()">
+                        📞 Registrar Ligação (10s)
+                    </button>
+                    <button type="button" class="btn" onclick="exportReceptionSecurityExcel()" title="Baixar planilha completa de segurança para o computador">
+                        📥 Baixar Excel de Segurança
+                    </button>
+                </div>
+            </div>
+
+            <!-- ABA RECEPÇÃO 1: CLIENTES AGUARDANDO NO BALCÃO (SUBSTITUI O BLOCO DE NOTAS DA ROSELI) -->
+            <div id="rec-view-walkins">
+                <div class="rec-intake-card">
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #e2e8f0; margin-bottom: 10px;">
+                        🪑 Registrar Chegada Presencial no Balcão (Peças, Manutenção ou Retirada de Máquina Nova)
+                    </div>
+                    <div class="form-grid-3">
+                        <div class="field ac-wrap" style="margin-bottom: 8px;">
+                            <label>Cliente / Empresa* <span style="color:#38bdf8;">(Busca ERP)</span></label>
+                            <input type="text" id="wk-client-name" class="input" autocomplete="off" placeholder="Digite nome ou CNPJ..." oninput="searchClientAutocomplete('wk', this.value)">
+                            <div class="ac-dropdown" id="ac-list-wk"></div>
+                            <input type="hidden" id="wk-client-cnpj">
+                        </div>
+                        <div class="field" style="margin-bottom: 8px;">
+                            <label>Quem veio retirar (Motorista / Portador)</label>
+                            <input type="text" id="wk-visitor-name" class="input" placeholder="Nome da pessoa presente no balcão">
+                        </div>
+                        <div class="field" style="margin-bottom: 8px;">
+                            <label>Motivo da Visita*</label>
+                            <select id="wk-purpose" class="input"></select>
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.2fr auto; gap: 10px; align-items: end;">
+                        <div class="field" style="margin: 0;">
+                            <label>Contrato / Pedido / NF</label>
+                            <input type="text" id="wk-contract" class="input" placeholder="Ex: Ped. 0089310">
+                        </div>
+                        <div class="field" style="margin: 0;">
+                            <label>Máquina ou Peça</label>
+                            <input type="text" id="wk-machine" class="input" placeholder="Ex: Seladora / Kit Teflon">
+                        </div>
+                        <div class="field" style="margin: 0;">
+                            <label>Vendedor da Conta (se precisar destravar)</label>
+                            <select id="wk-seller" class="input"></select>
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="submitWalkinArrival()">Registrar Chegada</button>
+                    </div>
+                </div>
+
+                <div class="table-box">
+                    <table class="clean-table">
+                        <thead>
+                            <tr>
+                                <th>Chegada / Espera</th>
+                                <th>Empresa / Quem está no Balcão</th>
+                                <th>Motivo & Máquina / Contrato</th>
+                                <th>Setor / Vendedor</th>
+                                <th style="text-align: right;">Ações da Recepção</th>
+                            </tr>
+                        </thead>
+                        <tbody id="walkins-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ABA RECEPÇÃO 2: PROTOCOLO DE RECEBIMENTOS (SUBSTITUI O EXCEL MULTI-ABAS DA ROSELI) -->
+            <div id="rec-view-deliveries" style="display: none;">
+                <div class="rec-intake-card">
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #e2e8f0; margin-bottom: 10px;">
+                        📦 Registrar Recebimento (FedEx Importação, Cartório, Cartões RH, Contas Água/Luz, Mercado Livre e Apoio Correios)
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1.1fr 0.9fr 1.5fr 1.1fr auto; gap: 10px; align-items: end;">
+                        <div class="field" style="margin: 0;">
+                            <label>Tipo*</label>
+                            <select id="dlv-category" class="input" onchange="syncRecipientFromDeliveryCat()"></select>
+                        </div>
+                        <div class="field" style="margin: 0;">
+                            <label>Remetente / Origem</label>
+                            <input type="text" id="dlv-sender" class="input" placeholder="Ex: FedEx / Cartório 2º">
+                        </div>
+                        <div class="field" style="margin: 0;">
+                            <label>Descrição rápida*</label>
+                            <input type="text" id="dlv-desc" class="input" placeholder="Ex: Envelope B/L importação / 2 caixas pequenas">
+                        </div>
+                        <div class="field" style="margin: 0;">
+                            <label>Para quem entregar*</label>
+                            <select id="dlv-recipient" class="input"></select>
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="submitDeliveryIntake()">Registrar</button>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 6px; margin-bottom: 10px;">
+                    <button type="button" class="chip active" id="dlv-chip-ALL" onclick="setDeliveryFilter('ALL')">Todos</button>
+                    <button type="button" class="chip" id="dlv-chip-PENDING" onclick="setDeliveryFilter('PENDING')">Aguardando Retirada</button>
+                    <button type="button" class="chip" id="dlv-chip-DELIVERED" onclick="setDeliveryFilter('DELIVERED')">Já Entregues</button>
+                </div>
+
+                <div class="table-box">
+                    <table class="clean-table">
+                        <thead>
+                            <tr>
+                                <th>Recebido em</th>
+                                <th>Tipo</th>
+                                <th>Descrição / Origem</th>
+                                <th>Destinatário Interno</th>
+                                <th>Status de Entrega</th>
+                                <th style="text-align: right;">Baixa</th>
+                            </tr>
+                        </thead>
+                        <tbody id="deliveries-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ABA RECEPÇÃO 3: CONTATOS ÚTEIS & FOLHA DE EMERGÊNCIA (SUBSTITUI O WORD DA ROSELI) -->
+            <div id="rec-view-contacts" style="display: none;">
+                <div class="rec-intake-card">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+                        <span style="font-size: 0.78rem; font-weight: 700; color: #e2e8f0;">
+                            📒 Contatos Úteis da Recepção (Água, Impressoras, Sr. Cidinho, Energia e Apoio)
+                        </span>
+                        <button type="button" class="btn btn-sm" onclick="printEmergencyContactsSheet()">
+                            🖨️ Imprimir Folha de Emergência (Queda de Energia)
+                        </button>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1.3fr 0.9fr 1.5fr auto; gap: 10px; align-items: end;">
+                        <div class="field" style="margin: 0;">
+                            <label>Nome / Serviço*</label>
+                            <input type="text" id="cnt-name" class="input" placeholder="Ex: Sr. Cidinho / Fornecedor de Água">
+                        </div>
+                        <div class="field" style="margin: 0;">
+                            <label>Telefone / WhatsApp*</label>
+                            <input type="text" id="cnt-phone" class="input" placeholder="(14) 99999-0000">
+                        </div>
+                        <div class="field" style="margin: 0;">
+                            <label>Observação rápida</label>
+                            <input type="text" id="cnt-notes" class="input" placeholder="Ex: Galões da copa / Nº cliente CPFL">
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="submitReceptionContact()">Adicionar</button>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 10px;">
+                    <input type="search" id="cnt-search" class="input" style="max-width: 320px;" placeholder="Buscar contato (ex: água, impressora, Cidinho)..." oninput="renderReceptionContacts()">
+                </div>
+
+                <div class="table-box">
+                    <table class="clean-table">
+                        <thead>
+                            <tr>
+                                <th>Contato / Prestador</th>
+                                <th>Telefone / WhatsApp</th>
+                                <th>Observação</th>
+                                <th style="text-align: right;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="contacts-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- MODAL 1: RECEPÇÃO (15 SEGUNDOS — LIMPO E DIRETO) -->
@@ -1145,6 +1393,13 @@
                             🟣 Ausente / Férias
                         </button>
                     </div>
+                </div>
+
+                <div class="field" id="rec-answered-hint-box" style="margin-top: 10px; padding: 8px 11px; border-radius: 7px; background: rgba(16, 185, 129, 0.09); border: 1px solid rgba(16, 185, 129, 0.28); font-size: 0.74rem; color: #d1fae5;">
+                    <div style="margin-bottom: 5px;">✓ <strong>Zero burocracia:</strong> como o vendedor atendeu na hora, o sistema apenas somará <strong>+1 ponto no Placar dele</strong> e não abrirá card pendente.</div>
+                    <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: #cbd5e1; cursor: pointer; margin: 0;">
+                        <input type="checkbox" id="rec-keep-open-chk"> Abrir card na Coluna 1 mesmo assim (se precisar acionar outro setor)
+                    </label>
                 </div>
 
                 <div class="field" id="rec-manual-cover-box" style="display: none; margin-top: 10px;">
@@ -1627,13 +1882,24 @@
             urgencies: [],
             topics: [],
             sellers: [],
+            walkinPurposes: [],
+            deliveryCategories: [],
+            receptionRecipients: [],
             vacationRules: [],
             guestUsers: [],
             summary: {},
+            receptionSummary: {},
+            walkins: [],
+            deliveries: [],
+            myPendingDeliveries: [],
+            contacts: [],
             efficiencyStats: {},
             guideFeedback: [],
             disciplineScorecard: [],
             tickets: [],
+            workspaceMode: 'COMMERCIAL',
+            receptionTab: 'WALKINS',
+            deliveryFilter: 'ALL',
             mainView: 'BOARD',
             quickFilter: 'ALL',
             activeTicketId: null,
@@ -1748,9 +2014,17 @@
                 STATE.urgencies = data.urgencies || [];
                 STATE.topics = data.topics || [];
                 STATE.sellers = data.sellers || [];
+                STATE.walkinPurposes = data.walkinPurposes || [];
+                STATE.deliveryCategories = data.deliveryCategories || [];
+                STATE.receptionRecipients = data.receptionRecipients || [];
                 STATE.vacationRules = data.vacationRules || [];
                 STATE.guestUsers = data.guestUsers || [];
                 STATE.summary = data.summary || {};
+                STATE.receptionSummary = data.receptionSummary || {};
+                STATE.walkins = data.walkins || [];
+                STATE.deliveries = data.deliveries || [];
+                STATE.myPendingDeliveries = data.myPendingDeliveries || [];
+                STATE.contacts = data.contacts || [];
                 STATE.efficiencyStats = data.efficiencyStats || {};
                 STATE.guideFeedback = data.guideFeedback || [];
                 STATE.disciplineScorecard = data.disciplineScorecard || [];
@@ -1758,6 +2032,7 @@
 
                 if (!STATE._personaInitialized && STATE.user && STATE.user.detectedPersona) {
                     STATE.guidePersona = STATE.user.detectedPersona;
+                    STATE.workspaceMode = STATE.user.defaultWorkspaceMode || 'COMMERCIAL';
                     STATE._personaInitialized = true;
                 }
                 if (!localStorage.getItem('tecfag_voz_guide_opened_v1')) {
@@ -1770,8 +2045,13 @@
 
                 const isSuper = !!(STATE.user && STATE.user.isSuperAdmin);
                 const canVac = !!(STATE.user && STATE.user.canManageVacations);
+                const canSeeRec = !!(STATE.user && STATE.user.canSeeReceptionDesk);
                 document.getElementById('menu-opt-access').style.display = isSuper ? 'flex' : 'none';
                 document.getElementById('menu-opt-clear').style.display = isSuper ? 'flex' : 'none';
+
+                const wsSwitcher = document.getElementById('workspace-switcher');
+                wsSwitcher.classList.toggle('visible', canSeeRec);
+                if (!canSeeRec) STATE.workspaceMode = 'COMMERCIAL';
 
                 const vacCnt = (STATE.vacationRules || []).length;
                 const showVacBtn = canVac || vacCnt > 0;
@@ -1781,7 +2061,8 @@
 
                 populateDropdowns();
                 renderToolbarCounts();
-                renderCurrentView();
+                renderMyDeliveriesBanner();
+                applyWorkspaceVisibility();
                 renderLiveGuideContent(false);
             } catch (err) {
                 document.getElementById('app-content').style.display = 'none';
@@ -1801,13 +2082,41 @@
                 const vacTag = vr ? ` (🏖️ Férias ➔ ${vr.covering_seller_name.split(' ')[0]})` : '';
                 return `<option value="${escapeHtml(s.name)}" data-email="${escapeHtml(s.email)}">${escapeHtml(s.name + vacTag)}</option>`;
             }).join('');
-            ['rec-seller', 'new-seller', 'det-seller', 'rec-manual-cover-seller', 'vac-absent-seller', 'vac-covering-seller'].forEach((id) => {
+            ['rec-seller', 'new-seller', 'det-seller', 'rec-manual-cover-seller', 'vac-absent-seller', 'vac-covering-seller', 'wk-seller'].forEach((id) => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 const prev = el.value;
                 el.innerHTML = sellerOpts;
                 if (prev) el.value = prev;
             });
+
+            const wkPurp = document.getElementById('wk-purpose');
+            if (wkPurp) {
+                const prevP = wkPurp.value;
+                wkPurp.innerHTML = (STATE.walkinPurposes || []).map((p) =>
+                    `<option value="${escapeHtml(p.code)}">${escapeHtml(p.label)}</option>`
+                ).join('');
+                if (prevP) wkPurp.value = prevP;
+            }
+
+            const dlvCat = document.getElementById('dlv-category');
+            if (dlvCat) {
+                const prevC = dlvCat.value;
+                dlvCat.innerHTML = (STATE.deliveryCategories || []).map((c) =>
+                    `<option value="${escapeHtml(c.code)}" data-rec="${escapeHtml(c.defaultRecipient)}">${escapeHtml(c.label)}</option>`
+                ).join('');
+                if (prevC) dlvCat.value = prevC;
+            }
+
+            const dlvRec = document.getElementById('dlv-recipient');
+            if (dlvRec) {
+                const prevR = dlvRec.value;
+                dlvRec.innerHTML = (STATE.receptionRecipients || []).map((r) =>
+                    `<option value="${escapeHtml(r.key)}">${escapeHtml(r.label)}</option>`
+                ).join('');
+                if (prevR) dlvRec.value = prevR;
+                else syncRecipientFromDeliveryCat();
+            }
 
             const fs = document.getElementById('filter-seller');
             const prevFs = fs.value || 'ALL';
@@ -1871,10 +2180,62 @@
             document.getElementById('val-transfers').textContent = s.transfer_penalties || 0;
             document.getElementById('val-down').textContent = s.machine_down || 0;
 
+            const rs = STATE.receptionSummary || {};
+            const wCnt = rs.waiting_walkins || 0;
+            const dCnt = rs.pending_deliveries || 0;
+            const recBadge = document.getElementById('ws-rec-badge');
+            if (recBadge) recBadge.textContent = wCnt + dCnt;
+            const elWkCnt = document.getElementById('rec-cnt-walkins');
+            if (elWkCnt) elWkCnt.textContent = wCnt;
+            const elDlvCnt = document.getElementById('rec-cnt-deliveries');
+            if (elDlvCnt) elDlvCnt.textContent = dCnt;
+
             ['ALL', 'CALLBACK', 'TRANSFER', 'MACHINE_DOWN'].forEach((k) => {
                 const el = document.getElementById('chip-' + k);
                 if (el) el.classList.toggle('active', STATE.quickFilter === k);
             });
+        }
+
+        function switchWorkspaceMode(mode) {
+            STATE.workspaceMode = mode === 'RECEPTION' ? 'RECEPTION' : 'COMMERCIAL';
+            applyWorkspaceVisibility();
+        }
+
+        function applyWorkspaceVisibility() {
+            const isRec = STATE.workspaceMode === 'RECEPTION';
+            document.getElementById('commercial-workspace').style.display = isRec ? 'none' : 'block';
+            document.getElementById('reception-workspace').style.display = isRec ? 'block' : 'none';
+            document.getElementById('ws-btn-commercial').classList.toggle('active', !isRec);
+            document.getElementById('ws-btn-reception').classList.toggle('active', isRec);
+            if (isRec) {
+                renderReceptionWorkspace();
+            } else {
+                renderCurrentView();
+            }
+        }
+
+        function renderMyDeliveriesBanner() {
+            const bar = document.getElementById('my-deliveries-banner');
+            const items = STATE.myPendingDeliveries || [];
+            // Se já está vendo o Balcão da Recepção como Admin/Recepção, não precisa repetir banner no topo
+            if (!items.length || STATE.workspaceMode === 'RECEPTION') {
+                bar.style.display = 'none';
+                return;
+            }
+            const first = items[0];
+            bar.style.display = 'block';
+            bar.innerHTML = `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:0.77rem;">
+                    <div>
+                        <strong style="color:#7dd3fc;">📦 Aviso da Recepção:</strong>
+                        Você tem <strong>${items.length} item(ns)</strong> aguardando retirada no balcão —
+                        <em>${escapeHtml(first.description)}</em> ${first.sender_or_carrier ? `(${escapeHtml(first.sender_or_carrier)})` : ''}.
+                    </div>
+                    <button type="button" class="btn btn-sm" onclick="confirmDeliveryPickup(${first.id}, '${escapeHtml((STATE.user && STATE.user.greetingName) || 'Destinatário').replace(/'/g, "\\'")}')">
+                        ✓ Confirmar que já retirei
+                    </button>
+                </div>
+            `;
         }
 
         function switchMainView(view) {
@@ -1925,13 +2286,12 @@
         }
 
         // =========================================================================
-        // QUADRO KANBAN CLEAN
+        // QUADRO KANBAN CLEAN (ENXUTO EM 3 COLUNAS)
         // =========================================================================
         const CLEAN_COL_TITLES = {
-            1: '1. Acolhimento',
-            2: '2. Fila do Setor',
-            3: '3. Em Tratativa',
-            4: '4. Avisar Cliente'
+            1: '1. Acolher / Retornar',
+            2: '2. Com o Setor Interno',
+            3: '3. Pronto ➔ Avisar Cliente'
         };
 
         function renderBoard() {
@@ -1971,7 +2331,7 @@
                 noticeHtml = `<div class="card-notice notice-red">Pediu p/ transferir s/ atender • Retorno pendente</div>`;
             } else if (t.callback_pending) {
                 noticeHtml = `<div class="card-notice notice-amber">Retornar ligação até ${formatDateTime(t.callback_due_at)}</div>`;
-            } else if (t.stage === 4 && t.department_response) {
+            } else if (t.stage >= 3 && t.department_response) {
                 noticeHtml = `<div class="card-notice notice-green">Solução pronta p/ informar ao cliente</div>`;
             }
 
@@ -2235,10 +2595,10 @@
         // AUTOCOMPLETE INSTANTÂNEO NA BASE DE 48.459 CLIENTES DO ERP + MRP
         // =========================================================================
         let _acTimers = {};
-        let _acCacheResults = { rec: [], new: [] };
+        let _acCacheResults = { rec: [], new: [], wk: [] };
 
         function closeAllClientAutocompletes() {
-            ['rec', 'new'].forEach((p) => {
+            ['rec', 'new', 'wk'].forEach((p) => {
                 const el = document.getElementById('ac-list-' + p);
                 if (el) el.classList.remove('open');
             });
@@ -2309,6 +2669,11 @@
             } else if (prefix === 'rec') {
                 STATE.recSuggestedSku = c.suggested_sku || '';
                 STATE.recSuggestedMachine = c.suggested_machine || '';
+            } else if (prefix === 'wk') {
+                const wkMac = document.getElementById('wk-machine');
+                if (wkMac && !wkMac.value && (c.suggested_machine || c.suggested_sku)) {
+                    wkMac.value = c.suggested_machine || c.suggested_sku;
+                }
             }
 
             showToast(`⚡ Cliente selecionado — CNPJ ${c.cnpj || ''} preenchido automaticamente.`);
@@ -2324,6 +2689,8 @@
             document.getElementById('rec-question').value = '';
             document.getElementById('rec-seller').value = '';
             document.getElementById('rec-urgency').value = 'URGENTE';
+            const keepChk = document.getElementById('rec-keep-open-chk');
+            if (keepChk) keepChk.checked = false;
             STATE.recSuggestedSku = '';
             STATE.recSuggestedMachine = '';
             closeAllClientAutocompletes();
@@ -2374,6 +2741,10 @@
             } else {
                 box.style.display = 'none';
             }
+            const ansHint = document.getElementById('rec-answered-hint-box');
+            if (ansHint) {
+                ansHint.style.display = STATE.receptionOutcome === 'SELLER_ANSWERED' ? 'block' : 'none';
+            }
         }
 
         function selectReceptionOutcome(code) {
@@ -2413,18 +2784,23 @@
                         machine_sku: STATE.recSuggestedSku || '',
                         machine_name: STATE.recSuggestedMachine || '',
                         customer_question: document.getElementById('rec-question').value,
+                        keep_open_card: !!(document.getElementById('rec-keep-open-chk') && document.getElementById('rec-keep-open-chk').checked),
                         route_to_department_now: false,
                         actor_label: 'Recepção Tecfag',
                         simulated_role: 'Recepção'
                     })
                 });
                 closeModal('modal-reception');
-                markJustMoved(res.ticket.id);
+                if (!res.ticket.is_resolved) markJustMoved(res.ticket.id);
                 await loadBootstrap();
                 const t = res.ticket;
-                showToast(t.original_seller_name
-                    ? `🏖️ Ligação direcionada automaticamente para cobertura de ${t.seller_name}.`
-                    : `Ligação registrada (${t.ticket_code}).`);
+                if (t.is_resolved) {
+                    showToast(`✓ Ligação atendida por ${t.seller_name}: +1 ponto no Placar de Acolhimento (sem abrir card desnecessário).`);
+                } else if (t.original_seller_name) {
+                    showToast(`🏖️ Ligação direcionada automaticamente para cobertura de ${t.seller_name}.`);
+                } else {
+                    showToast(`Ligação pendente registrada na Coluna 1 (${t.ticket_code}).`);
+                }
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -2652,11 +3028,11 @@
             document.getElementById('det-dept-response').value = t.department_response || '';
             document.getElementById('det-client-informed').value = t.client_informed_note || '';
 
-            // Visibilidade Progressiva Limpa (mostra apenas o que importa na etapa atual!)
+            // Visibilidade Progressiva Limpa nas 3 Etapas!
             const st = Number(t.stage) || 1;
             document.getElementById('box-stage-1-triage').style.display = (st === 1 && !t.is_resolved) ? 'block' : 'none';
             document.getElementById('box-stage-23-dept').style.display = (st >= 2) ? 'block' : 'none';
-            document.getElementById('box-stage-4-close').style.display = (st === 4 || t.is_resolved) ? 'block' : 'none';
+            document.getElementById('box-stage-4-close').style.display = (st >= 3 || t.is_resolved) ? 'block' : 'none';
 
             // Copiloto
             const cop = t.copilot_suggestion || {};
@@ -2701,9 +3077,8 @@
                 advBtn.style.display = 'inline-flex';
                 const advLabels = {
                     1: 'Enviar para o Setor →',
-                    2: 'Assumir no Setor →',
-                    3: 'Entregar Resposta ao Vendedor →',
-                    4: 'Confirmar Cliente Avisado & Concluir'
+                    2: 'Entregar Resposta ao Vendedor →',
+                    3: 'Confirmar Cliente Avisado & Concluir'
                 };
                 advBtn.textContent = advLabels[st] || 'Avançar →';
             }
@@ -2848,9 +3223,9 @@
                 if (moved.is_resolved) {
                     showToast('✓ Cliente avisado e chamado concluído — quadro mantido limpo.');
                 } else if (moved.stage === 2) {
-                    showToast('⚡ Enviado à Fila do Setor com SLA — você não precisa cobrar retorno no WhatsApp.');
-                } else if (moved.stage === 4) {
-                    showToast('✓ Solução entregue ao vendedor para avisar o cliente na ponta.');
+                    showToast('⚡ Enviado ao Setor com SLA — você não precisa cobrar retorno no WhatsApp.');
+                } else if (moved.stage === 3) {
+                    showToast('✓ Solução entregue direto ao vendedor na Coluna 3 para avisar o cliente.');
                 } else {
                     showToast(`Avançado para ${CLEAN_COL_TITLES[moved.stage] || 'próxima etapa'}.`);
                 }
@@ -2984,6 +3359,391 @@
         }
 
         // =========================================================================
+        // BALCÃO DA RECEPÇÃO (CLIENTES AGUARDANDO + PROTOCOLO + CONTATOS + EXCEL)
+        // =========================================================================
+        function switchReceptionTab(tab) {
+            STATE.receptionTab = tab;
+            ['WALKINS', 'DELIVERIES', 'CONTACTS'].forEach((k) => {
+                const btn = document.getElementById('rec-tab-' + k.toLowerCase());
+                const view = document.getElementById('rec-view-' + k.toLowerCase());
+                if (btn) btn.classList.toggle('active', k === tab);
+                if (view) view.style.display = k === tab ? 'block' : 'none';
+            });
+            renderReceptionWorkspace();
+        }
+
+        function renderReceptionWorkspace() {
+            renderWalkinsTable();
+            renderDeliveriesTable();
+            renderReceptionContacts();
+        }
+
+        function computeLiveWaitMinutes(w) {
+            if (w.status === 'COMPLETED') return Number(w.wait_minutes) || 0;
+            const ms = Date.now() - new Date(w.arrived_at).getTime();
+            return Math.max(0, Math.round(ms / 60000));
+        }
+
+        function renderWalkinsTable() {
+            const tbody = document.getElementById('walkins-tbody');
+            if (!tbody) return;
+            const list = STATE.walkins || [];
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--subtle); padding:28px;">Nenhum cliente aguardando no balcão no momento.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map((w) => {
+                const purp = (STATE.walkinPurposes || []).find((p) => p.code === w.visit_purpose) || {};
+                const mins = computeLiveWaitMinutes(w);
+                const isDone = w.status === 'COMPLETED';
+                const isEsc = w.status === 'ESCALATED_SELLER';
+
+                let waitBadge = '';
+                if (isDone) {
+                    waitBadge = `<span class="badge-subtle">✓ Saiu (${mins} min)</span>
+                                 <div style="font-size:0.69rem; color:var(--subtle); margin-top:3px;">${formatDateTime(w.arrived_at)} → ${formatDateTime(w.departed_at)}</div>`;
+                } else {
+                    const cls = mins >= 25 ? 'wait-crit' : (mins >= 15 ? 'wait-warn' : 'wait-ok');
+                    waitBadge = `<span class="wait-pill ${cls}">⏱️ ${mins} min esperando</span>
+                                 <div style="font-size:0.69rem; color:var(--subtle); margin-top:3px;">Chegou às ${formatDateTime(w.arrived_at)}</div>`;
+                }
+
+                const actionsHtml = isDone
+                    ? `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--subtle);" onclick="deleteWalkin(${w.id})" title="Remover">✕</button>`
+                    : `
+                        <div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                            ${isEsc
+                                ? `<button type="button" class="btn btn-sm" style="border-color:#a855f7; color:#e9d5ff;" onclick="switchWorkspaceMode('COMMERCIAL'); ${w.linked_ticket_id ? `openTicketDetail(${w.linked_ticket_id});` : ''}">📣 Vendedor Acionado</button>`
+                                : `<button type="button" class="btn btn-sm" style="border-color:rgba(245,158,11,0.45); color:#fcd34d;" onclick="escalateWalkinToSeller(${w.id})" title="Se travou no Financeiro/Expedição, acione o Vendedor da conta">🚨 Travou → Acionar Vendedor</button>`
+                            }
+                            <button type="button" class="btn btn-sm btn-green" onclick="checkoutWalkin(${w.id})">✓ Atendido / Saiu</button>
+                        </div>
+                    `;
+
+                return `
+                    <tr style="${!isDone && mins >= 15 ? 'background:rgba(245,158,11,0.04);' : ''}">
+                        <td>${waitBadge}</td>
+                        <td>
+                            <div style="font-weight:700; color:#fff;">${escapeHtml(w.client_name)}</div>
+                            <div style="font-size:0.72rem; color:#7dd3fc; margin-top:2px;">
+                                ${w.visitor_person_name ? `Portador no balcão: <strong>${escapeHtml(w.visitor_person_name)}</strong>` : 'Próprio cliente'}
+                                ${w.client_cnpj ? ` • <span style="color:var(--subtle);">${escapeHtml(w.client_cnpj)}</span>` : ''}
+                            </div>
+                        </td>
+                        <td>
+                            <div style="font-weight:600; color:#e2e8f0;">${escapeHtml(stripLeadingEmoji(purp.label || w.visit_purpose))}</div>
+                            <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">
+                                ${escapeHtml([w.contract_or_order, w.machine_desc, w.notes].filter(Boolean).join(' • ') || '-')}
+                            </div>
+                        </td>
+                        <td style="font-size:0.75rem;">
+                            <div>${escapeHtml(w.assigned_area || purp.defaultArea || '-')}</div>
+                            ${w.seller_name ? `<div style="font-size:0.71rem; color:var(--subtle); margin-top:2px;">Vendedor: ${escapeHtml(w.seller_name)}</div>` : ''}
+                        </td>
+                        <td style="text-align:right;">${actionsHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function submitWalkinArrival() {
+            const client_name = document.getElementById('wk-client-name').value.trim();
+            if (!client_name) return showToast('Informe o nome da Empresa / Cliente que chegou.', true);
+            try {
+                await apiFetch('/api/customer-voice-test/reception/walkins', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        client_name,
+                        client_cnpj: document.getElementById('wk-client-cnpj').value,
+                        visitor_person_name: document.getElementById('wk-visitor-name').value,
+                        visit_purpose: document.getElementById('wk-purpose').value,
+                        contract_or_order: document.getElementById('wk-contract').value,
+                        machine_desc: document.getElementById('wk-machine').value,
+                        seller_name: document.getElementById('wk-seller').value
+                    })
+                });
+                ['wk-client-name', 'wk-client-cnpj', 'wk-visitor-name', 'wk-contract', 'wk-machine', 'wk-seller'].forEach((id) => {
+                    document.getElementById(id).value = '';
+                });
+                await loadBootstrap();
+                showToast('🪑 Chegada registrada com cronômetro de espera ativo.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function escalateWalkinToSeller(id) {
+            const w = (STATE.walkins || []).find((x) => x.id === id);
+            if (!w) return;
+            let seller = w.seller_name;
+            if (!seller) {
+                const typed = prompt('Qual Vendedor é responsável por este cliente? (Ex: Beatriz Ribeiro, Victor Goes, Adriano Ordonho)', 'Vinicius Vidotti (Gerente Comercial)');
+                if (!typed) return;
+                const found = STATE.sellers.find((s) => s.name.toLowerCase().includes(typed.trim().toLowerCase()));
+                seller = found ? found.name : typed.trim();
+            }
+            const reason = prompt(
+                `Acionar ${seller} com urgência no "Voz do Cliente". Qual o motivo da demora/trava?`,
+                w.notes || 'Cliente aguardando presencialmente na Recepção — verificar liberação financeira / expedição.'
+            );
+            if (!reason) return;
+
+            try {
+                const res = await apiFetch(`/api/customer-voice-test/reception/walkins/${id}/escalate-seller`, {
+                    method: 'POST',
+                    body: JSON.stringify({ seller_name: seller, reason })
+                });
+                await loadBootstrap();
+                showToast(`🚨 Alerta urgente criado na Coluna 1 para ${res.ticket.seller_name} destravar o cliente!`);
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function checkoutWalkin(id) {
+            try {
+                const res = await apiFetch(`/api/customer-voice-test/reception/walkins/${id}/checkout`, { method: 'POST' });
+                await loadBootstrap();
+                showToast(`✓ Saída registrada! Tempo total no balcão: ${res.wait_minutes} min.`);
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function deleteWalkin(id) {
+            try {
+                await apiFetch(`/api/customer-voice-test/reception/walkins/${id}`, { method: 'DELETE' });
+                await loadBootstrap();
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        function syncRecipientFromDeliveryCat() {
+            const catEl = document.getElementById('dlv-category');
+            const recEl = document.getElementById('dlv-recipient');
+            if (!catEl || !recEl) return;
+            const opt = catEl.options[catEl.selectedIndex];
+            const defKey = opt ? opt.getAttribute('data-rec') : '';
+            if (defKey) recEl.value = defKey;
+        }
+
+        function setDeliveryFilter(flt) {
+            STATE.deliveryFilter = flt;
+            ['ALL', 'PENDING', 'DELIVERED'].forEach((k) => {
+                const el = document.getElementById('dlv-chip-' + k);
+                if (el) el.classList.toggle('active', k === flt);
+            });
+            renderDeliveriesTable();
+        }
+
+        function renderDeliveriesTable() {
+            const tbody = document.getElementById('deliveries-tbody');
+            if (!tbody) return;
+            const list = (STATE.deliveries || []).filter((d) => {
+                if (STATE.deliveryFilter === 'PENDING') return d.status === 'PENDING_PICKUP';
+                if (STATE.deliveryFilter === 'DELIVERED') return d.status === 'DELIVERED';
+                return true;
+            });
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--subtle); padding:28px;">Nenhum recebimento neste filtro.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map((d) => {
+                const cat = (STATE.deliveryCategories || []).find((c) => c.code === d.category) || {};
+                const isDone = d.status === 'DELIVERED';
+                return `
+                    <tr>
+                        <td style="font-size:0.74rem; color:var(--muted); white-space:nowrap;">${formatDateTime(d.received_at)}</td>
+                        <td style="font-weight:600; color:#fff; font-size:0.76rem;">${escapeHtml(cat.label || d.category)}</td>
+                        <td>
+                            <div style="color:#e2e8f0; font-weight:600;">${escapeHtml(d.description)}</div>
+                            ${d.sender_or_carrier ? `<div style="font-size:0.71rem; color:var(--subtle);">${escapeHtml(d.sender_or_carrier)}</div>` : ''}
+                        </td>
+                        <td style="font-size:0.75rem; color:#7dd3fc;">${escapeHtml(d.recipient_label || d.recipient_key)}</td>
+                        <td style="font-size:0.74rem;">
+                            ${isDone
+                                ? `<span style="color:#6ee7b7;">✓ Entregue p/ ${escapeHtml(d.picked_up_by)}</span><div style="font-size:0.69rem; color:var(--subtle);">${formatDateTime(d.delivered_at)}</div>`
+                                : `<span style="color:#fcd34d; font-weight:600;">⏳ Aguardando retirada</span>`
+                            }
+                        </td>
+                        <td style="text-align:right; white-space:nowrap;">
+                            ${isDone
+                                ? `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--subtle);" onclick="deleteDeliveryItem(${d.id})">✕</button>`
+                                : `<button type="button" class="btn btn-sm btn-green" onclick="promptDeliveryPickup(${d.id}, '${escapeHtml((d.recipient_label || '').split('(')[0].trim()).replace(/'/g, "\\'")}')">✓ Entregar</button>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function submitDeliveryIntake() {
+            const description = document.getElementById('dlv-desc').value.trim();
+            if (!description) return showToast('Descreva o envelope ou volume recebido.', true);
+            try {
+                await apiFetch('/api/customer-voice-test/reception/deliveries', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        category: document.getElementById('dlv-category').value,
+                        sender_or_carrier: document.getElementById('dlv-sender').value,
+                        description,
+                        recipient_key: document.getElementById('dlv-recipient').value
+                    })
+                });
+                document.getElementById('dlv-sender').value = '';
+                document.getElementById('dlv-desc').value = '';
+                await loadBootstrap();
+                showToast('📦 Recebimento protocolado! O destinatário já recebeu o aviso na tela.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        function promptDeliveryPickup(id, suggestedPerson) {
+            const who = prompt('Quem retirou este item no balcão da Recepção?', suggestedPerson || '');
+            if (!who) return;
+            confirmDeliveryPickup(id, who);
+        }
+
+        async function confirmDeliveryPickup(id, who) {
+            try {
+                await apiFetch(`/api/customer-voice-test/reception/deliveries/${id}/pickup`, {
+                    method: 'POST',
+                    body: JSON.stringify({ picked_up_by: who })
+                });
+                await loadBootstrap();
+                showToast(`✓ Baixa registrada para ${who}.`);
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function deleteDeliveryItem(id) {
+            try {
+                await apiFetch(`/api/customer-voice-test/reception/deliveries/${id}`, { method: 'DELETE' });
+                await loadBootstrap();
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        function renderReceptionContacts() {
+            const tbody = document.getElementById('contacts-tbody');
+            if (!tbody) return;
+            const q = String((document.getElementById('cnt-search') && document.getElementById('cnt-search').value) || '').trim().toUpperCase();
+            const list = (STATE.contacts || []).filter((c) => {
+                if (!q) return true;
+                return `${c.name} ${c.phone} ${c.notes}`.toUpperCase().includes(q);
+            });
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--subtle); padding:24px;">Nenhum contato encontrado.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = list.map((c) => `
+                <tr>
+                    <td style="font-weight:700; color:#fff;">${escapeHtml(c.name)}</td>
+                    <td style="font-family:monospace; font-size:0.8rem; color:#7dd3fc; font-weight:700;">${escapeHtml(c.phone)}</td>
+                    <td style="font-size:0.75rem; color:var(--muted);">${escapeHtml(c.notes || '-')}</td>
+                    <td style="text-align:right;">
+                        <button type="button" class="btn btn-sm btn-ghost" style="color:var(--subtle);" onclick="deleteReceptionContact(${c.id})" title="Remover">✕</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function submitReceptionContact() {
+            const name = document.getElementById('cnt-name').value.trim();
+            const phone = document.getElementById('cnt-phone').value.trim();
+            const notes = document.getElementById('cnt-notes').value.trim();
+            if (!name || !phone) return showToast('Preencha Nome e Telefone do contato.', true);
+            try {
+                await apiFetch('/api/customer-voice-test/reception/contacts', {
+                    method: 'POST',
+                    body: JSON.stringify({ name, phone, notes })
+                });
+                ['cnt-name', 'cnt-phone', 'cnt-notes'].forEach((id) => { document.getElementById(id).value = ''; });
+                await loadBootstrap();
+                showToast('📒 Contato salvo na lista da Recepção.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function deleteReceptionContact(id) {
+            if (!confirm('Remover este contato da lista?')) return;
+            try {
+                await apiFetch(`/api/customer-voice-test/reception/contacts/${id}`, { method: 'DELETE' });
+                await loadBootstrap();
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        function exportReceptionSecurityExcel() {
+            const lines = [];
+            lines.push('=== 1. CLIENTES ATENDIDOS NO BALCAO PRESENCIAL ===');
+            lines.push('Chegada;Saida;Espera_Min;Empresa;CNPJ;Portador_Motorista;Motivo;Contrato_Pedido;Maquina_Peca;Vendedor;Status');
+            (STATE.walkins || []).forEach((w) => {
+                lines.push([
+                    w.arrived_at, w.departed_at, computeLiveWaitMinutes(w), w.client_name, w.client_cnpj,
+                    w.visitor_person_name, w.visit_purpose, w.contract_or_order, w.machine_desc, w.seller_name, w.status
+                ].map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(';'));
+            });
+
+            lines.push('');
+            lines.push('=== 2. PROTOCOLO DE RECEBIMENTOS (FEDEX / CARTORIO / CORREIOS / CONTAS) ===');
+            lines.push('Recebido_Em;Categoria;Remetente;Descricao;Destinatario;Status;Retirado_Por;Entregue_Em');
+            (STATE.deliveries || []).forEach((d) => {
+                lines.push([
+                    d.received_at, d.category, d.sender_or_carrier, d.description, d.recipient_label,
+                    d.status, d.picked_up_by, d.delivered_at
+                ].map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(';'));
+            });
+
+            lines.push('');
+            lines.push('=== 3. CONTATOS UTEIS & EMERGENCIA DA RECEPCAO ===');
+            lines.push('Nome_Servico;Telefone;Observacao');
+            (STATE.contacts || []).forEach((c) => {
+                lines.push([c.name, c.phone, c.notes].map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(';'));
+            });
+
+            const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `backup_seguranca_recepcao_tecfag_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            showToast('📥 Planilha de segurança baixada no computador!');
+        }
+
+        function printEmergencyContactsSheet() {
+            const rows = (STATE.contacts || []).map((c) => `
+                <tr>
+                    <td style="padding:8px 10px; border:1px solid #cbd5e1; font-weight:700;">${escapeHtml(c.name)}</td>
+                    <td style="padding:8px 10px; border:1px solid #cbd5e1; font-family:monospace; font-weight:700; font-size:11pt;">${escapeHtml(c.phone)}</td>
+                    <td style="padding:8px 10px; border:1px solid #cbd5e1; color:#334155;">${escapeHtml(c.notes || '-')}</td>
+                </tr>
+            `).join('');
+            const w = window.open('', '_blank');
+            if (!w) return showToast('Permita pop-ups para imprimir a folha.', true);
+            w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Contatos de Emergência — Recepção Tecfag</title>
+                <style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#0f172a;}table{width:100%;border-collapse:collapse;margin-top:14px;font-size:10pt;}th{background:#f1f5f9;text-align:left;padding:8px 10px;border:1px solid #cbd5e1;}</style>
+                </head><body>
+                <h2 style="margin:0 0 4px;">Grupo Tecfag — Lista Rápida de Contatos & Emergência (Recepção)</h2>
+                <div style="font-size:9.5pt;color:#64748b;">Folha de segurança p/ consulta rápida em caso de queda de energia ou internet • Emitida em ${new Date().toLocaleDateString('pt-BR')}</div>
+                <table><thead><tr><th>Contato / Prestador</th><th>Telefone / WhatsApp</th><th>Observação</th></tr></thead><tbody>${rows}</tbody></table>
+                <script>window.onload=function(){window.print();};<\/script></body></html>`);
+            w.document.close();
+        }
+
+        // Atualiza cronômetros de espera do balcão localmente a cada 30s (gasto ZERO de internet/banda!)
+        setInterval(() => {
+            if (STATE.workspaceMode === 'RECEPTION' && STATE.receptionTab === 'WALKINS') {
+                renderWalkinsTable();
+            }
+        }, 30000);
+
+        // =========================================================================
         // GUIA VIVO ANTI-RESISTÊNCIA (VISÃO POR CARGO + ÁUDIO 40s + TOUR NA TELA)
         // =========================================================================
         const GUIDE_PERSONAS = {
@@ -2992,88 +3752,87 @@
                 audio: '/sou-sua-voz/audio/guia_vendedor.mp3',
                 durationLabel: '0:42',
                 before: 'Atender cliente no escuro sem saber prazo de máquina/peça, ou virar "garoto de recados" cobrando 3 setores no WhatsApp.',
-                now: 'Raio-X do MRP em 3s + argumento pronto. Você envia ao setor em 30s com SLA gravado e volta tranquilo a vender.',
+                now: 'Quadro enxuto de 3 etapas (ligação atendida na hora nem abre card à toa!) + Raio-X em 3s e WhatsApp pronto.',
                 stepsTitle: 'Seus únicos 3 cliques como Vendedor:',
                 steps: [
-                    'Clique em "＋ Nova Solicitação" (ou abra o card da Recepção na Coluna 1) e consulte a aba interna "Raio-X no MRP" sem expor fornecedor.',
-                    'Clique em "Enviar para o Setor →": a responsabilidade do prazo passa ao departamento interno.',
-                    'Quando o card voltar verde na Coluna 4, copie o WhatsApp já preenchido, avise o cliente e conclua.'
+                    'Se o cliente pedir algo que depende de outro setor, clique em "＋ Nova Solicitação" (ou abra o retorno pendente na Coluna 1).',
+                    'Envie para a Coluna 2 (Com o Setor Interno): a bola e o SLA ficam com o departamento.',
+                    'Quando voltar verde na Coluna 3, copie o WhatsApp já com a resposta pronta, avise o cliente e conclua.'
                 ],
                 tour: [
                     {
                         selector: '#btn-open-new-ticket',
                         title: '1. Fim de atender cliente no escuro (30s)',
-                        desc: 'Por aqui você registra qualquer pedido de peça, prazo, boleto ou suporte para o setor certo — e dentro do card o Raio-X já puxa a posição real do MRP.'
+                        desc: 'Registre aqui apenas quando precisar que outro setor resolva algo — e dentro do card o Raio-X já puxa a posição real do MRP.'
                     },
                     {
                         selector: '#kanban-col-2',
-                        title: '2. Seu escudo contra virar "garoto de recado"',
-                        desc: 'Depois que você envia para a Fila do Setor, a bola e o SLA ficam registrados com o departamento. Você não precisa ficar cobrando ninguém no WhatsApp.'
+                        title: '2. Etapa única no Setor Interno',
+                        desc: 'Sem etapas dobradas: o departamento já recebe aqui com SLA e devolve a solução pronta em 1 único passo.'
                     },
                     {
-                        selector: '#kanban-col-4',
+                        selector: '#kanban-col-3',
                         title: '3. Fechamento com moral na ponta',
-                        desc: 'O setor não encerra sem você: o card volta verde aqui já com a mensagem de WhatsApp pronta com a solução para você avisar seu cliente.'
+                        desc: 'O card volta verde na Coluna 3 já com a mensagem de WhatsApp montada para você avisar seu cliente e encerrar.'
                     }
                 ]
             },
             RECEPCAO: {
-                label: 'Portaria & Recepção',
+                label: 'Balcão da Recepção (Roseli & Equipe)',
                 audio: '/sou-sua-voz/audio/guia_recepcao.mp3',
                 durationLabel: '0:33',
-                before: 'Desgaste no ramal quando o vendedor não atendia ou pedia para jogar o cliente direto para outro departamento.',
-                now: 'Registro limpo em 15 segundos: você anota quem ligou e o desfecho do ramal, e o próprio sistema cobra o retorno do vendedor.',
-                stepsTitle: 'Seus únicos 3 cliques na Recepção (15s):',
+                before: 'Três arquivos soltos (Bloco de Notas p/ clientes esperando, Excel de várias abas p/ entregas e Word de contatos) + desgaste no ramal.',
+                now: 'Tudo num Balcão único: cronômetro de espera presencial, protocolo de FedEx/Cartório/Correios, contatos e Excel de segurança em 1 clique.',
+                stepsTitle: 'Suas 3 ferramentas no Balcão da Recepção:',
                 steps: [
-                    'Cliente ligou atrás do vendedor? Clique em "📞 Ligação na Recepção" no topo.',
-                    'Digite Cliente, Telefone, Vendedor procurado e o assunto em 1 linha.',
-                    'Marque se o vendedor atendeu, estava ocupado ou pediu para transferir — pronto, o sistema cuida do resto!'
+                    'Clientes no Balcão: registre quem chegou p/ buscar peça/máquina com cronômetro automático (e botão "Acionar Vendedor" se travar no Financeiro).',
+                    'Protocolo de Recebimentos: lance FedEx (Jhenifer), Cartório, Mercado Livre, Correios e Contas com baixa de quem retirou.',
+                    'Ligações (10s) e Contatos: se o vendedor atendeu, só pontua e encerra (sem burocracia!) — e baixe seu Excel de Segurança quando quiser.'
                 ],
                 tour: [
                     {
-                        selector: '#btn-open-reception',
-                        title: '1. Portaria rápida em 15 segundos',
-                        desc: 'Quando o cliente ligar procurando o vendedor, clique aqui para abrir a ficha curta de ligação.'
+                        selector: '#rec-tab-walkins',
+                        title: '1. Fim do Bloco de Notas: Clientes no Balcão',
+                        desc: 'Controla chegada, portador/motorista, contrato e tempo de espera ao vivo — com botão de 1 clique p/ acionar o Vendedor se travar.'
                     },
                     {
-                        selector: '#chip-TRANSFER',
-                        title: '2. Zero desgaste no ramal para você',
-                        desc: 'Você apenas marca o que aconteceu no ramal (atendeu, ocupado ou pediu p/ transferir). Não precisa discutir nem cobrar retorno.'
+                        selector: '#rec-tab-deliveries',
+                        title: '2. Fim do Excel Multi-Abas: Protocolo',
+                        desc: 'FedEx da Jhenifer, Cartório, Cartões RH, Contas e apoio Correios/Mercado Livre, avisando o destinatário automaticamente.'
                     },
                     {
-                        selector: '#kanban-col-1',
-                        title: '3. Retorno garantido ao cliente',
-                        desc: 'O chamado nasce automaticamente na Coluna 1 vinculado ao vendedor, garantindo que nenhum cliente da Tecfag fique sem retorno.'
+                        selector: '#rec-tab-contacts',
+                        title: '3. Contatos Úteis + Excel e Folha de Emergência',
+                        desc: 'Lista rápida (Sr. Cidinho, Água, Impressoras, CPFL) com impressão p/ queda de energia e botão Baixar Excel de Segurança.'
                     }
                 ]
             },
             SETOR: {
-                label: 'Departamento Interno (Peças / Fin. / Assist. / Estoque)',
+                label: 'Departamento Interno (Peças / Fin. / Assist. / Doca / Comex)',
                 audio: '/sou-sua-voz/audio/guia_setor.mp3',
                 durationLabel: '0:38',
-                before: 'Interrupções o dia todo por WhatsApp, corredor e telefone pedindo a mesma informação sem dados completos do cliente.',
-                now: 'Fila única organizada com cliente, máquina e urgência claros. Você responde 1 única vez com data/hora provada.',
-                stepsTitle: 'Seus únicos 3 cliques no Departamento:',
+                before: 'Cobranças picadas o dia todo no WhatsApp e duas colunas diferentes para ter que avançar o mesmo chamado.',
+                now: 'Etapa única na Coluna 2! Você abre, responde/anexa 1 única vez e já devolve pronto — além de receber aviso se chegar envelope na Recepção.',
+                stepsTitle: 'Seus únicos 2 cliques no Departamento:',
                 steps: [
-                    'Selecione seu departamento em "Todos os setores" para ver apenas a sua fila na Coluna 2.',
-                    'Abra o card, consulte no Next/MRP, escreva a solução (e anexe boleto, NF ou foto se precisar).',
-                    'Clique em "Entregar Resposta ao Vendedor →": sua entrega fica provada e quem fala com o cliente é o vendedor!'
+                    'Filtre seu setor em "Todos os setores" e abra o card na Coluna 2 (Com o Setor Interno).',
+                    'Escreva a solução (anexe boleto/NF/foto se precisar) e clique em "Entregar Resposta ao Vendedor →" — pronto, papel cumprido!'
                 ],
                 tour: [
                     {
                         selector: '#filter-dept',
-                        title: '1. Chega de cobrança picada no WhatsApp',
-                        desc: 'Filtre aqui o seu setor (Peças, Financeiro, Assistência, Logística, Projetos ou Back Office) para ver só o que é da sua área.'
+                        title: '1. Fila limpa por Departamento',
+                        desc: 'Filtre Peças, Financeiro, Assistência, Expedição/Doca, Projetos, Back Office ou Comex para ver só o que é da sua área.'
+                    },
+                    {
+                        selector: '#kanban-col-2',
+                        title: '2. Resolução em 1 único passo (sem clique dobrado)',
+                        desc: 'Eliminamos a coluna intermediária: você abre aqui na Coluna 2, responde/anexa uma vez e já devolve.'
                     },
                     {
                         selector: '#kanban-col-3',
-                        title: '2. Resposta única e documentada',
-                        desc: 'Assuma o card, resolva no Next/MRP e anexe o comprovante ou boleto uma única vez, sem precisar repetir em 3 grupos.'
-                    },
-                    {
-                        selector: '#kanban-col-4',
-                        title: '3. Sua parte cumprida e registrada',
-                        desc: 'Ao entregar a resposta, sua conclusão fica gravada no histórico e o vendedor assume o contato final com o cliente.'
+                        title: '3. Retorno ao cliente fica com o Vendedor',
+                        desc: 'Sua entrega fica gravada com data e hora, e quem fala com o cliente na ponta é o vendedor da conta.'
                     }
                 ]
             },
@@ -3081,29 +3840,29 @@
                 label: 'Diretoria & Gerência Comercial',
                 audio: '/sou-sua-voz/audio/guia_gestao.mp3',
                 durationLabel: '0:37',
-                before: 'Pontos cegos em conversas individuais de WhatsApp/Teams, férias descobertas e clientes sem retorno sem a liderança saber.',
-                now: 'Raio-X gerencial em 10 segundos: desvios de ramal, máquinas paradas, carteira completa de quem saiu de férias e Placar Semanal.',
-                stepsTitle: 'Seus 3 atalhos de Gestão em 10 segundos:',
+                before: 'Pontos cegos em WhatsApp individual, férias descobertas e sem visibilidade de clientes esperando na Recepção.',
+                now: 'Visão dupla num único módulo: Quadro Comercial enxuto de 3 colunas + botão "Balcão da Recepção" no topo para auditar tudo.',
+                stepsTitle: 'Seus 3 atalhos de Gestão:',
                 steps: [
-                    'Clique nos filtros rápidos "Transferiu s/ Atender", "Retorno Pendente" ou "Máquina Parada" para agir nas exceções.',
-                    'Filtre qualquer nome em "Todos os vendedores" para cobrir 100% da carteira em férias ou viagens.',
-                    'Abra a aba "Placar de Acolhimento" para conduzir a reunião comercial com números reais.'
+                    'Alterne no topo entre "📣 Voz do Cliente" (3 colunas comerciais) e "🛎️ Balcão da Recepção" (espera presencial e protocolo).',
+                    'Use o botão "🏖️ Férias" para redirecionar automaticamente todos os cards de quem saiu de férias para o substituto.',
+                    'Acompanhe desvios de ramal e o "Placar de Acolhimento" semanal com zero poluição de ligações já resolvidas.'
                 ],
                 tour: [
                     {
-                        selector: '#status-chips-bar',
-                        title: '1. Gestão por exceção em 5 segundos',
-                        desc: 'Em 1 clique você filtra quem pediu para transferir cliente sem atender, retornos telefônicos pendentes e máquinas paradas.'
+                        selector: '#workspace-switcher',
+                        title: '1. Dois mundos em 1 único módulo (sem poluir vendedores)',
+                        desc: 'Você e o Vinícius alternam aqui entre a Voz do Cliente e o Balcão da Recepção (os vendedores só veem a tela comercial limpa).'
                     },
                     {
-                        selector: '#filter-seller',
-                        title: '2. Cobertura total em férias ou viagens',
-                        desc: 'Selecione qualquer vendedor para enxergar imediatamente todas as demandas abertas dos clientes dele, sem ponto cego.'
+                        selector: '#status-chips-bar',
+                        title: '2. Gestão por exceção em 5 segundos',
+                        desc: 'Ligações atendidas na hora já nascem concluídas — no quadro só fica o que realmente exige retorno ou ação.'
                     },
                     {
                         selector: '#tab-btn-score',
                         title: '3. Placar Semanal de Acolhimento',
-                        desc: 'Tabela executiva pronta para a reunião semanal mostrando ligações atendidas na hora × transferências sem atender por consultor.'
+                        desc: 'Contabiliza automaticamente todos os atendimentos de primeira chamada versus transferências sem atender.'
                     }
                 ]
             }
@@ -3327,11 +4086,12 @@
         function startSpotlightTour() {
             const cfg = GUIDE_PERSONAS[STATE.guidePersona] || GUIDE_PERSONAS.VENDEDOR;
             closeLiveGuideDrawer();
-            if (STATE.mainView !== 'BOARD') {
-                switchMainView('BOARD');
-            }
-            if (STATE.quickFilter !== 'ALL') {
-                setQuickFilter('ALL');
+            if (STATE.guidePersona === 'RECEPCAO' && STATE.user && STATE.user.canSeeReceptionDesk) {
+                switchWorkspaceMode('RECEPTION');
+            } else {
+                switchWorkspaceMode('COMMERCIAL');
+                if (STATE.mainView !== 'BOARD') switchMainView('BOARD');
+                if (STATE.quickFilter !== 'ALL') setQuickFilter('ALL');
             }
             STATE.tourSteps = cfg.tour || [];
             STATE.tourIndex = 0;
