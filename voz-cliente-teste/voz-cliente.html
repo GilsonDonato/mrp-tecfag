@@ -903,6 +903,9 @@
             <button type="button" class="btn btn-guide-trigger" id="btn-open-live-guide" onclick="openLiveGuideDrawer()">
                 <span>✨</span> Como funciona <span class="guide-new-dot" id="guide-new-dot" style="display: none;"></span>
             </button>
+            <button type="button" class="btn" id="btn-open-vacations" style="display: none;" onclick="openVacationsModal()" title="Configurar Férias e Cobertura de Carteira">
+                <span>🏖️</span> <span id="btn-vacations-label">Férias</span>
+            </button>
             <button type="button" class="btn" id="btn-free-raiox" onclick="toggleFreeRaioX()">
                 <span>🔎</span> Consultar MRP
             </button>
@@ -920,6 +923,9 @@
                 <div class="menu-dropdown" id="options-menu">
                     <button type="button" class="menu-item" onclick="closeOptionsMenu(); openLiveGuideDrawer();">
                         <span>Guia Vivo (Áudio + Tour)</span><span>✨</span>
+                    </button>
+                    <button type="button" class="menu-item" id="menu-opt-vacations" style="display: none;" onclick="closeOptionsMenu(); openVacationsModal();">
+                        <span>Férias & Cobertura</span><span>🏖️</span>
                     </button>
                     <a href="/sou-sua-voz/guia.pdf" target="_blank" class="menu-item" onclick="closeOptionsMenu();">
                         <span>Guia de Uso (PDF)</span><span>📄</span>
@@ -1097,9 +1103,11 @@
                     </div>
                     <div class="field">
                         <label>Vendedor Procurado*</label>
-                        <select id="rec-seller" class="input"></select>
+                        <select id="rec-seller" class="input" onchange="onReceptionSellerChanged()"></select>
                     </div>
                 </div>
+
+                <div id="rec-vacation-banner" style="display: none; margin: -4px 0 12px; padding: 9px 12px; border-radius: 7px; background: rgba(168, 85, 247, 0.14); border: 1px solid rgba(168, 85, 247, 0.42); color: #e9d5ff; font-size: 0.76rem; line-height: 1.45;"></div>
 
                 <div class="form-grid-3">
                     <div class="field">
@@ -1137,6 +1145,11 @@
                             🟣 Ausente / Férias
                         </button>
                     </div>
+                </div>
+
+                <div class="field" id="rec-manual-cover-box" style="display: none; margin-top: 10px;">
+                    <label style="color: #d8b4fe;">Ausência pontual: redirecionar este card para quem vai cobrir*</label>
+                    <select id="rec-manual-cover-seller" class="input"></select>
                 </div>
             </div>
             <div class="modal-foot">
@@ -1176,9 +1189,10 @@
                     </div>
                     <div class="field">
                         <label>Vendedor Responsável*</label>
-                        <select id="new-seller" class="input"></select>
+                        <select id="new-seller" class="input" onchange="onNewTicketSellerChanged()"></select>
                     </div>
                 </div>
+                <div id="new-vacation-banner" style="display: none; margin: -4px 0 12px; padding: 8px 12px; border-radius: 7px; background: rgba(168, 85, 247, 0.14); border: 1px solid rgba(168, 85, 247, 0.42); color: #e9d5ff; font-size: 0.75rem;"></div>
 
                 <div class="form-grid-3">
                     <div class="field">
@@ -1436,6 +1450,51 @@
         </div>
     </div>
 
+    <!-- MODAL 5: FÉRIAS & COBERTURA AUTOMÁTICA DE CARTEIRA (GILSON & VINÍCIUS) -->
+    <div class="modal-backdrop" id="modal-vacations">
+        <div class="modal modal-sm">
+            <div class="modal-head">
+                <div>
+                    <h3 style="font-size: 0.96rem; font-weight: 700;">🏖️ Férias & Cobertura de Carteira</h3>
+                    <div style="font-size: 0.74rem; color: var(--muted); margin-top: 2px;">Todos os cards abertos e novas ligações do vendedor em férias vão automaticamente para o substituto escolhido.</div>
+                </div>
+                <button class="btn btn-sm btn-ghost" onclick="closeModal('modal-vacations')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div id="vac-admin-form-wrap">
+                    <div class="form-grid-2">
+                        <div class="field">
+                            <label>Vendedor em Férias / Ausente*</label>
+                            <select id="vac-absent-seller" class="input"></select>
+                        </div>
+                        <div class="field">
+                            <label>Redirecionar todos os cards para*</label>
+                            <select id="vac-covering-seller" class="input"></select>
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: flex-end; gap: 10px; margin-bottom: 14px;">
+                        <div class="field" style="flex: 1; margin: 0;">
+                            <label>Retorno previsto (opcional — encerra sozinho após a data)</label>
+                            <input type="date" id="vac-until-date" class="input">
+                        </div>
+                        <button type="button" class="btn btn-primary" onclick="saveVacationRule()">Ativar Cobertura</button>
+                    </div>
+                </div>
+
+                <div style="border-top: 1px solid var(--border); padding-top: 12px;">
+                    <div style="font-size: 0.74rem; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-bottom: 8px;">
+                        Coberturas de Férias Ativas Agora
+                    </div>
+                    <div id="vac-active-list"></div>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <div></div>
+                <button class="btn btn-ghost" onclick="closeModal('modal-vacations')">Fechar</button>
+            </div>
+        </div>
+    </div>
+
     <div class="toast" id="toast"></div>
 
     <!-- GAVETA DO GUIA VIVO ANTI-RESISTÊNCIA -->
@@ -1568,6 +1627,7 @@
             urgencies: [],
             topics: [],
             sellers: [],
+            vacationRules: [],
             guestUsers: [],
             summary: {},
             efficiencyStats: {},
@@ -1688,6 +1748,7 @@
                 STATE.urgencies = data.urgencies || [];
                 STATE.topics = data.topics || [];
                 STATE.sellers = data.sellers || [];
+                STATE.vacationRules = data.vacationRules || [];
                 STATE.guestUsers = data.guestUsers || [];
                 STATE.summary = data.summary || {};
                 STATE.efficiencyStats = data.efficiencyStats || {};
@@ -1708,8 +1769,15 @@
                 document.getElementById('app-content').style.display = 'block';
 
                 const isSuper = !!(STATE.user && STATE.user.isSuperAdmin);
+                const canVac = !!(STATE.user && STATE.user.canManageVacations);
                 document.getElementById('menu-opt-access').style.display = isSuper ? 'flex' : 'none';
                 document.getElementById('menu-opt-clear').style.display = isSuper ? 'flex' : 'none';
+
+                const vacCnt = (STATE.vacationRules || []).length;
+                const showVacBtn = canVac || vacCnt > 0;
+                document.getElementById('btn-open-vacations').style.display = showVacBtn ? 'inline-flex' : 'none';
+                document.getElementById('menu-opt-vacations').style.display = showVacBtn ? 'flex' : 'none';
+                document.getElementById('btn-vacations-label').textContent = vacCnt > 0 ? `Férias (${vacCnt})` : 'Férias';
 
                 populateDropdowns();
                 renderToolbarCounts();
@@ -1722,12 +1790,20 @@
             }
         }
 
+        function getActiveVacationForSeller(sellerName) {
+            if (!sellerName) return null;
+            return (STATE.vacationRules || []).find((r) => r.absent_seller_name === sellerName) || null;
+        }
+
         function populateDropdowns() {
-            const sellerOpts = `<option value="">Selecione...</option>` + STATE.sellers.map((s) =>
-                `<option value="${escapeHtml(s.name)}" data-email="${escapeHtml(s.email)}">${escapeHtml(s.name)}</option>`
-            ).join('');
-            ['rec-seller', 'new-seller', 'det-seller'].forEach((id) => {
+            const sellerOpts = `<option value="">Selecione...</option>` + STATE.sellers.map((s) => {
+                const vr = getActiveVacationForSeller(s.name);
+                const vacTag = vr ? ` (🏖️ Férias ➔ ${vr.covering_seller_name.split(' ')[0]})` : '';
+                return `<option value="${escapeHtml(s.name)}" data-email="${escapeHtml(s.email)}">${escapeHtml(s.name + vacTag)}</option>`;
+            }).join('');
+            ['rec-seller', 'new-seller', 'det-seller', 'rec-manual-cover-seller', 'vac-absent-seller', 'vac-covering-seller'].forEach((id) => {
                 const el = document.getElementById(id);
+                if (!el) return;
                 const prev = el.value;
                 el.innerHTML = sellerOpts;
                 if (prev) el.value = prev;
@@ -1736,7 +1812,11 @@
             const fs = document.getElementById('filter-seller');
             const prevFs = fs.value || 'ALL';
             fs.innerHTML = `<option value="ALL">Todos os vendedores</option>` +
-                STATE.sellers.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join('');
+                STATE.sellers.map((s) => {
+                    const vr = getActiveVacationForSeller(s.name);
+                    const vacTag = vr ? ` (🏖️ Férias ➔ ${vr.covering_seller_name.split(' ')[0]})` : '';
+                    return `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name + vacTag)}</option>`;
+                }).join('');
             fs.value = prevFs;
 
             const deptOpts = STATE.departments.map((d) =>
@@ -1830,7 +1910,7 @@
             return STATE.tickets.filter((t) => {
                 if (wantResolved ? !t.is_resolved : !!t.is_resolved) return false;
                 if (deptF !== 'ALL' && t.target_department !== deptF) return false;
-                if (sellerF !== 'ALL' && t.seller_name !== sellerF) return false;
+                if (sellerF !== 'ALL' && t.seller_name !== sellerF && t.original_seller_name !== sellerF) return false;
                 if (!wantResolved) {
                     if (STATE.quickFilter === 'CALLBACK' && !t.callback_pending) return false;
                     if (STATE.quickFilter === 'TRANSFER' && t.call_outcome !== 'SELLER_ASKED_TRANSFER') return false;
@@ -1897,6 +1977,10 @@
 
             const equip = [t.machine_name, t.machine_sku ? `(${t.machine_sku})` : ''].filter(Boolean).join(' ');
             const sellerShort = String(t.seller_name || '').split('(')[0].trim();
+            const origShort = String(t.original_seller_name || '').split('(')[0].trim();
+            const sellerFooterLabel = (origShort && origShort !== sellerShort)
+                ? `🏖️ ${sellerShort} (cobrindo ${origShort.split(' ')[0]})`
+                : sellerShort;
 
             return `
                 <div class="card ${borderCls} ${STATE.justMovedId === t.id ? 'just-moved' : ''}" onclick="openTicketDetail(${t.id})">
@@ -1909,7 +1993,7 @@
                     ${noticeHtml}
                     <div class="card-foot">
                         <span class="tag-dept">${escapeHtml(deptName)}</span>
-                        <span>${escapeHtml(sellerShort)}</span>
+                        <span style="${origShort && origShort !== sellerShort ? 'color:#d8b4fe; font-weight:600;' : ''}">${escapeHtml(sellerFooterLabel)}</span>
                     </div>
                 </div>
             `;
@@ -2213,6 +2297,8 @@
             }
             if (sellerEl && !sellerEl.value && c.suggested_seller) {
                 sellerEl.value = c.suggested_seller;
+                if (prefix === 'rec') onReceptionSellerChanged();
+                if (prefix === 'new') onNewTicketSellerChanged();
             }
 
             if (prefix === 'new') {
@@ -2236,13 +2322,58 @@
             document.getElementById('rec-client-cnpj').value = '';
             document.getElementById('rec-client-phone').value = '';
             document.getElementById('rec-question').value = '';
+            document.getElementById('rec-seller').value = '';
             document.getElementById('rec-urgency').value = 'URGENTE';
             STATE.recSuggestedSku = '';
             STATE.recSuggestedMachine = '';
             closeAllClientAutocompletes();
             syncDeptFromTopic('rec-topic', 'rec-dept');
             selectReceptionOutcome('SELLER_ANSWERED');
+            onReceptionSellerChanged();
             document.getElementById('modal-reception').classList.add('open');
+        }
+
+        function onReceptionSellerChanged() {
+            const sellerName = document.getElementById('rec-seller').value;
+            const vr = getActiveVacationForSeller(sellerName);
+            const banner = document.getElementById('rec-vacation-banner');
+            if (vr) {
+                const untilTxt = vr.until_date ? ` (até ${vr.until_date.split('-').reverse().join('/')})` : '';
+                banner.innerHTML = `<strong>🏖️ ${escapeHtml(sellerName)} está em férias${escapeHtml(untilTxt)}.</strong><br>Passe o ramal diretamente para o substituto: <strong>${escapeHtml(vr.covering_seller_name)}</strong> — este card já irá automaticamente para a fila de <strong>${escapeHtml(vr.covering_seller_name)}</strong>.`;
+                banner.style.display = 'block';
+            } else {
+                banner.style.display = 'none';
+            }
+            updateManualCoverBoxVisibility();
+        }
+
+        function onNewTicketSellerChanged() {
+            const sellerName = document.getElementById('new-seller').value;
+            const vr = getActiveVacationForSeller(sellerName);
+            const banner = document.getElementById('new-vacation-banner');
+            if (vr) {
+                banner.innerHTML = `🏖️ <strong>${escapeHtml(sellerName)}</strong> está em férias — o card entrará automaticamente na fila de cobertura de <strong>${escapeHtml(vr.covering_seller_name)}</strong>.`;
+                banner.style.display = 'block';
+            } else {
+                banner.style.display = 'none';
+            }
+        }
+
+        function updateManualCoverBoxVisibility() {
+            const sellerName = document.getElementById('rec-seller').value;
+            const vr = getActiveVacationForSeller(sellerName);
+            const box = document.getElementById('rec-manual-cover-box');
+            const sel = document.getElementById('rec-manual-cover-seller');
+            // Só pede substituto manual se a recepcionista clicou em "Ausente/Férias" e esse vendedor AINDA NÃO tem regra de férias cadastrada pelo Vinícius/Gilson
+            if (STATE.receptionOutcome === 'SELLER_ABSENT_COVERED' && !vr) {
+                box.style.display = 'block';
+                if (!sel.value) {
+                    const vini = STATE.sellers.find((s) => s.email === 'vendas9@tecfag.com.br');
+                    if (vini) sel.value = vini.name;
+                }
+            } else {
+                box.style.display = 'none';
+            }
         }
 
         function selectReceptionOutcome(code) {
@@ -2250,11 +2381,19 @@
             document.querySelectorAll('#rec-outcome-buttons .outcome-btn').forEach((b) => {
                 b.classList.toggle('active', b.getAttribute('data-outcome') === code);
             });
+            updateManualCoverBoxVisibility();
         }
 
         async function submitReceptionCall() {
             const sel = document.getElementById('rec-seller');
             const sellerOpt = sel.options[sel.selectedIndex];
+            const vr = getActiveVacationForSeller(sel.value);
+            const manualCover = (!vr && STATE.receptionOutcome === 'SELLER_ABSENT_COVERED')
+                ? document.getElementById('rec-manual-cover-seller').value
+                : '';
+            if (!vr && STATE.receptionOutcome === 'SELLER_ABSENT_COVERED' && (!manualCover || manualCover === sel.value)) {
+                return showToast('Selecione quem vai cobrir o atendimento deste vendedor ausente.', true);
+            }
             try {
                 const res = await apiFetch('/api/customer-voice-test/tickets', {
                     method: 'POST',
@@ -2267,6 +2406,7 @@
                         client_phone: document.getElementById('rec-client-phone').value,
                         seller_name: sel.value,
                         seller_email: sellerOpt ? (sellerOpt.getAttribute('data-email') || '') : '',
+                        covering_seller_name: manualCover,
                         request_topic: document.getElementById('rec-topic').value,
                         target_department: document.getElementById('rec-dept').value,
                         urgency: document.getElementById('rec-urgency').value,
@@ -2281,7 +2421,89 @@
                 closeModal('modal-reception');
                 markJustMoved(res.ticket.id);
                 await loadBootstrap();
-                showToast(`Ligação registrada (${res.ticket.ticket_code}).`);
+                const t = res.ticket;
+                showToast(t.original_seller_name
+                    ? `🏖️ Ligação direcionada automaticamente para cobertura de ${t.seller_name}.`
+                    : `Ligação registrada (${t.ticket_code}).`);
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        // =========================================================================
+        // GESTÃO DE FÉRIAS & COBERTURA DE CARTEIRA (GILSON & VINÍCIUS)
+        // =========================================================================
+        function openVacationsModal() {
+            const canVac = !!(STATE.user && STATE.user.canManageVacations);
+            document.getElementById('vac-admin-form-wrap').style.display = canVac ? 'block' : 'none';
+            document.getElementById('vac-absent-seller').value = '';
+            document.getElementById('vac-covering-seller').value = '';
+            document.getElementById('vac-until-date').value = '';
+            renderActiveVacationsList();
+            document.getElementById('modal-vacations').classList.add('open');
+        }
+
+        function renderActiveVacationsList() {
+            const box = document.getElementById('vac-active-list');
+            const rules = STATE.vacationRules || [];
+            const canVac = !!(STATE.user && STATE.user.canManageVacations);
+            if (!rules.length) {
+                box.innerHTML = `<div style="padding:14px; border:1px dashed var(--border-strong); border-radius:8px; font-size:0.76rem; color:var(--muted); text-align:center;">Nenhum vendedor marcado em férias no momento.</div>`;
+                return;
+            }
+            box.innerHTML = rules.map((r) => {
+                const untilFmt = r.until_date ? `Até ${r.until_date.split('-').reverse().join('/')}` : 'Por tempo indeterminado';
+                return `
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border:1px solid rgba(168,85,247,0.35); background:rgba(168,85,247,0.08); border-radius:8px; margin-bottom:7px;">
+                        <div>
+                            <div style="font-size:0.8rem; font-weight:700; color:#fff;">
+                                🏖️ ${escapeHtml(r.absent_seller_name)} <span style="color:#d8b4fe;">➔ ${escapeHtml(r.covering_seller_name)}</span>
+                            </div>
+                            <div style="font-size:0.71rem; color:var(--muted); margin-top:2px;">
+                                ${escapeHtml(untilFmt)} • Todos os cards direcionados ao substituto
+                            </div>
+                        </div>
+                        ${canVac ? `<button type="button" class="btn btn-sm" onclick="endVacationRule('${escapeHtml(r.absent_seller_name).replace(/'/g, "\\'")}')">Encerrar Férias</button>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function saveVacationRule() {
+            const absent_seller_name = document.getElementById('vac-absent-seller').value;
+            const covering_seller_name = document.getElementById('vac-covering-seller').value;
+            const until_date = document.getElementById('vac-until-date').value;
+            if (!absent_seller_name || !covering_seller_name) {
+                return showToast('Selecione quem saiu de férias e quem vai assumir os cards.', true);
+            }
+            try {
+                const res = await apiFetch('/api/customer-voice-test/vacations', {
+                    method: 'POST',
+                    body: JSON.stringify({ absent_seller_name, covering_seller_name, until_date })
+                });
+                STATE.vacationRules = res.vacationRules || [];
+                await loadBootstrap();
+                renderActiveVacationsList();
+                document.getElementById('vac-absent-seller').value = '';
+                document.getElementById('vac-covering-seller').value = '';
+                document.getElementById('vac-until-date').value = '';
+                const cnt = res.transferred_open_count || 0;
+                showToast(`🏖️ Férias ativadas! ${cnt > 0 ? `${cnt} card(s) em aberto já transferido(s)` : 'Novos cards irão direto'} para ${covering_seller_name}.`);
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function endVacationRule(absentName) {
+            if (!confirm(`Encerrar as férias de ${absentName} e devolver os chamados em aberto da carteira dele(a)?`)) return;
+            try {
+                const res = await apiFetch('/api/customer-voice-test/vacations/' + encodeURIComponent(absentName), {
+                    method: 'DELETE'
+                });
+                STATE.vacationRules = res.vacationRules || [];
+                await loadBootstrap();
+                renderActiveVacationsList();
+                showToast(`✓ Férias encerradas! ${res.restored_open_count || 0} card(s) em aberto devolvido(s) para ${absentName}.`);
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -2381,8 +2603,11 @@
             document.getElementById('det-code').textContent = t.ticket_code;
             document.getElementById('det-client-title').textContent = t.client_name;
             document.getElementById('det-stage-pill').textContent = t.is_resolved ? 'Concluído' : (CLEAN_COL_TITLES[t.stage] || `Etapa ${t.stage}`);
+            const coverInfo = (t.original_seller_name && t.original_seller_name !== t.seller_name)
+                ? `🏖️ Cobertura: ${t.seller_name} (Titular em férias: ${t.original_seller_name})`
+                : `Vendedor responsável: ${t.seller_name}`;
             document.getElementById('det-subtitle').textContent =
-                `Vendedor responsável: ${t.seller_name} • Aberto em ${formatDateTime(t.created_at)}`;
+                `${coverInfo} • Aberto em ${formatDateTime(t.created_at)}`;
 
             document.getElementById('det-stepper').innerHTML = STATE.stages.map((st) => {
                 const done = t.is_resolved || Number(t.stage) > st.stage;

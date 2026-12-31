@@ -340,6 +340,23 @@ module.exports = function registerCustomerVoiceTestModule({
                 )
             `);
 
+            // Migração segura p/ cobertura de férias mantendo vendedor titular da conta
+            try { await vRun(`ALTER TABLE voice_tickets ADD COLUMN original_seller_name TEXT DEFAULT ''`); } catch (e) {}
+            try { await vRun(`ALTER TABLE voice_tickets ADD COLUMN original_seller_email TEXT DEFAULT ''`); } catch (e) {}
+
+            await vRun(`
+                CREATE TABLE IF NOT EXISTS voice_vacation_rules (
+                    absent_seller_name TEXT PRIMARY KEY,
+                    absent_seller_email TEXT DEFAULT '',
+                    covering_seller_name TEXT NOT NULL,
+                    covering_seller_email TEXT DEFAULT '',
+                    until_date TEXT DEFAULT '',
+                    active INTEGER NOT NULL DEFAULT 1,
+                    updated_by TEXT DEFAULT '',
+                    updated_at TEXT NOT NULL
+                )
+            `);
+
             const guestRow = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'pilot_guest_users'`);
             if (guestRow && guestRow.setting_val) {
                 try {
@@ -369,6 +386,33 @@ module.exports = function registerCustomerVoiceTestModule({
         const u = String(user.username || '').toLowerCase().trim();
         const r = String(user.role || '').toUpperCase().trim();
         return u === 'admin' || u === 'gilson' || u === 'gilson@tecfag.com.br' || r === 'ALL' || r === 'ADMIN';
+    }
+
+    function canManageVacations(user) {
+        if (!user) return false;
+        if (isSuperAdminUser(user)) return true;
+        const u = String(user.username || '').toLowerCase().trim();
+        const r = String(user.role || '').toUpperCase().trim();
+        return u === 'vendas9' || u === 'vendas9@tecfag.com.br' || u.includes('vinicius') || r === 'GERENTE';
+    }
+
+    async function getActiveVacationRules() {
+        try {
+            const todayIso = new Date().toISOString().slice(0, 10);
+            const rows = await vAll(`SELECT * FROM voice_vacation_rules WHERE active = 1 ORDER BY absent_seller_name ASC`);
+            const active = [];
+            for (const r of rows) {
+                if (r.until_date && r.until_date < todayIso) {
+                    // Regra de férias já vencida — encerra automaticamente
+                    await vRun(`DELETE FROM voice_vacation_rules WHERE absent_seller_name = ?`, [r.absent_seller_name]);
+                } else {
+                    active.push(r);
+                }
+            }
+            return active;
+        } catch (e) {
+            return [];
+        }
     }
 
     function detectUserGuidePersona(user) {
@@ -482,49 +526,54 @@ module.exports = function registerCustomerVoiceTestModule({
         machineName,
         machineSku,
         sellerName,
+        originalSellerName,
         mrpContextSummary,
         departmentResponse
     }) {
         const firstNameClient = String(clientName || 'Cliente').split(/\s+/)[0];
         const equipLabel = [machineName, machineSku ? `(${machineSku})` : ''].filter(Boolean).join(' ') || 'seu equipamento';
         const sellerShort = String(sellerName || 'seu consultor Tecfag').split('(')[0].trim();
+        const origShort = String(originalSellerName || '').split('(')[0].trim();
+        const coverNote = (origShort && origShort !== sellerShort)
+            ? ` (estou cuidando pessoalmente do seu atendimento durante as férias de *${origShort}*)`
+            : '';
 
         const scripts = {
             PRAZO_ATRASO_MAQUINA: {
                 postureTitle: '🚢 Postura Comercial: Transparência Aduaneira/Logística + Data de Próximo Retorno',
                 dontDo: 'Nunca "chute" uma data para encerrar a ligação nem culpe setores internos.',
                 phoneScript: `"Compreendo perfeitamente sua programação de produção. Consultei agora em tempo real nosso painel logístico: ${mrpContextSummary || `o equipamento ${equipLabel} encontra-se em etapa externa obrigatória de trânsito/desembaraço internacional`}. Eu assumi pessoalmente o monitoramento desse lote no meu painel e já deixei agendado para te atualizar preventivamente sem você precisar ligar cobrando."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*.\n\nConforme conversamos, verifiquei agora a posição atualizada de *${equipLabel}*:\n📌 *Status atual:* ${departmentResponse || mrpContextSummary || 'Em trânsito logístico / liberação aduaneira monitorada pela nossa equipe.'}\n\nEu sou o seu ponto focal aqui dentro da Tecfag e deixei um alerta ativo na minha agenda para te posicionar de cada avanço até a entrega na sua fábrica. Qualquer dúvida, pode falar direto comigo!`
+                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\nConforme conversamos, verifiquei agora a posição atualizada de *${equipLabel}*:\n📌 *Status atual:* ${departmentResponse || mrpContextSummary || 'Em trânsito logístico / liberação aduaneira monitorada pela nossa equipe.'}\n\nEu sou o seu ponto focal aqui dentro da Tecfag e deixei um alerta ativo na minha agenda para te posicionar de cada avanço até a entrega na sua fábrica. Qualquer dúvida, pode falar direto comigo!`
             },
             PECA_REPOSICAO: {
                 postureTitle: '⚙️ Postura Comercial: Prioridade de Produção + Rastreio de Remessa',
                 dontDo: 'Não mande o cliente ligar sozinho para o setor de Peças — assuma a ponte!',
                 phoneScript: `"Já localizei seu cadastro aqui no sistema. ${mrpContextSummary ? `Vi aqui que ${mrpContextSummary}.` : `Vou acionar agora mesmo nossa equipe de Peças & Reposição para confirmar disponibilidade imediata em prateleira ou a remessa expressa para ${equipLabel}.`} Fique tranquilo que eu mesmo estou cobrando internamente e te dou o retorno exato ainda dentro do nosso prazo de prioridade."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*.\n\nJá estou cuidando pessoalmente da sua solicitação de peça para *${equipLabel}*:\n⚙️ *Posicionamento:* ${departmentResponse || mrpContextSummary || 'Acionei nossa equipe de Peças com prioridade para confirmar saldo físico / previsão exata de chegada.'}\n\nSigo acompanhando internamente por aqui e te aviso assim que tivermos o próximo passo!`
+                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\nJá estou cuidando pessoalmente da sua solicitação de peça para *${equipLabel}*:\n⚙️ *Posicionamento:* ${departmentResponse || mrpContextSummary || 'Acionei nossa equipe de Peças com prioridade para confirmar saldo físico / previsão exata de chegada.'}\n\nSigo acompanhando internamente por aqui e te aviso assim que tivermos o próximo passo!`
             },
             DIFICULDADE_USO_TECNICA: {
                 postureTitle: '🛠️ Postura Comercial: Acolhimento Imediato + Triagem Rápida em Vídeo (15s)',
                 dontDo: 'Não prometa visita presencial precipitada nem diga "isso é só com a assistência".',
                 phoneScript: `"Entendi exatamente o que está acontecendo na sua linha com ${equipLabel}. Para ganharmos velocidade máxima, me envie agora no meu WhatsApp um vídeo curto de 15 segundos mostrando o painel/regulagem e me confirme se a alimentação elétrica (e pressão de ar, se aplicável) está estável. Eu já estou abrindo prioridade direto com nossa liderança técnica e acompanho com você até a máquina rodar 100%."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*.\n\nSobre o funcionamento de *${equipLabel}*:\n🛠️ *Orientação Técnica:* ${departmentResponse || 'Já abri atendimento prioritário com nossa liderança de Pós-Venda/Assistência Técnica. Se puder me responder aqui com um vídeo curto (15s) do ponto da máquina em operação, agilizamos o diagnóstico na hora!'}\n\nEstou acompanhando de perto com a nossa equipe técnica até resolvermos 100%.`
+                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\nSobre o funcionamento de *${equipLabel}*:\n🛠️ *Orientação Técnica:* ${departmentResponse || 'Já abri atendimento prioritário com nossa liderança de Pós-Venda/Assistência Técnica. Se puder me responder aqui com um vídeo curto (15s) do ponto da máquina em operação, agilizamos o diagnóstico na hora!'}\n\nEstou acompanhando de perto com a nossa equipe técnica até resolvermos 100%.`
             },
             FINANCEIRO_BOLETO_NF: {
                 postureTitle: '💰 Postura Comercial: Agilidade Sem Burocracia com o Financeiro',
                 dontDo: 'Não transfira o cliente às cegas para fila telefônica do Financeiro.',
                 phoneScript: `"Pode deixar comigo! Já registrei aqui sua solicitação financeira com prazo prioritário direto para a nossa coordenação de Faturamento/Financeiro no ERP. Assim que gerarem o documento/confirmação, eu mesmo confiro e já te encaminho no seu WhatsApp e e-mail."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*.\n\nSobre sua solicitação financeira/fiscal:\n💰 *Retorno:* ${departmentResponse || 'Já direcionei com prioridade ao nosso departamento Financeiro e te envio o documento/confirmação por aqui assim que emitido.'}\n\nConte comigo para o que precisar!`
+                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\nSobre sua solicitação financeira/fiscal:\n💰 *Retorno:* ${departmentResponse || 'Já direcionei com prioridade ao nosso departamento Financeiro e te envio o documento/confirmação por aqui assim que emitido.'}\n\nConte comigo para o que precisar!`
             },
             RASTREIO_TRANSPORTE: {
                 postureTitle: '🚚 Postura Comercial: Posição Clara de Coleta e Rota de Entrega',
                 dontDo: 'Não deixe o cliente apenas com o número da NF sem verificar com a Expedição.',
                 phoneScript: `"Já acionei nossa liderança de Expedição/Logística para rastrear junto à transportadora a posição atualizada da sua entrega. Assim que confirmarem a rota/previsão na sua cidade, eu te passo imediatamente por mensagem."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*.\n\nSeguem as informações atualizadas sobre o transporte de *${equipLabel}*:\n🚚 *Status de Entrega:* ${departmentResponse || mrpContextSummary || 'Nossa equipe de Logística já está rastreando a posição exata junto à transportadora e te atualizo em seguida.'}\n\nPermaneço à disposição!`
+                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\nSeguem as informações atualizadas sobre o transporte de *${equipLabel}*:\n🚚 *Status de Entrega:* ${departmentResponse || mrpContextSummary || 'Nossa equipe de Logística já está rastreando a posição exata junto à transportadora e te atualizo em seguida.'}\n\nPermaneço à disposição!`
             },
             CONTRATO_PEDIDO: {
                 postureTitle: '📋 Postura Comercial: Alinhamento Documental Rápido via Back Office',
                 dontDo: 'Não deixe pendência cadastral travar o faturamento do cliente sem retorno.',
                 phoneScript: `"Já anotei todos os detalhes e acionei nosso Back Office Comercial para ajustar/validar a documentação do seu pedido com prioridade. Eu mesmo acompanho a liberação e te confirmo por mensagem."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*.\n\n📋 *Atualização do seu pedido:* ${departmentResponse || 'Nosso Back Office Comercial já está processando sua solicitação e te confirmo a conclusão na sequência.'}\n\nQualquer dúvida, estou por aqui!`
+                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\n📋 *Atualização do seu pedido:* ${departmentResponse || 'Nosso Back Office Comercial já está processando sua solicitação e te confirmo a conclusão na sequência.'}\n\nQualquer dúvida, estou por aqui!`
             }
         };
 
@@ -826,7 +875,7 @@ module.exports = function registerCustomerVoiceTestModule({
         const isResolved = !!row.is_resolved;
 
         const callbackPending = !isResolved &&
-            (row.call_outcome === 'SELLER_BUSY_CALLBACK' || row.call_outcome === 'SELLER_ASKED_TRANSFER') &&
+            (row.call_outcome === 'SELLER_BUSY_CALLBACK' || row.call_outcome === 'SELLER_ASKED_TRANSFER' || row.call_outcome === 'SELLER_ABSENT_COVERED') &&
             !row.callback_completed_at;
         const callbackDueMs = row.callback_due_at ? new Date(row.callback_due_at).getTime() : 0;
         const callbackOverdue = callbackPending && callbackDueMs > 0 && nowMs > callbackDueMs;
@@ -840,6 +889,7 @@ module.exports = function registerCustomerVoiceTestModule({
             machineName: row.machine_name,
             machineSku: row.machine_sku,
             sellerName: row.seller_name,
+            originalSellerName: row.original_seller_name || '',
             mrpContextSummary: row.linked_mrp_ref || '',
             departmentResponse: row.department_response || ''
         });
@@ -1201,6 +1251,8 @@ module.exports = function registerCustomerVoiceTestModule({
             };
 
             const isSuper = isSuperAdminUser(req.user);
+            const canVac = canManageVacations(req.user);
+            const vacationRules = await getActiveVacationRules();
             const personaInfo = detectUserGuidePersona(req.user);
             const counters = await getEfficiencyCounters();
             const efficiencyStats = computeEfficiencyStats(tickets, counters);
@@ -1213,6 +1265,7 @@ module.exports = function registerCustomerVoiceTestModule({
                     username: req.user.username,
                     role: req.user.role,
                     isSuperAdmin: isSuper,
+                    canManageVacations: canVac,
                     detectedPersona: personaInfo.persona,
                     greetingName: personaInfo.greetingName,
                     roleBadge: personaInfo.roleBadge
@@ -1223,6 +1276,7 @@ module.exports = function registerCustomerVoiceTestModule({
                 topics: REQUEST_TOPICS,
                 callOutcomes: CALL_OUTCOMES,
                 sellers: OFFICIAL_SELLERS,
+                vacationRules,
                 guestUsers: [...pilotGuestUsers],
                 summary,
                 efficiencyStats,
@@ -1448,6 +1502,125 @@ module.exports = function registerCustomerVoiceTestModule({
         }
     });
 
+    // Gestão de Férias & Cobertura Automática de Carteira (Gilson & Vinícius Vidotti)
+    app.post('/api/customer-voice-test/vacations', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            if (!canManageVacations(req.user)) {
+                return res.status(403).json({ error: 'Apenas a Diretoria (Gilson) ou a Gerência Comercial (Vinícius) podem definir cobertura de férias.' });
+            }
+            const absentName = String((req.body && req.body.absent_seller_name) || '').trim();
+            const coveringName = String((req.body && req.body.covering_seller_name) || '').trim();
+            const untilDate = String((req.body && req.body.until_date) || '').trim();
+            if (!absentName || !coveringName) {
+                return res.status(400).json({ error: 'Selecione o vendedor em férias e o vendedor substituto.' });
+            }
+            if (absentName === coveringName) {
+                return res.status(400).json({ error: 'O vendedor substituto deve ser diferente do vendedor em férias.' });
+            }
+
+            const existingRules = await getActiveVacationRules();
+            const coveringIsAlsoOnVacation = existingRules.find((r) => r.absent_seller_name === coveringName);
+            if (coveringIsAlsoOnVacation) {
+                return res.status(400).json({
+                    error: `${coveringName} também está marcado em férias. Escolha um substituto que esteja ativo.`
+                });
+            }
+
+            const absentObj = OFFICIAL_SELLERS.find((s) => s.name === absentName);
+            const coveringObj = OFFICIAL_SELLERS.find((s) => s.name === coveringName);
+            const absentEmail = absentObj ? absentObj.email : '';
+            const coveringEmail = coveringObj ? coveringObj.email : '';
+            const nowIso = new Date().toISOString();
+            const actor = String(req.user.username || 'Gerência');
+
+            await vRun(
+                `INSERT OR REPLACE INTO voice_vacation_rules (
+                    absent_seller_name, absent_seller_email, covering_seller_name, covering_seller_email, until_date, active, updated_by, updated_at
+                ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+                [absentName, absentEmail, coveringName, coveringEmail, untilDate, actor, nowIso]
+            );
+
+            // Transfere automaticamente TODOS os cards em aberto desse vendedor para o substituto, preservando o titular da carteira!
+            const openCards = await vAll(
+                `SELECT id, seller_name, seller_email, original_seller_name, original_seller_email, timeline_json
+                 FROM voice_tickets
+                 WHERE is_resolved = 0 AND (seller_name = ? OR original_seller_name = ?)`,
+                [absentName, absentName]
+            );
+
+            for (const c of openCards) {
+                if (c.seller_name === coveringName && c.original_seller_name === absentName) continue;
+                let tl = [];
+                try { tl = JSON.parse(c.timeline_json || '[]'); } catch (e) { tl = []; }
+                tl.push({
+                    at: nowIso,
+                    type: 'VACATION_REDIRECT',
+                    actor,
+                    role: 'Gerência Comercial',
+                    text: `🏖️ Cobertura de Férias ativada: chamado da carteira de ${absentName} direcionado automaticamente para ${coveringName}${untilDate ? ` (até ${untilDate.split('-').reverse().join('/')})` : ''}.`
+                });
+                const origName = c.original_seller_name || absentName;
+                const origMail = c.original_seller_email || c.seller_email || absentEmail;
+                await vRun(
+                    `UPDATE voice_tickets
+                     SET seller_name = ?, seller_email = ?, original_seller_name = ?, original_seller_email = ?, timeline_json = ?, updated_at = ?
+                     WHERE id = ?`,
+                    [coveringName, coveringEmail, origName, origMail, JSON.stringify(tl), nowIso, c.id]
+                );
+            }
+
+            const vacationRules = await getActiveVacationRules();
+            res.json({ ok: true, transferred_open_count: openCards.length, vacationRules });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    app.delete('/api/customer-voice-test/vacations/:absentSeller', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            if (!canManageVacations(req.user)) {
+                return res.status(403).json({ error: 'Apenas a Diretoria ou a Gerência Comercial podem encerrar cobertura de férias.' });
+            }
+            const absentName = decodeURIComponent(String(req.params.absentSeller || '')).trim();
+            const nowIso = new Date().toISOString();
+            const actor = String(req.user.username || 'Gerência');
+
+            await vRun(`DELETE FROM voice_vacation_rules WHERE absent_seller_name = ?`, [absentName]);
+
+            // Devolve chamados ainda em aberto para o vendedor titular que retornou de férias
+            const absentObj = OFFICIAL_SELLERS.find((s) => s.name === absentName);
+            const absentEmail = absentObj ? absentObj.email : '';
+            const coveredCards = await vAll(
+                `SELECT id, seller_name, original_seller_name, original_seller_email, timeline_json
+                 FROM voice_tickets
+                 WHERE is_resolved = 0 AND original_seller_name = ?`,
+                [absentName]
+            );
+            for (const c of coveredCards) {
+                let tl = [];
+                try { tl = JSON.parse(c.timeline_json || '[]'); } catch (e) { tl = []; }
+                tl.push({
+                    at: nowIso,
+                    type: 'VACATION_RETURNED',
+                    actor,
+                    role: 'Gerência Comercial',
+                    text: `✅ Retorno de férias: chamado devolvido de ${c.seller_name} para o titular da carteira (${absentName}).`
+                });
+                await vRun(
+                    `UPDATE voice_tickets
+                     SET seller_name = ?, seller_email = ?, original_seller_name = '', original_seller_email = '', timeline_json = ?, updated_at = ?
+                     WHERE id = ?`,
+                    [absentName, c.original_seller_email || absentEmail, JSON.stringify(tl), nowIso, c.id]
+                );
+            }
+
+            const vacationRules = await getActiveVacationRules();
+            res.json({ ok: true, restored_open_count: coveredCards.length, vacationRules });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
     // Busca rápida de SKUs no catálogo de 6.380 itens
     app.get('/api/customer-voice-test/products-search', authenticateToken, requireVoicePilotAccess, (req, res) => {
         const q = normalizeStem(req.query.q || '');
@@ -1486,6 +1659,30 @@ module.exports = function registerCustomerVoiceTestModule({
             const sellerEmail = String(b.seller_email || (sellerObj ? sellerObj.email : '')).trim();
             const deptObj = DEPARTMENTS.find((d) => d.code === targetDept) || DEPARTMENTS[0];
 
+            // Verifica se o vendedor titular está com Regra de Férias ativa (ou se a recepção indicou um substituto pontual)
+            const activeVacations = await getActiveVacationRules();
+            const vacRule = activeVacations.find((r) => r.absent_seller_name === sellerName);
+            const manualCoverName = String(b.covering_seller_name || '').trim();
+
+            let effectiveSellerName = sellerName;
+            let effectiveSellerEmail = sellerEmail;
+            let originalSellerName = '';
+            let originalSellerEmail = '';
+
+            if (vacRule && vacRule.covering_seller_name && vacRule.covering_seller_name !== sellerName) {
+                originalSellerName = sellerName;
+                originalSellerEmail = sellerEmail;
+                effectiveSellerName = vacRule.covering_seller_name;
+                const covObj = OFFICIAL_SELLERS.find((s) => s.name === effectiveSellerName);
+                effectiveSellerEmail = vacRule.covering_seller_email || (covObj ? covObj.email : '');
+            } else if (callOutcome === 'SELLER_ABSENT_COVERED' && manualCoverName && manualCoverName !== sellerName) {
+                originalSellerName = sellerName;
+                originalSellerEmail = sellerEmail;
+                effectiveSellerName = manualCoverName;
+                const covObj = OFFICIAL_SELLERS.find((s) => s.name === effectiveSellerName);
+                effectiveSellerEmail = covObj ? covObj.email : '';
+            }
+
             // Rede de segurança: se a recepcionista digitou a Razão Social exata sem clicar na lista, puxa o CNPJ automaticamente do ERP
             let resolvedCnpj = String(b.client_cnpj || '').trim();
             if (!resolvedCnpj && clientName.length >= 3) {
@@ -1503,7 +1700,7 @@ module.exports = function registerCustomerVoiceTestModule({
             const sendDirectlyToDept = !!b.route_to_department_now && callOutcome !== 'SELLER_BUSY_CALLBACK' && callOutcome !== 'SELLER_ASKED_TRANSFER';
             const initialStage = sendDirectlyToDept ? 2 : 1;
 
-            const needsCallback = callOutcome === 'SELLER_BUSY_CALLBACK' || callOutcome === 'SELLER_ASKED_TRANSFER';
+            const needsCallback = callOutcome === 'SELLER_BUSY_CALLBACK' || callOutcome === 'SELLER_ASKED_TRANSFER' || callOutcome === 'SELLER_ABSENT_COVERED';
             const callbackDueAt = needsCallback ? addMinutesIso(now, 30) : '';
             const callbackCompletedAt = callOutcome === 'SELLER_ANSWERED' ? nowIso : '';
 
@@ -1515,7 +1712,18 @@ module.exports = function registerCustomerVoiceTestModule({
 
             const timeline = [];
             if (entryChannel === 'RECEPCAO_TELEFONE') {
-                if (callOutcome === 'SELLER_ASKED_TRANSFER') {
+                if (originalSellerName) {
+                    const covStatus = callOutcome === 'SELLER_ANSWERED'
+                        ? `${effectiveSellerName} atendeu o cliente na hora.`
+                        : `cronômetro de retorno (30 min) aberto na fila de ${effectiveSellerName}.`;
+                    timeline.push({
+                        at: nowIso,
+                        type: 'RECEPTION_COVERED',
+                        actor: b.receptionist_name || actor,
+                        role: 'Recepção / Telefone',
+                        text: `🏖️ Cobertura de Férias/Ausência: cliente da carteira de ${originalSellerName} direcionado automaticamente para ${effectiveSellerName} (${covStatus})`
+                    });
+                } else if (callOutcome === 'SELLER_ASKED_TRANSFER') {
                     timeline.push({
                         at: nowIso,
                         type: 'RECEPTION_TRANSFER_ALERT',
@@ -1537,7 +1745,7 @@ module.exports = function registerCustomerVoiceTestModule({
                         type: 'RECEPTION_COVERED',
                         actor: b.receptionist_name || actor,
                         role: 'Recepção / Telefone',
-                        text: `🟣 Ligação registrada na Recepção: ${sellerName} ausente/férias — cobertura acionada junto à Liderança Comercial / Back Office.`
+                        text: `🟣 Ligação registrada na Recepção: ${sellerName} ausente — cobertura acionada.`
                     });
                 } else {
                     timeline.push({
@@ -1554,7 +1762,9 @@ module.exports = function registerCustomerVoiceTestModule({
                     type: 'CREATED',
                     actor,
                     role,
-                    text: `📣 Solicitação aberta ("Eu Sou Sua Voz Aqui")${sendDirectlyToDept ? ` e direcionada para ${deptObj.label}` : ''}.`
+                    text: originalSellerName
+                        ? `🏖️ Solicitação aberta p/ cliente da carteira de ${originalSellerName} (em férias) — direcionada automaticamente p/ ${effectiveSellerName}${sendDirectlyToDept ? ` e enviada para ${deptObj.label}` : ''}.`
+                        : `📣 Solicitação aberta ("Eu Sou Sua Voz Aqui")${sendDirectlyToDept ? ` e direcionada para ${deptObj.label}` : ''}.`
                 });
             }
 
@@ -1563,12 +1773,13 @@ module.exports = function registerCustomerVoiceTestModule({
                     ticket_code, stage, is_resolved, entry_channel, receptionist_name, call_outcome,
                     callback_due_at, callback_completed_at, client_name, client_cnpj, client_cnpj_clean,
                     client_contact_name, client_phone, client_whatsapp_e164, seller_name, seller_email,
+                    original_seller_name, original_seller_email,
                     request_topic, target_department, urgency, machine_sku, machine_name, machine_serial,
                     erp_order_or_nf, linked_mrp_ref, customer_question, seller_triage_notes,
                     department_owner_name, department_response, sla_due_at, next_followup_at,
                     tecfagchat_deal_id, tecfagchat_conversation_id, tecfagchat_contact_id, tecfagchat_account_id, tecfagchat_operator_id,
                     timeline_json, created_at, updated_at
-                ) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                ) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     code,
                     initialStage,
@@ -1583,8 +1794,10 @@ module.exports = function registerCustomerVoiceTestModule({
                     String(b.client_contact_name || '').trim(),
                     String(b.client_phone || '').trim(),
                     normalizePhoneE164(b.client_phone),
-                    sellerName,
-                    sellerEmail,
+                    effectiveSellerName,
+                    effectiveSellerEmail,
+                    originalSellerName,
+                    originalSellerEmail,
                     topicObj.code,
                     targetDept,
                     urgObj.code,
