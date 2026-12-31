@@ -780,6 +780,43 @@
             pointer-events: auto;
             transition: top 0.22s ease, left 0.22s ease;
         }
+
+        /* AUTOCOMPLETE LIMPO DE CLIENTES (48.459 CLIENTES ERP) */
+        .ac-wrap { position: relative; }
+        .ac-dropdown {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #0f172a;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            border-radius: 8px;
+            max-height: 235px;
+            overflow-y: auto;
+            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.65);
+            z-index: 1050;
+            display: none;
+        }
+        .ac-dropdown.open { display: block; }
+        .ac-item {
+            padding: 8px 11px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+            cursor: pointer;
+            transition: background 0.12s;
+        }
+        .ac-item:last-child { border-bottom: none; }
+        .ac-item:hover { background: rgba(14, 165, 233, 0.14); }
+        .ac-item-name { font-size: 0.78rem; font-weight: 700; color: #fff; }
+        .ac-item-meta {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            margin-top: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .ac-cnpj-tag { color: #7dd3fc; font-family: monospace; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -978,28 +1015,33 @@
             </div>
             <div class="modal-body">
                 <div class="form-grid-2">
-                    <div class="field">
-                        <label>Cliente / Empresa*</label>
-                        <input type="text" id="rec-client-name" class="input" placeholder="Nome da empresa">
+                    <div class="field ac-wrap">
+                        <label>Cliente / Empresa* <span style="color:#38bdf8; font-weight:500;">(Busca automática)</span></label>
+                        <input type="text" id="rec-client-name" class="input" autocomplete="off" placeholder="Digite nome ou CNPJ para buscar..." oninput="searchClientAutocomplete('rec', this.value)">
+                        <div class="ac-dropdown" id="ac-list-rec"></div>
                     </div>
-                    <div class="field">
-                        <label>Contato e Telefone*</label>
-                        <input type="text" id="rec-client-phone" class="input" placeholder="Nome e telefone">
+                    <div class="field ac-wrap">
+                        <label>CNPJ / CPF <span style="color:var(--subtle); font-weight:400;">(Preenchido automático)</span></label>
+                        <input type="text" id="rec-client-cnpj" class="input" autocomplete="off" placeholder="00.000.000/0001-00" oninput="searchClientAutocomplete('rec', this.value)">
                     </div>
                 </div>
 
                 <div class="form-grid-2">
+                    <div class="field">
+                        <label>Contato e Telefone*</label>
+                        <input type="text" id="rec-client-phone" class="input" placeholder="Nome de quem ligou + telefone">
+                    </div>
                     <div class="field">
                         <label>Vendedor Procurado*</label>
                         <select id="rec-seller" class="input"></select>
                     </div>
+                </div>
+
+                <div class="form-grid-3">
                     <div class="field">
                         <label>Assunto Principal</label>
                         <select id="rec-topic" class="input" onchange="syncDeptFromTopic('rec-topic', 'rec-dept')"></select>
                     </div>
-                </div>
-
-                <div class="form-grid-2">
                     <div class="field">
                         <label>Setor Relacionado</label>
                         <select id="rec-dept" class="input"></select>
@@ -1052,13 +1094,14 @@
             </div>
             <div class="modal-body">
                 <div class="form-grid-2">
-                    <div class="field">
-                        <label>Cliente / Razão Social*</label>
-                        <input type="text" id="new-client-name" class="input">
+                    <div class="field ac-wrap">
+                        <label>Cliente / Razão Social* <span style="color:#38bdf8; font-weight:500;">(Busca automática)</span></label>
+                        <input type="text" id="new-client-name" class="input" autocomplete="off" placeholder="Digite nome ou CNPJ para buscar..." oninput="searchClientAutocomplete('new', this.value)">
+                        <div class="ac-dropdown" id="ac-list-new"></div>
                     </div>
-                    <div class="field">
+                    <div class="field ac-wrap">
                         <label>CNPJ / CPF</label>
-                        <input type="text" id="new-client-cnpj" class="input" placeholder="00.000.000/0001-00">
+                        <input type="text" id="new-client-cnpj" class="input" autocomplete="off" placeholder="00.000.000/0001-00" oninput="searchClientAutocomplete('new', this.value)">
                     </div>
                 </div>
 
@@ -1977,13 +2020,98 @@
         }
 
         // =========================================================================
+        // AUTOCOMPLETE INSTANTÂNEO NA BASE DE 48.459 CLIENTES DO ERP + MRP
+        // =========================================================================
+        let _acTimers = {};
+        let _acCacheResults = { rec: [], new: [] };
+
+        function closeAllClientAutocompletes() {
+            ['rec', 'new'].forEach((p) => {
+                const el = document.getElementById('ac-list-' + p);
+                if (el) el.classList.remove('open');
+            });
+        }
+        window.addEventListener('click', (e) => {
+            if (!e.target.closest('.ac-wrap')) closeAllClientAutocompletes();
+        });
+
+        function searchClientAutocomplete(prefix, val) {
+            clearTimeout(_acTimers[prefix]);
+            const box = document.getElementById('ac-list-' + prefix);
+            const q = String(val || '').trim();
+            if (q.length < 2) {
+                if (box) box.classList.remove('open');
+                return;
+            }
+            _acTimers[prefix] = setTimeout(async () => {
+                try {
+                    const data = await apiFetch('/api/customer-voice-test/clients-search?q=' + encodeURIComponent(q));
+                    const items = data.items || [];
+                    _acCacheResults[prefix] = items;
+                    if (!items.length) {
+                        box.classList.remove('open');
+                        return;
+                    }
+                    box.innerHTML = items.map((c, idx) => `
+                        <div class="ac-item" onclick="pickAutocompleteClient('${prefix}', ${idx})">
+                            <div class="ac-item-name">${escapeHtml(c.client_name)}</div>
+                            <div class="ac-item-meta">
+                                <span class="ac-cnpj-tag">${escapeHtml(c.cnpj || 'Sem CNPJ')}</span>
+                                <span>${escapeHtml([c.city_uf, c.phone, c.source_badge].filter(Boolean).join(' • '))}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                    box.classList.add('open');
+                } catch (e) {
+                    if (box) box.classList.remove('open');
+                }
+            }, 210);
+        }
+
+        function pickAutocompleteClient(prefix, idx) {
+            const c = (_acCacheResults[prefix] || [])[idx];
+            if (!c) return;
+            closeAllClientAutocompletes();
+
+            const nameEl = document.getElementById(prefix + '-client-name');
+            const cnpjEl = document.getElementById(prefix + '-client-cnpj');
+            const phoneEl = document.getElementById(prefix + '-client-phone');
+            const sellerEl = document.getElementById(prefix + '-seller');
+
+            if (nameEl) nameEl.value = c.client_name || '';
+            if (cnpjEl) cnpjEl.value = c.cnpj || '';
+            if (phoneEl && !phoneEl.value.trim() && c.phone) {
+                phoneEl.value = c.phone;
+            }
+            if (sellerEl && !sellerEl.value && c.suggested_seller) {
+                sellerEl.value = c.suggested_seller;
+            }
+
+            if (prefix === 'new') {
+                const skuEl = document.getElementById('new-machine-sku');
+                const macEl = document.getElementById('new-machine-name');
+                if (skuEl && !skuEl.value && c.suggested_sku) skuEl.value = c.suggested_sku;
+                if (macEl && !macEl.value && c.suggested_machine) macEl.value = c.suggested_machine;
+            } else if (prefix === 'rec') {
+                STATE.recSuggestedSku = c.suggested_sku || '';
+                STATE.recSuggestedMachine = c.suggested_machine || '';
+            }
+
+            showToast(`⚡ Cliente selecionado — CNPJ ${c.cnpj || ''} preenchido automaticamente.`);
+        }
+
+        // =========================================================================
         // RECEPÇÃO & NOVO CHAMADO
         // =========================================================================
         function openReceptionModal() {
             document.getElementById('rec-client-name').value = '';
+            document.getElementById('rec-client-cnpj').value = '';
             document.getElementById('rec-client-phone').value = '';
             document.getElementById('rec-question').value = '';
             document.getElementById('rec-urgency').value = 'URGENTE';
+            STATE.recSuggestedSku = '';
+            STATE.recSuggestedMachine = '';
+            closeAllClientAutocompletes();
             syncDeptFromTopic('rec-topic', 'rec-dept');
             selectReceptionOutcome('SELLER_ANSWERED');
             document.getElementById('modal-reception').classList.add('open');
@@ -2007,12 +2135,15 @@
                         receptionist_name: 'Recepção Tecfag',
                         call_outcome: STATE.receptionOutcome,
                         client_name: document.getElementById('rec-client-name').value,
+                        client_cnpj: document.getElementById('rec-client-cnpj').value,
                         client_phone: document.getElementById('rec-client-phone').value,
                         seller_name: sel.value,
                         seller_email: sellerOpt ? (sellerOpt.getAttribute('data-email') || '') : '',
                         request_topic: document.getElementById('rec-topic').value,
                         target_department: document.getElementById('rec-dept').value,
                         urgency: document.getElementById('rec-urgency').value,
+                        machine_sku: STATE.recSuggestedSku || '',
+                        machine_name: STATE.recSuggestedMachine || '',
                         customer_question: document.getElementById('rec-question').value,
                         route_to_department_now: false,
                         actor_label: 'Recepção Tecfag',

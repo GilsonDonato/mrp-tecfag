@@ -188,6 +188,17 @@ module.exports = function registerCustomerVoiceTestModule({
         return String(str || '').replace(/\D+/g, '');
     }
 
+    function formatCnpjCpf(str) {
+        const d = cleanDigits(str);
+        if (d.length === 14) {
+            return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+        }
+        if (d.length === 11) {
+            return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+        }
+        return String(str || '').trim();
+    }
+
     function normalizePhoneE164(str) {
         const d = cleanDigits(str);
         if (!d) return '';
@@ -582,14 +593,12 @@ module.exports = function registerCustomerVoiceTestModule({
         for (const term of clientAndRefTerms.slice(0, 3)) {
             const tLike = `%${term}%`;
             const rows = await mrpReadAll(
-                `SELECT code, client, cnpj, contact, contact_phone, pm, sku, project_name, serial, fase, prazos, lastUpdate, sellers_json, import_eta_warehouse_date, import_eta_port_date
-                 FROM projects
-                 WHERE COALESCE(is_archived, 0) = 0
-                   AND (UPPER(client) LIKE UPPER(?) OR UPPER(code) LIKE UPPER(?) OR UPPER(sku) LIKE UPPER(?) OR UPPER(COALESCE(project_name, '')) LIKE UPPER(?))
-                 ORDER BY lastUpdate DESC LIMIT 6`,
+                `SELECT * FROM projects
+                 WHERE (UPPER(client) LIKE UPPER(?) OR UPPER(code) LIKE UPPER(?) OR UPPER(sku) LIKE UPPER(?) OR UPPER(COALESCE(project_name, '')) LIKE UPPER(?))
+                 ORDER BY lastUpdate DESC LIMIT 8`,
                 [tLike, tLike, tLike, tLike]
             );
-            rows.forEach((r) => { if (!projMap.has(r.code)) projMap.set(r.code, r); });
+            rows.filter((r) => !r.is_archived).forEach((r) => { if (!projMap.has(r.code)) projMap.set(r.code, r); });
         }
         const safeProjects = [...projMap.values()].slice(0, 6).map((p) => {
             let etaDelivery = p.import_eta_warehouse_date || p.import_eta_port_date || '';
@@ -1261,6 +1270,148 @@ module.exports = function registerCustomerVoiceTestModule({
         }
     });
 
+    function matchOfficialSellerName(rawNameOrEmail) {
+        const raw = String(rawNameOrEmail || '').trim();
+        if (!raw) return '';
+        const norm = normalizeStem(raw);
+        const tokens = norm.split(/\s+/).filter((t) => t.length >= 3);
+        // Match by email first
+        if (raw.includes('@')) {
+            const byMail = OFFICIAL_SELLERS.find((os) => os.email.toLowerCase() === raw.toLowerCase());
+            if (byMail) return byMail.name;
+        }
+        // Match by full or two-token stem (e.g. MELISSA GOMES, GUILHERME BERTOLA, VICTOR GOES)
+        const exact = OFFICIAL_SELLERS.find((os) => {
+            const osNorm = normalizeStem(os.name.split('(')[0]);
+            return osNorm === norm || (tokens.length >= 2 && osNorm.includes(tokens[0]) && osNorm.includes(tokens[1]));
+        });
+        if (exact) return exact.name;
+        // Match by unique first name
+        if (tokens.length >= 1) {
+            const byFirst = OFFICIAL_SELLERS.filter((os) => normalizeStem(os.name).split(/\s+/)[0] === tokens[0]);
+            if (byFirst.length === 1) return byFirst[0].name;
+        }
+        return '';
+    }
+
+    // Busca rápida de Clientes e CNPJ na base oficial de 48.459 clientes do ERP + Projetos MRP + Histórico (100% Read-Only)
+    app.get('/api/customer-voice-test/clients-search', authenticateToken, requireVoicePilotAccess, async (req, res) => {
+        try {
+            const rawQ = String(req.query.q || '').trim();
+            if (rawQ.length < 2) return res.json({ items: [] });
+
+            const termLike = `%${rawQ}%`;
+            const digitsQ = cleanDigits(rawQ);
+            const digitsLike = digitsQ.length >= 3 ? `%${digitsQ}%` : null;
+
+            const merged = new Map();
+            const addCandidate = (item) => {
+                const name = String(item.client_name || '').trim();
+                const cnpj = formatCnpjCpf(item.cnpj);
+                if (!name) return;
+                const key = cleanDigits(cnpj) || normalizeStem(name);
+                const existing = merged.get(key);
+                if (!existing) {
+                    merged.set(key, {
+                        client_name: name,
+                        cnpj,
+                        phone: String(item.phone || '').trim(),
+                        city_uf: String(item.city_uf || '').trim(),
+                        suggested_seller: String(item.suggested_seller || '').trim(),
+                        suggested_sku: String(item.suggested_sku || '').trim(),
+                        suggested_machine: String(item.suggested_machine || '').trim(),
+                        source_badge: item.source_badge || 'Cadastro ERP'
+                    });
+                } else {
+                    if (!existing.cnpj && cnpj) existing.cnpj = cnpj;
+                    if (!existing.phone && item.phone) existing.phone = String(item.phone).trim();
+                    if (!existing.city_uf && item.city_uf) existing.city_uf = String(item.city_uf).trim();
+                    if (!existing.suggested_seller && item.suggested_seller) existing.suggested_seller = item.suggested_seller;
+                    if (!existing.suggested_sku && item.suggested_sku) existing.suggested_sku = item.suggested_sku;
+                    if (!existing.suggested_machine && item.suggested_machine) existing.suggested_machine = item.suggested_machine;
+                }
+            };
+
+            // 1) Histórico recente da própria página "Eu Sou Sua Voz"
+            const voiceHist = await vAll(
+                `SELECT client_name, client_cnpj, client_phone, client_contact_name, seller_name, machine_sku, machine_name
+                 FROM voice_tickets
+                 WHERE UPPER(client_name) LIKE UPPER(?) OR client_cnpj LIKE ? ${digitsLike ? 'OR client_cnpj_clean LIKE ?' : ''}
+                 ORDER BY id DESC LIMIT 6`,
+                digitsLike ? [termLike, termLike, digitsLike] : [termLike, termLike]
+            );
+            voiceHist.forEach((vh) => {
+                const phoneLabel = [vh.client_contact_name, vh.client_phone].filter(Boolean).join(' • ');
+                addCandidate({
+                    client_name: vh.client_name,
+                    cnpj: vh.client_cnpj,
+                    phone: phoneLabel,
+                    suggested_seller: vh.seller_name || '',
+                    suggested_sku: vh.machine_sku || '',
+                    suggested_machine: vh.machine_name || '',
+                    source_badge: 'Cliente c/ Histórico'
+                });
+            });
+
+            // 2) Projetos no MRP (traz CNPJ + Contato + Vendedor do projeto + Máquina!)
+            const prjRows = await mrpReadAll(
+                `SELECT * FROM projects
+                 WHERE (UPPER(client) LIKE UPPER(?) OR cnpj LIKE ? ${digitsLike ? "OR REPLACE(REPLACE(REPLACE(COALESCE(cnpj,''),'.',''),'/',''),'-','') LIKE ?" : ''})
+                 ORDER BY lastUpdate DESC LIMIT 8`,
+                digitsLike ? [termLike, termLike, digitsLike] : [termLike, termLike]
+            );
+            prjRows.filter((p) => !p.is_archived).forEach((p) => {
+                let matchedSellerName = '';
+                try {
+                    const sArr = JSON.parse(p.sellers_json || '[]');
+                    if (Array.isArray(sArr) && sArr.length) {
+                        const firstEntry = typeof sArr[0] === 'string' ? sArr[0] : (sArr[0].email || sArr[0].name || '');
+                        matchedSellerName = matchOfficialSellerName(firstEntry);
+                    }
+                } catch (e) {}
+                const phoneLabel = [p.contact, p.contact_phone].filter(Boolean).join(' • ');
+                addCandidate({
+                    client_name: p.client,
+                    cnpj: p.cnpj || '',
+                    phone: phoneLabel,
+                    suggested_seller: matchedSellerName,
+                    suggested_sku: p.sku || '',
+                    suggested_machine: p.project_name || '',
+                    source_badge: 'Projeto MRP'
+                });
+            });
+
+            // 3) Base Oficial de 48.459 Clientes do ERP (erp_clients)
+            const erpRows = await mrpReadAll(
+                `SELECT razao, fantasia, cnpj, telefone, cidade, uf, representante
+                 FROM erp_clients
+                 WHERE UPPER(razao) LIKE UPPER(?)
+                    OR UPPER(COALESCE(fantasia, '')) LIKE UPPER(?)
+                    OR cnpj LIKE ?
+                    ${digitsLike ? "OR REPLACE(REPLACE(REPLACE(COALESCE(cnpj,''),'.',''),'/',''),'-','') LIKE ? OR REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(telefone,''),'(',''),')',''),'-',''),' ','') LIKE ?" : ''}
+                 LIMIT 14`,
+                digitsLike ? [termLike, termLike, termLike, digitsLike, digitsLike] : [termLike, termLike, termLike]
+            );
+            erpRows.forEach((er) => {
+                const cityUf = [er.cidade, er.uf].filter(Boolean).join('/');
+                const cleanPhone = (er.telefone && er.telefone !== '@') ? String(er.telefone).trim() : '';
+                const matchedSeller = matchOfficialSellerName(er.representante);
+                addCandidate({
+                    client_name: er.razao || er.fantasia,
+                    cnpj: er.cnpj || '',
+                    phone: cleanPhone,
+                    city_uf: cityUf,
+                    suggested_seller: matchedSeller,
+                    source_badge: matchedSeller ? `Vendedor ERP: ${matchedSeller.split(' ')[0]}` : 'Cadastro ERP'
+                });
+            });
+
+            res.json({ items: [...merged.values()].slice(0, 14) });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
     // Busca rápida de SKUs no catálogo de 6.380 itens
     app.get('/api/customer-voice-test/products-search', authenticateToken, requireVoicePilotAccess, (req, res) => {
         const q = normalizeStem(req.query.q || '');
@@ -1298,6 +1449,18 @@ module.exports = function registerCustomerVoiceTestModule({
             const sellerObj = OFFICIAL_SELLERS.find((s) => s.name === sellerName);
             const sellerEmail = String(b.seller_email || (sellerObj ? sellerObj.email : '')).trim();
             const deptObj = DEPARTMENTS.find((d) => d.code === targetDept) || DEPARTMENTS[0];
+
+            // Rede de segurança: se a recepcionista digitou a Razão Social exata sem clicar na lista, puxa o CNPJ automaticamente do ERP
+            let resolvedCnpj = String(b.client_cnpj || '').trim();
+            if (!resolvedCnpj && clientName.length >= 3) {
+                const exactErp = await mrpReadAll(
+                    `SELECT cnpj FROM erp_clients WHERE UPPER(TRIM(razao)) = UPPER(TRIM(?)) AND COALESCE(cnpj, '') <> '' LIMIT 1`,
+                    [clientName]
+                );
+                if (exactErp.length && exactErp[0].cnpj) {
+                    resolvedCnpj = String(exactErp[0].cnpj).trim();
+                }
+            }
 
             // Se veio da Recepção e o vendedor NÃO atendeu ou mandou transferir, nasce na Etapa 1 com cronômetro de 30 min!
             // Se o próprio vendedor já acolheu e marcou "Enviar direto ao Departamento", já nasce na Etapa 2 (Fila do Setor)!
@@ -1379,8 +1542,8 @@ module.exports = function registerCustomerVoiceTestModule({
                     callbackDueAt,
                     callbackCompletedAt,
                     clientName,
-                    String(b.client_cnpj || '').trim(),
-                    cleanDigits(b.client_cnpj),
+                    resolvedCnpj,
+                    cleanDigits(resolvedCnpj),
                     String(b.client_contact_name || '').trim(),
                     String(b.client_phone || '').trim(),
                     normalizePhoneE164(b.client_phone),
