@@ -781,6 +781,70 @@
             transition: top 0.22s ease, left 0.22s ease;
         }
 
+        /* AGRUPAMENTO LIMPO DO RAIO-X POR CLIENTE */
+        .rx-group-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-strong);
+            border-radius: 9px;
+            overflow: hidden;
+            margin-bottom: 10px;
+        }
+        .rx-group-head {
+            padding: 8px 13px;
+            background: rgba(14, 165, 233, 0.07);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .rx-group-title {
+            font-size: 0.79rem;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+        .rx-group-count {
+            font-size: 0.69rem;
+            font-weight: 600;
+            color: #7dd3fc;
+            white-space: nowrap;
+        }
+        .rx-row {
+            padding: 9px 13px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .rx-row:last-child { border-bottom: none; }
+        .rx-item-main {
+            font-size: 0.79rem;
+            font-weight: 600;
+            color: #fff;
+            line-height: 1.35;
+        }
+        .rx-item-sub {
+            font-size: 0.71rem;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+        .rx-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .rx-stage-pill {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.05);
+            white-space: nowrap;
+        }
+
         /* AUTOCOMPLETE LIMPO DE CLIENTES (48.459 CLIENTES ERP) */
         .ac-wrap { position: relative; }
         .ac-dropdown {
@@ -1959,64 +2023,128 @@
                 STATE.inlineRaioXCandidates.push(txt);
                 return STATE.inlineRaioXCandidates.length - 1;
             };
-            const rows = [];
+            const blocks = [];
+
+            // 1) Agrupa Projetos + Solicitações de Peças sob 1 ÚNICO cabeçalho por Cliente (zero repetição!)
+            const clientGroups = new Map();
+            const getClientGroup = (rawName) => {
+                const display = String(rawName || 'Cliente').trim();
+                const key = display.toUpperCase();
+                if (!clientGroups.has(key)) {
+                    clientGroups.set(key, { client_name: display, items: [] });
+                }
+                return clientGroups.get(key);
+            };
 
             (data.projects || []).forEach((p) => {
-                const idx = pushCand(`Projeto ${p.project_code}: ${p.phase_label} (${p.eta_reference})`);
-                rows.push(`
-                    <div class="raiox-item">
-                        <div>
-                            <div style="font-size:0.79rem; font-weight:600; color:#fff;">Projeto ${escapeHtml(p.project_code)} — ${escapeHtml(p.client_name)}</div>
-                            <div style="font-size:0.74rem; color:#6ee7b7; margin-top:2px;">${escapeHtml(p.phase_label)} • Previsão: ${escapeHtml(p.eta_reference)}</div>
+                const grp = getClientGroup(p.client_name);
+                const idx = pushCand(`Projeto ${p.project_code} (${p.machine_summary}): ${p.phase_label}${p.eta_reference ? ' • Previsão: ' + p.eta_reference : ''}`);
+                grp.items.push({
+                    main: p.machine_summary || p.project_code,
+                    sub: `Projeto ${p.project_code}${p.eta_reference ? ' • Previsão: ' + p.eta_reference : ''}`,
+                    stage: p.phase_label,
+                    color: '#10b981',
+                    candIdx: idx
+                });
+            });
+
+            (data.spare_parts || []).forEach((sp) => {
+                const grp = getClientGroup(sp.client_name);
+                const stText = sp.short_stage || sp.stage_label;
+                const idx = pushCand(`Peça ${sp.req_code} (${sp.items_summary}): ${stText}`);
+                const macInfo = sp.machine_short ? ` • Máquina ${sp.machine_short}` : '';
+                grp.items.push({
+                    main: sp.items_summary,
+                    sub: `${sp.req_code}${macInfo}`,
+                    stage: stText,
+                    color: sp.stage_color || '#f59e0b',
+                    candIdx: idx
+                });
+            });
+
+            clientGroups.forEach((grp) => {
+                const cntLabel = grp.items.length === 1 ? '1 processo em andamento' : `${grp.items.length} processos em andamento`;
+                const rowsHtml = grp.items.map((it) => `
+                    <div class="rx-row">
+                        <div style="min-width: 0;">
+                            <div class="rx-item-main">${escapeHtml(it.main)}</div>
+                            <div class="rx-item-sub">${escapeHtml(it.sub)}</div>
                         </div>
-                        ${allowBindToTicket ? `<button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${idx})">Vincular ao chamado</button>` : ''}
+                        <div class="rx-right">
+                            <span class="rx-stage-pill" style="color:${it.color}; border-color:${it.color}44; background:${it.color}14;">
+                                ${escapeHtml(it.stage)}
+                            </span>
+                            ${allowBindToTicket ? `<button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${it.candIdx})">Vincular</button>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+
+                blocks.push(`
+                    <div class="rx-group-card">
+                        <div class="rx-group-head">
+                            <span class="rx-group-title">${escapeHtml(grp.client_name)}</span>
+                            <span class="rx-group-count">${escapeHtml(cntLabel)}</span>
+                        </div>
+                        <div>${rowsHtml}</div>
                     </div>
                 `);
             });
 
-            (data.transit_and_eadi || []).slice(0, 4).forEach((s) => {
-                const idx = pushCand(`Modelo ${s.sku}: ${s.logistics_status} (${s.available_qty} un. • Previsão: ${s.eta_forecast})`);
-                rows.push(`
-                    <div class="raiox-item">
-                        <div>
-                            <div style="font-size:0.79rem; font-weight:600; color:#fff;">${escapeHtml(s.sku)} — ${escapeHtml(s.description)} (${s.available_qty} un.)</div>
-                            <div style="font-size:0.74rem; color:#7dd3fc; margin-top:2px;">${escapeHtml(stripLeadingEmoji(s.logistics_status))} • ETA: ${escapeHtml(s.eta_forecast)}</div>
+            // 2) Bloco único e enxuto de Máquinas em Estoque / EADI / Trânsito
+            const stockItems = (data.transit_and_eadi || []).slice(0, 6);
+            if (stockItems.length > 0) {
+                const sRows = stockItems.map((s) => {
+                    const stText = s.short_stage || stripLeadingEmoji(s.logistics_status);
+                    const sColor = s.stage_color || '#38bdf8';
+                    const idx = pushCand(`Modelo ${s.sku}: ${stText} (${s.available_qty} un. • Previsão: ${s.eta_forecast})`);
+                    return `
+                        <div class="rx-row">
+                            <div style="min-width: 0;">
+                                <div class="rx-item-main">${escapeHtml(s.sku)} — ${escapeHtml(s.description)} (${s.available_qty} un.)</div>
+                                <div class="rx-item-sub">Previsão: ${escapeHtml(s.eta_forecast)}</div>
+                            </div>
+                            <div class="rx-right">
+                                <span class="rx-stage-pill" style="color:${sColor}; border-color:${sColor}44; background:${sColor}14;">
+                                    ${escapeHtml(stText)}
+                                </span>
+                                ${allowBindToTicket ? `<button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${idx})">Vincular</button>` : ''}
+                            </div>
                         </div>
-                        ${allowBindToTicket ? `<button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${idx})">Vincular ao chamado</button>` : ''}
+                    `;
+                }).join('');
+
+                blocks.push(`
+                    <div class="rx-group-card">
+                        <div class="rx-group-head">
+                            <span class="rx-group-title">Posição de Máquinas (EADI / Trânsito)</span>
+                            <span class="rx-group-count">${stockItems.length} lote(s)</span>
+                        </div>
+                        <div>${sRows}</div>
                     </div>
                 `);
-            });
+            }
 
-            (data.spare_parts || []).slice(0, 4).forEach((sp) => {
-                const idx = pushCand(`Peça ${sp.req_code}: ${sp.stage_label} (${sp.items_summary})`);
-                rows.push(`
-                    <div class="raiox-item">
-                        <div>
-                            <div style="font-size:0.79rem; font-weight:600; color:#fff;">Peça ${escapeHtml(sp.req_code)} — ${escapeHtml(sp.client_name)}</div>
-                            <div style="font-size:0.74rem; color:#fcd34d; margin-top:2px;">${escapeHtml(sp.stage_label)} • ${escapeHtml(sp.items_summary)}</div>
-                        </div>
-                        ${allowBindToTicket ? `<button type="button" class="btn btn-sm" onclick="applyRaioXCandidate(${idx})">Vincular ao chamado</button>` : ''}
-                    </div>
-                `);
-            });
-
+            // 3) Triagem Técnica (somente quando buscar modelo específico de máquina)
             (data.technical_guides || []).slice(0, 1).forEach((tg) => {
-                rows.push(`
-                    <div class="raiox-item" style="display:block;">
-                        <div style="font-size:0.79rem; font-weight:600; color:#fff; margin-bottom:5px;">
-                            Triagem Técnica — ${escapeHtml(tg.title)} ${tg.requires_compressed_air ? '(Exige Ar Comprimido 6 bar)' : ''}
+                blocks.push(`
+                    <div class="rx-group-card">
+                        <div class="rx-group-head">
+                            <span class="rx-group-title">Triagem Técnica — ${escapeHtml(tg.title)}</span>
+                            <span class="rx-group-count">${tg.requires_compressed_air ? 'Exige Ar 6 bar' : 'Elétrica'}</span>
                         </div>
-                        ${(tg.triage_questions || []).map((q) => `<div style="font-size:0.74rem; color:var(--muted); margin-top:3px;">• ${escapeHtml(stripLeadingEmoji(q))}</div>`).join('')}
+                        <div style="padding: 9px 13px;">
+                            ${(tg.triage_questions || []).map((q) => `<div style="font-size:0.74rem; color:var(--muted); margin-bottom:3px;">• ${escapeHtml(stripLeadingEmoji(q))}</div>`).join('')}
+                        </div>
                     </div>
                 `);
             });
 
-            if (!rows.length) {
+            if (!blocks.length) {
                 return `<div style="padding:14px; border:1px dashed var(--border-strong); border-radius:8px; font-size:0.76rem; color:var(--muted);">
-                    Nenhum projeto, lote internacional ou pedido SOL-PEC pendente no MRP para este filtro. Para informações do ERP Next (saldo de prateleira, boleto, NF ou transportadora), basta enviar ao setor responsável.
+                    Nenhum projeto, lote internacional ou peça SOL-PEC em andamento no MRP para este filtro. Para dados do ERP Next (prateleira, boleto, NF ou transportadora), envie ao setor responsável.
                 </div>`;
             }
-            return rows.join('');
+            return blocks.join('');
         }
 
         // =========================================================================

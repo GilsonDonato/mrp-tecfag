@@ -562,15 +562,25 @@ module.exports = function registerCustomerVoiceTestModule({
         return '📋 Lote Programado em Reposição';
     }
 
-    function translatePartsStageCustomerSafe(stage) {
+    function translatePartsStageShort(stage) {
         const s = String(stage || '').toUpperCase();
-        if (s.includes('1_')) return '1. Em Triagem Técnica de Código/Modelo';
-        if (s.includes('2_')) return '2. Em Cotação / Verificação de Suprimentos';
-        if (s.includes('3_')) return '3. Orçamento Pronto p/ Aprovação do Cliente';
-        if (s.includes('4_')) return '4. Pedido Aprovado — Preparando Compra/Despacho';
-        if (s.includes('5_')) return '5. Peça em Trânsito (Remessa Expressa / Importação)';
-        if (s.includes('6_') || s.includes('CONCLU')) return '6. Peça Recebida / Atendimento Concluído';
-        return stage || 'Em andamento';
+        if (s.includes('1_')) return { short: 'Triagem Técnica', color: '#38bdf8' };
+        if (s.includes('2_')) return { short: 'Em Cotação', color: '#a855f7' };
+        if (s.includes('3_')) return { short: 'Orçamento Pronto', color: '#f59e0b' };
+        if (s.includes('4_')) return { short: 'Pedido Aprovado', color: '#06b6d4' };
+        if (s.includes('5_')) return { short: 'Peça em Trânsito', color: '#10b981' };
+        if (s.includes('6_') || s.includes('CONCLU')) return { short: 'Concluído', color: '#64748b' };
+        return { short: stage || 'Em Andamento', color: '#94a3b8' };
+    }
+
+    function translateStockStageShort(stage) {
+        const s = String(stage || '').toUpperCase();
+        if (s.includes('EADI')) return { short: 'No EADI Bauru', color: '#10b981' };
+        if (s.includes('PORTO') || s.includes('DESEMBARAC')) return { short: 'Em Desembaraço', color: '#f59e0b' };
+        if (s.includes('NAVIO') || s.includes('TRANSITO') || s.includes('EMBARC')) return { short: 'Em Trânsito Marítimo', color: '#38bdf8' };
+        if (s.includes('PACKING')) return { short: 'Pronto p/ Embarque', color: '#a855f7' };
+        if (s.includes('FABRICA')) return { short: 'Em Fabricação', color: '#94a3b8' };
+        return { short: 'Em Reposição', color: '#94a3b8' };
     }
 
     async function runCustomerRaioX(input) {
@@ -598,7 +608,12 @@ module.exports = function registerCustomerVoiceTestModule({
                  ORDER BY lastUpdate DESC LIMIT 8`,
                 [tLike, tLike, tLike, tLike]
             );
-            rows.filter((r) => !r.is_archived).forEach((r) => { if (!projMap.has(r.code)) projMap.set(r.code, r); });
+            rows.filter((r) =>
+                !r.is_archived &&
+                Number(r.fase || 1) < 10 &&
+                !String(r.motivoPerda || '').trim() &&
+                String(r.validation_status || '').toUpperCase() !== 'CANCELADO'
+            ).forEach((r) => { if (!projMap.has(r.code)) projMap.set(r.code, r); });
         }
         const safeProjects = [...projMap.values()].slice(0, 6).map((p) => {
             let etaDelivery = p.import_eta_warehouse_date || p.import_eta_port_date || '';
@@ -639,7 +654,7 @@ module.exports = function registerCustomerVoiceTestModule({
                  FROM stock_order_items i
                  JOIN stock_orders o ON o.id = i.order_id
                  WHERE (UPPER(i.sku) LIKE UPPER(?) OR UPPER(i.description) LIKE UPPER(?) OR UPPER(COALESCE(o.project_code, '')) LIKE UPPER(?) OR UPPER(COALESCE(o.client_name, '')) LIKE UPPER(?))
-                   AND UPPER(COALESCE(o.stage, '')) NOT IN ('CANCELADO')
+                   AND UPPER(COALESCE(o.stage, '')) NOT IN ('CANCELADO', 'CONCLUIDO', 'CONCLUÍDO', 'DOCA', 'ENTREGUE')
                  ORDER BY o.id DESC LIMIT 8`,
                 [tLike, tLike, tLike, tLike]
             );
@@ -651,10 +666,13 @@ module.exports = function registerCustomerVoiceTestModule({
             const isEadi = String(r.stage || '').toUpperCase().includes('EADI');
             const availableQty = isEadi ? Math.max(0, baseQty - cleared) : baseQty;
             const modeUpper = `${r.transport_mode || ''} ${r.courier_service || ''}`.toUpperCase();
+            const stInfo = translateStockStageShort(r.stage);
             return {
                 sku: r.sku,
                 description: r.description || r.sku,
                 logistics_status: translateStockStageCustomerSafe(r.stage),
+                short_stage: stInfo.short,
+                stage_color: stInfo.color,
                 is_eadi_ready: isEadi && availableQty > 0,
                 available_qty: availableQty,
                 modality: modeUpper.includes('FEDEX') || modeUpper.includes('AEREO') || modeUpper.includes('COURIER')
@@ -665,37 +683,55 @@ module.exports = function registerCustomerVoiceTestModule({
             };
         }).filter((x) => x.available_qty > 0).slice(0, 8);
 
-        // 3) Solicitações de Peças (tecfag_pecas.db — SOL-PEC) em modo 100% READ-ONLY e SEM fornecedor/FOB
+        // 3) Solicitações de Peças ATIVAS (tecfag_pecas.db — SOL-PEC) em modo 100% READ-ONLY, ocultando concluídas/canceladas e sem códigos internos poluídos
         const partsMap = new Map();
         for (const term of [...new Set([...clientAndRefTerms, ...machineTerms])].slice(0, 3)) {
             const tLike = `%${term}%`;
             const rows = await partsReadAll(
                 `SELECT r.id, r.req_code, r.stage, r.urgency, r.client_name, r.machine_sku, r.machine_name, r.created_at,
-                        GROUP_CONCAT(i.qty || 'x ' || i.part_name_pt || ' (' || COALESCE(i.intl_modality, 'Padrão') || ', ~' || COALESCE(i.intl_lead_time_days, 15) || 'd)', ' | ') as items_summary
+                        GROUP_CONCAT(
+                            CASE
+                                WHEN i.qty IS NULL OR i.qty <= 0 THEN i.part_name_pt
+                                ELSE CAST(CAST(ROUND(i.qty) AS INTEGER) AS TEXT) || ' un. ' || i.part_name_pt
+                            END,
+                            ' + '
+                        ) as items_summary
                  FROM parts_requests r
                  LEFT JOIN parts_request_items i ON i.request_id = r.id
-                 WHERE UPPER(r.client_name) LIKE UPPER(?)
-                    OR UPPER(r.req_code) LIKE UPPER(?)
-                    OR UPPER(COALESCE(r.machine_sku, '')) LIKE UPPER(?)
-                    OR UPPER(COALESCE(r.machine_name, '')) LIKE UPPER(?)
-                    OR EXISTS (
-                        SELECT 1 FROM parts_request_items pi
-                        WHERE pi.request_id = r.id AND (UPPER(pi.part_name_pt) LIKE UPPER(?) OR UPPER(COALESCE(pi.erp_sku, '')) LIKE UPPER(?))
-                    )
+                 WHERE UPPER(COALESCE(r.stage, '')) NOT LIKE '%CONCLU%'
+                   AND UPPER(COALESCE(r.stage, '')) NOT LIKE '%CANCEL%'
+                   AND UPPER(COALESCE(r.stage, '')) NOT LIKE '6_%'
+                   AND (
+                        UPPER(r.client_name) LIKE UPPER(?)
+                        OR UPPER(r.req_code) LIKE UPPER(?)
+                        OR UPPER(COALESCE(r.machine_sku, '')) LIKE UPPER(?)
+                        OR UPPER(COALESCE(r.machine_name, '')) LIKE UPPER(?)
+                        OR EXISTS (
+                            SELECT 1 FROM parts_request_items pi
+                            WHERE pi.request_id = r.id AND (UPPER(pi.part_name_pt) LIKE UPPER(?) OR UPPER(COALESCE(pi.erp_sku, '')) LIKE UPPER(?))
+                        )
+                   )
                  GROUP BY r.id
-                 ORDER BY r.id DESC LIMIT 6`,
+                 ORDER BY r.id DESC LIMIT 10`,
                 [tLike, tLike, tLike, tLike, tLike, tLike]
             );
             rows.forEach((r) => { if (!partsMap.has(r.req_code)) partsMap.set(r.req_code, r); });
         }
-        const safeParts = [...partsMap.values()].slice(0, 6).map((pr) => ({
-            req_code: pr.req_code,
-            client_name: pr.client_name,
-            stage_label: translatePartsStageCustomerSafe(pr.stage),
-            urgency: pr.urgency,
-            machine_label: [pr.machine_name, pr.machine_sku].filter(Boolean).join(' • ') || 'Peça avulsa',
-            items_summary: pr.items_summary || 'Itens em detalhamento técnico'
-        }));
+        const safeParts = [...partsMap.values()].slice(0, 10).map((pr) => {
+            const stInfo = translatePartsStageShort(pr.stage);
+            const shortMachine = String(pr.machine_name || '').split('-')[0].trim() || pr.machine_sku || '';
+            return {
+                req_code: pr.req_code,
+                client_name: pr.client_name,
+                stage_label: stInfo.short,
+                short_stage: stInfo.short,
+                stage_color: stInfo.color,
+                urgency: pr.urgency,
+                machine_short: shortMachine,
+                machine_label: [pr.machine_name, pr.machine_sku].filter(Boolean).join(' • ') || 'Peça avulsa',
+                items_summary: pr.items_summary || 'Peça em identificação técnica'
+            };
+        });
 
         // 4) Guia de Triagem Rápida dos 65 Checklists Técnicos Oficiais + Catálogo de SKUs
         const templates = getOfficialChecklists();
