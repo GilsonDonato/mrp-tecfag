@@ -620,9 +620,18 @@ module.exports = function registerCustomerVoiceTestModule({
     // COPILOTO DE ARGUMENTOS COMERCIAIS & MENSAGEM PRONTA P/ WHATSAPP
     // (100% blindado contra exposição de fornecedores, invoices e preços FOB)
     // =========================================================================
+    function stripWhatsappDecorations(str) {
+        return String(str || '')
+            .replace(/[*_~`]/g, '')
+            .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '')
+            .replace(/[ \t]{2,}/g, ' ')
+            .trim();
+    }
+
     function generateCommercialArguments({
         topic,
         clientName,
+        clientContactName,
         machineName,
         machineSku,
         sellerName,
@@ -630,50 +639,58 @@ module.exports = function registerCustomerVoiceTestModule({
         mrpContextSummary,
         departmentResponse
     }) {
-        const firstNameClient = String(clientName || 'Cliente').split(/\s+/)[0];
-        const equipLabel = [machineName, machineSku ? `(${machineSku})` : ''].filter(Boolean).join(' ') || 'seu equipamento';
-        const sellerShort = String(sellerName || 'seu consultor Tecfag').split('(')[0].trim();
-        const origShort = String(originalSellerName || '').split('(')[0].trim();
+        const contactFirst = String(clientContactName || '').split(/[\s(•/-]+/)[0].trim();
+        const rawClientFirst = String(clientName || 'Cliente').trim().split(/\s+/)[0];
+        const rawPick = (contactFirst && contactFirst.length >= 2 && !/^\d/.test(contactFirst)) ? contactFirst : rawClientFirst;
+        const firstNameClient = (rawPick.length > 3 && rawPick === rawPick.toUpperCase())
+            ? (rawPick.charAt(0).toUpperCase() + rawPick.slice(1).toLowerCase())
+            : rawPick;
+
+        const equipLabel = stripWhatsappDecorations([machineName, machineSku ? `(${machineSku})` : ''].filter(Boolean).join(' ')) || 'seu equipamento';
+        const sellerShort = stripWhatsappDecorations(String(sellerName || 'seu consultor Tecfag').split('(')[0]);
+        const origShort = stripWhatsappDecorations(String(originalSellerName || '').split('(')[0]);
         const coverNote = (origShort && origShort !== sellerShort)
-            ? ` (estou cuidando pessoalmente do seu atendimento durante as férias de *${origShort}*)`
+            ? ` (estou cuidando pessoalmente do seu atendimento durante as férias de ${origShort})`
             : '';
+        const cleanDeptResp = stripWhatsappDecorations(departmentResponse);
+        const cleanMrpCtx = stripWhatsappDecorations(mrpContextSummary);
 
         const scripts = {
             PRAZO_ATRASO_MAQUINA: {
-                postureTitle: '🚢 Postura Comercial: Transparência Aduaneira/Logística + Data de Próximo Retorno',
+                postureTitle: 'Postura Comercial: Transparência Aduaneira/Logística + Data de Próximo Retorno',
                 dontDo: 'Nunca "chute" uma data para encerrar a ligação nem culpe setores internos.',
-                phoneScript: `"Compreendo perfeitamente sua programação de produção. Consultei agora em tempo real nosso painel logístico: ${mrpContextSummary || `o equipamento ${equipLabel} encontra-se em etapa externa obrigatória de trânsito/desembaraço internacional`}. Eu assumi pessoalmente o monitoramento desse lote no meu painel e já deixei agendado para te atualizar preventivamente sem você precisar ligar cobrando."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\nConforme conversamos, verifiquei agora a posição atualizada de *${equipLabel}*:\n📌 *Status atual:* ${departmentResponse || mrpContextSummary || 'Em trânsito logístico / liberação aduaneira monitorada pela nossa equipe.'}\n\nEu sou o seu ponto focal aqui dentro da Tecfag e deixei um alerta ativo na minha agenda para te posicionar de cada avanço até a entrega na sua fábrica. Qualquer dúvida, pode falar direto comigo!`
+                phoneScript: `"Compreendo perfeitamente sua programação de produção. Consultei agora em tempo real nosso painel logístico: ${cleanMrpCtx || `o equipamento ${equipLabel} encontra-se em etapa externa obrigatória de trânsito/desembaraço internacional`}. Eu assumi pessoalmente o monitoramento desse lote no meu painel e já deixei agendado para te atualizar preventivamente sem você precisar ligar cobrando."`,
+                whatsappMessage: `Olá, ${firstNameClient}! Aqui é ${sellerShort}, da Tecfag${coverNote}.\n\nConforme conversamos, verifiquei agora a posição atualizada de ${equipLabel}:\nStatus atual: ${cleanDeptResp || cleanMrpCtx || 'Em trânsito logístico / liberação aduaneira monitorada pela nossa equipe.'}\n\nEu sou o seu ponto focal aqui dentro da Tecfag e deixei um alerta ativo na minha agenda para te posicionar de cada avanço até a entrega na sua fábrica. Qualquer dúvida, pode falar direto comigo.`
             },
             PECA_REPOSICAO: {
-                postureTitle: '⚙️ Postura Comercial: Prioridade de Produção + Rastreio de Remessa',
+                postureTitle: 'Postura Comercial: Prioridade de Produção + Rastreio de Remessa',
                 dontDo: 'Não mande o cliente ligar sozinho para o setor de Peças — assuma a ponte!',
-                phoneScript: `"Já localizei seu cadastro aqui no sistema. ${mrpContextSummary ? `Vi aqui que ${mrpContextSummary}.` : `Vou acionar agora mesmo nossa equipe de Peças & Reposição para confirmar disponibilidade imediata em prateleira ou a remessa expressa para ${equipLabel}.`} Fique tranquilo que eu mesmo estou cobrando internamente e te dou o retorno exato ainda dentro do nosso prazo de prioridade."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\nJá estou cuidando pessoalmente da sua solicitação de peça para *${equipLabel}*:\n⚙️ *Posicionamento:* ${departmentResponse || mrpContextSummary || 'Acionei nossa equipe de Peças com prioridade para confirmar saldo físico / previsão exata de chegada.'}\n\nSigo acompanhando internamente por aqui e te aviso assim que tivermos o próximo passo!`
+                phoneScript: `"Já localizei seu cadastro aqui no sistema. ${cleanMrpCtx ? `Vi aqui que ${cleanMrpCtx}.` : `Vou acionar agora mesmo nossa equipe de Peças & Reposição para confirmar disponibilidade imediata em prateleira ou a remessa expressa para ${equipLabel}.`} Fique tranquilo que eu mesmo estou cobrando internamente e te dou o retorno exato ainda dentro do nosso prazo de prioridade."`,
+                whatsappMessage: `Olá, ${firstNameClient}! Aqui é ${sellerShort}, da Tecfag${coverNote}.\n\nJá estou cuidando pessoalmente da sua solicitação de peça para ${equipLabel}:\nPosicionamento: ${cleanDeptResp || cleanMrpCtx || 'Acionei nossa equipe de Peças com prioridade para confirmar saldo físico e previsão exata de chegada.'}\n\nSigo acompanhando internamente por aqui e te aviso assim que tivermos o próximo passo.`
             },
             DIFICULDADE_USO_TECNICA: {
-                postureTitle: '🛠️ Postura Comercial: Acolhimento Imediato + Triagem Rápida em Vídeo (15s)',
+                postureTitle: 'Postura Comercial: Acolhimento Imediato + Triagem Rápida em Vídeo (15s)',
                 dontDo: 'Não prometa visita presencial precipitada nem diga "isso é só com a assistência".',
                 phoneScript: `"Entendi exatamente o que está acontecendo na sua linha com ${equipLabel}. Para ganharmos velocidade máxima, me envie agora no meu WhatsApp um vídeo curto de 15 segundos mostrando o painel/regulagem e me confirme se a alimentação elétrica (e pressão de ar, se aplicável) está estável. Eu já estou abrindo prioridade direto com nossa liderança técnica e acompanho com você até a máquina rodar 100%."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\nSobre o funcionamento de *${equipLabel}*:\n🛠️ *Orientação Técnica:* ${departmentResponse || 'Já abri atendimento prioritário com nossa liderança de Pós-Venda/Assistência Técnica. Se puder me responder aqui com um vídeo curto (15s) do ponto da máquina em operação, agilizamos o diagnóstico na hora!'}\n\nEstou acompanhando de perto com a nossa equipe técnica até resolvermos 100%.`
+                whatsappMessage: `Olá, ${firstNameClient}! Aqui é ${sellerShort}, da Tecfag${coverNote}.\n\nSobre o funcionamento de ${equipLabel}:\nOrientação Técnica: ${cleanDeptResp || 'Já abri atendimento prioritário com nossa liderança de Pós-Venda e Assistência Técnica. Se puder me responder aqui com um vídeo curto (15s) do ponto da máquina em operação, agilizamos o diagnóstico na hora.'}\n\nEstou acompanhando de perto com a nossa equipe técnica até resolvermos 100%.`
             },
             FINANCEIRO_BOLETO_NF: {
-                postureTitle: '💰 Postura Comercial: Agilidade Sem Burocracia com o Financeiro',
+                postureTitle: 'Postura Comercial: Agilidade Sem Burocracia com o Financeiro',
                 dontDo: 'Não transfira o cliente às cegas para fila telefônica do Financeiro.',
                 phoneScript: `"Pode deixar comigo! Já registrei aqui sua solicitação financeira com prazo prioritário direto para a nossa coordenação de Faturamento/Financeiro no ERP. Assim que gerarem o documento/confirmação, eu mesmo confiro e já te encaminho no seu WhatsApp e e-mail."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\nSobre sua solicitação financeira/fiscal:\n💰 *Retorno:* ${departmentResponse || 'Já direcionei com prioridade ao nosso departamento Financeiro e te envio o documento/confirmação por aqui assim que emitido.'}\n\nConte comigo para o que precisar!`
+                whatsappMessage: `Olá, ${firstNameClient}! Aqui é ${sellerShort}, da Tecfag${coverNote}.\n\nSobre sua solicitação financeira/fiscal:\nRetorno: ${cleanDeptResp || 'Já direcionei com prioridade ao nosso departamento Financeiro e te envio o documento/confirmação por aqui assim que emitido.'}\n\nConte comigo para o que precisar.`
             },
             RASTREIO_TRANSPORTE: {
-                postureTitle: '🚚 Postura Comercial: Posição Clara de Coleta e Rota de Entrega',
+                postureTitle: 'Postura Comercial: Posição Clara de Coleta e Rota de Entrega',
                 dontDo: 'Não deixe o cliente apenas com o número da NF sem verificar com a Expedição.',
                 phoneScript: `"Já acionei nossa liderança de Expedição/Logística para rastrear junto à transportadora a posição atualizada da sua entrega. Assim que confirmarem a rota/previsão na sua cidade, eu te passo imediatamente por mensagem."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\nSeguem as informações atualizadas sobre o transporte de *${equipLabel}*:\n🚚 *Status de Entrega:* ${departmentResponse || mrpContextSummary || 'Nossa equipe de Logística já está rastreando a posição exata junto à transportadora e te atualizo em seguida.'}\n\nPermaneço à disposição!`
+                whatsappMessage: `Olá, ${firstNameClient}! Aqui é ${sellerShort}, da Tecfag${coverNote}.\n\nSeguem as informações atualizadas sobre o transporte de ${equipLabel}:\nStatus de Entrega: ${cleanDeptResp || cleanMrpCtx || 'Nossa equipe de Logística já está rastreando a posição exata junto à transportadora e te atualizo em seguida.'}\n\nPermaneço à disposição.`
             },
             CONTRATO_PEDIDO: {
-                postureTitle: '📋 Postura Comercial: Alinhamento Documental Rápido via Back Office',
+                postureTitle: 'Postura Comercial: Alinhamento Documental Rápido via Back Office',
                 dontDo: 'Não deixe pendência cadastral travar o faturamento do cliente sem retorno.',
                 phoneScript: `"Já anotei todos os detalhes e acionei nosso Back Office Comercial para ajustar/validar a documentação do seu pedido com prioridade. Eu mesmo acompanho a liberação e te confirmo por mensagem."`,
-                whatsappMessage: `Olá, *${firstNameClient}*! Aqui é *${sellerShort}*, da *Tecfag*${coverNote}.\n\n📋 *Atualização do seu pedido:* ${departmentResponse || 'Nosso Back Office Comercial já está processando sua solicitação e te confirmo a conclusão na sequência.'}\n\nQualquer dúvida, estou por aqui!`
+                whatsappMessage: `Olá, ${firstNameClient}! Aqui é ${sellerShort}, da Tecfag${coverNote}.\n\nAtualização do seu pedido: ${cleanDeptResp || 'Nosso Back Office Comercial já está processando sua solicitação e te confirmo a conclusão na sequência.'}\n\nQualquer dúvida, estou por aqui.`
             }
         };
 
@@ -986,6 +1003,7 @@ module.exports = function registerCustomerVoiceTestModule({
         const copilot = generateCommercialArguments({
             topic: row.request_topic,
             clientName: row.client_name,
+            clientContactName: row.client_contact_name || '',
             machineName: row.machine_name,
             machineSku: row.machine_sku,
             sellerName: row.seller_name,
