@@ -2459,7 +2459,7 @@
         };
 
         const SUGGESTED_LEADERS = [
-            { label: 'Jerlayne — RH / DHO (validação da Central da Recepção)', username: 'rh@tecfag.com.br' },
+            { label: 'Jerlayne — RH / DHO (validação da Central da Recepção)', username: 'dho@tecfag.com.br' },
             { label: 'Recepção Tecfag — Roseli & Equipe (4 abas da Recepção)', username: 'recepcao@tecfag.com.br' },
             { label: 'Vinícius Vidotti — Gerente Comercial (vê 5ª aba Satisfação & Diagnóstico)', username: 'vendas9@tecfag.com.br' },
             { label: 'Jhenifer — Importação & Comex (aviso FedEx/DHL/UPS)', username: 'adm@tecfag.com.br' },
@@ -2520,19 +2520,34 @@
         }
         window.addEventListener('click', () => closeOptionsMenu());
 
+        const PILOT_DIRECT_AUTH_ALIASES = {
+            'dho@tecfag.com.br': 'jerlayne',
+            'dho': 'jerlayne',
+            'jerlayne@tecfag.com.br': 'jerlayne'
+        };
+
         async function doPilotDirectLogin() {
-            const username = document.getElementById('gate-login-user').value.trim();
+            const rawUsername = document.getElementById('gate-login-user').value.trim();
             const password = document.getElementById('gate-login-pass').value;
             const btn = document.getElementById('btn-gate-login');
-            if (!username || !password) return;
+            if (!rawUsername || !password) return;
             btn.disabled = true;
             try {
-                const res = await fetch('/api/auth/login', {
+                let res = await fetch('/api/auth/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ username, password })
+                    body: JSON.stringify({ username: rawUsername, password })
                 });
-                const data = await res.json();
+                let data = await res.json();
+                const fallbackUser = PILOT_DIRECT_AUTH_ALIASES[rawUsername.toLowerCase()];
+                if ((!res.ok || !data.token) && fallbackUser) {
+                    res = await fetch('/api/auth/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username: fallbackUser, password })
+                    });
+                    data = await res.json();
+                }
                 if (!res.ok || !data.token) throw new Error(data.error || 'Login inválido');
                 localStorage.setItem('tecfag_session_token', data.token);
                 if (data.user) localStorage.setItem('tecfag_user_data', JSON.stringify(data.user));
