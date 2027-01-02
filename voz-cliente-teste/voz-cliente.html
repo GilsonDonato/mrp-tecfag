@@ -1302,7 +1302,7 @@
                         📒 Contatos Úteis
                     </button>
                     <button type="button" class="seg-tab" id="rec-tab-diagnostic" style="display: none; border-left: 1px solid var(--border-strong); margin-left: 4px; padding-left: 14px; color: #7dd3fc;" onclick="switchReceptionTab('DIAGNOSTIC')">
-                        📊 Diagnóstico Comercial
+                        📊 Satisfação & Diagnóstico
                     </button>
                 </div>
 
@@ -1311,27 +1311,27 @@
                 </div>
             </div>
 
-            <!-- ABA 1: REGISTRO DE LIGAÇÕES EM 5 SEGUNDOS (100% NEUTRO NA TELA DA RECEPÇÃO) -->
+            <!-- ABA 1: REGISTRO DE LIGAÇÕES EM 5 SEGUNDOS (VENDEDOR OU DIRETO P/ SETOR) -->
             <div id="rec-view-calls">
                 <div class="rec-intake-card">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
                         <span style="font-size: 0.8rem; font-weight: 700; color: #e2e8f0;">
-                            📞 Registrar Ligação para Vendedor (5 segundos)
+                            📞 Registrar Ligação Recebida (5 segundos — Vendedor ou Setor Direto)
                         </span>
                         <span style="font-size: 0.72rem; color: var(--muted);">
-                            Ao selecionar o cliente da base ERP, o CNPJ, telefone e vendedor já são preenchidos.
+                            Escolha se o cliente pediu um <strong>Setor Direto</strong> (Peças, Assistência, Financeiro...) ou um <strong>Vendedor</strong>.
                         </span>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1.45fr 1.15fr 1.2fr 1.1fr; gap: 10px; margin-bottom: 11px;">
+                    <div style="display: grid; grid-template-columns: 1.45fr 1.25fr 1.15fr 1.05fr; gap: 10px; margin-bottom: 11px;">
                         <div class="field ac-wrap" style="margin: 0;">
                             <label>Cliente / Empresa* <span style="color:#38bdf8; font-weight:500;">(Busca ERP 48 mil)</span></label>
-                            <input type="text" id="call-client-name" class="input" autocomplete="off" placeholder="Digite nome da empresa ou CNPJ..." oninput="searchClientAutocomplete('call', this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitInlineReceptionCall();}">
+                            <input type="text" id="call-client-name" class="input" autocomplete="off" placeholder="Digite nome da empresa ou CNPJ..." oninput="searchClientAutocomplete('call', this.value); checkRepeatClientCallHint(this.value);" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitInlineReceptionCall();}">
                             <div class="ac-dropdown" id="ac-list-call"></div>
                             <input type="hidden" id="call-client-cnpj">
                         </div>
                         <div class="field" style="margin: 0;">
-                            <label>Vendedor Procurado*</label>
+                            <label>Quem o cliente procurou?*</label>
                             <select id="call-seller" class="input" onchange="onInlineCallSellerChanged()"></select>
                         </div>
                         <div class="field" style="margin: 0;">
@@ -1350,22 +1350,22 @@
                         <div style="display: flex; align-items: center; gap: 9px; flex-wrap: wrap;">
                             <span style="font-size: 0.73rem; font-weight: 600; color: var(--muted);">O que ocorreu no ramal:</span>
                             <div class="call-outcome-pills" id="call-outcome-pills">
-                                <button type="button" class="call-outcome-pill active" data-code="ANSWERED" onclick="selectInlineCallOutcome('ANSWERED')">
+                                <button type="button" class="call-outcome-pill active" data-code="ANSWERED" id="pill-out-ANSWERED" onclick="selectInlineCallOutcome('ANSWERED')">
                                     Atendeu o cliente
                                 </button>
-                                <button type="button" class="call-outcome-pill" data-code="IN_ANOTHER_CALL" onclick="selectInlineCallOutcome('IN_ANOTHER_CALL')" title="Ramal estava ocupado em outra ligação">
+                                <button type="button" class="call-outcome-pill" data-code="IN_ANOTHER_CALL" id="pill-out-IN_ANOTHER_CALL" onclick="selectInlineCallOutcome('IN_ANOTHER_CALL')" title="Ramal estava ocupado em outra ligação">
                                     Em outra linha
                                 </button>
-                                <button type="button" class="call-outcome-pill" data-code="RANG_NO_ANSWER" onclick="selectInlineCallOutcome('RANG_NO_ANSWER')" title="O telefone chamou na mesa e ninguém atendeu">
+                                <button type="button" class="call-outcome-pill" data-code="RANG_NO_ANSWER" id="pill-out-RANG_NO_ANSWER" onclick="selectInlineCallOutcome('RANG_NO_ANSWER')" title="O telefone chamou e ninguém atendeu">
                                     Chamou / Não atendeu
                                 </button>
-                                <button type="button" class="call-outcome-pill" data-code="PASSED_TO_SECTOR" onclick="selectInlineCallOutcome('PASSED_TO_SECTOR')" title="Vendedor falou no ramal e pediu para passar a outro departamento">
+                                <button type="button" class="call-outcome-pill" data-code="PASSED_TO_SECTOR" id="pill-out-PASSED_TO_SECTOR" onclick="selectInlineCallOutcome('PASSED_TO_SECTOR')" title="Pediu para transferir a ligação a outro departamento">
                                     Pediu p/ passar a setor
                                 </button>
-                                <button type="button" class="call-outcome-pill" data-code="ASKED_TAKE_MESSAGE" onclick="selectInlineCallOutcome('ASKED_TAKE_MESSAGE')" title="Vendedor falou no ramal e pediu para anotar recado">
+                                <button type="button" class="call-outcome-pill" data-code="ASKED_TAKE_MESSAGE" id="pill-out-ASKED_TAKE_MESSAGE" onclick="selectInlineCallOutcome('ASKED_TAKE_MESSAGE')" title="Anotado recado para retorno">
                                     Pediu p/ anotar recado
                                 </button>
-                                <button type="button" class="call-outcome-pill" data-code="ABSENT_VACATION" onclick="selectInlineCallOutcome('ABSENT_VACATION')">
+                                <button type="button" class="call-outcome-pill" data-code="ABSENT_VACATION" id="pill-out-ABSENT_VACATION" onclick="selectInlineCallOutcome('ABSENT_VACATION')">
                                     Externo / Férias
                                 </button>
                             </div>
@@ -1376,9 +1376,14 @@
                             </div>
                         </div>
 
-                        <button type="button" class="btn btn-primary" onclick="submitInlineReceptionCall()" style="padding: 8px 18px;">
-                            Registrar Ligação
-                        </button>
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <button type="button" class="chip" id="btn-call-followup-flag" onclick="toggleCallFollowupFlag()" title="Marque se o cliente ligou novamente cobrando retorno ou reclamando de demora">
+                                🔄 Cobrando retorno / prazo
+                            </button>
+                            <button type="button" class="btn btn-primary" onclick="submitInlineReceptionCall()" style="padding: 8px 18px;">
+                                Registrar Ligação
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1387,12 +1392,13 @@
                     <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                         <button type="button" class="chip active" id="call-chip-ALL" onclick="setCallQuickFilter('ALL')">Todas</button>
                         <button type="button" class="chip" id="call-chip-TODAY" onclick="setCallQuickFilter('TODAY')">Hoje</button>
+                        <button type="button" class="chip" id="call-chip-DIRECT_SECTOR" onclick="setCallQuickFilter('DIRECT_SECTOR')">Direto p/ Setores</button>
                         <button type="button" class="chip" id="call-chip-PENDING_CONTACT" onclick="setCallQuickFilter('PENDING_CONTACT')">Não Atendeu / Recado</button>
                         <button type="button" class="chip" id="call-chip-PASSED_TO_SECTOR" onclick="setCallQuickFilter('PASSED_TO_SECTOR')">Passadas p/ Setor</button>
                     </div>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <select id="call-filter-seller" class="input" style="width: 190px;" onchange="renderReceptionCallsTable()">
-                            <option value="ALL">Todos os vendedores</option>
+                        <select id="call-filter-seller" class="input" style="width: 210px;" onchange="renderReceptionCallsTable()">
+                            <option value="ALL">Todos (Setores & Vendedores)</option>
                         </select>
                         <input type="search" id="call-search" class="input" style="width: 220px;" placeholder="Buscar cliente ou contato..." oninput="renderReceptionCallsTable()">
                     </div>
@@ -1404,7 +1410,7 @@
                             <tr>
                                 <th>Data / Hora</th>
                                 <th>Cliente / Quem Ligou</th>
-                                <th>Vendedor Procurado</th>
+                                <th>Quem Procurou</th>
                                 <th>Assunto</th>
                                 <th>Desfecho no Ramal</th>
                                 <th style="text-align: right;"></th>
@@ -1567,11 +1573,11 @@
                 </div>
             </div>
 
-            <!-- ABA 5 (EXCLUSIVA GILSON & VINÍCIUS — INVISÍVEL PARA A RECEPÇÃO): DIAGNÓSTICO COMERCIAL -->
+            <!-- ABA 5 (EXCLUSIVA GILSON & VINÍCIUS — INVISÍVEL PARA A RECEPÇÃO): SATISFAÇÃO DO CLIENTE & DIAGNÓSTICO -->
             <div id="rec-view-diagnostic" style="display: none;">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 14px; border-radius: 9px; background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(56, 189, 248, 0.28); margin-bottom: 14px;">
                     <div style="font-size: 0.76rem; color: #e0f2fe;">
-                        <strong>📊 Visão Exclusiva — Diretoria & Gerência Comercial:</strong> invisível nos computadores da Recepção. Separa cirurgicamente <strong>Atendimento Direto</strong>, <strong>Ocupado Justificado</strong>, <strong>Não Atendeu o Ramal</strong> e <strong>Recusou Atender</strong>.
+                        <strong>📊 Panorama de Satisfação & Atendimento ao Cliente (Exclusivo Diretoria & Gerência):</strong> mostra quantas ligações recebemos, para onde vão, qualidade de atendimento (Vendedores e Setores) e prazo/espera do cliente.
                     </div>
                     <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                         <button type="button" class="chip active" id="diag-chip-ALL" onclick="setDiagnosticPeriod('ALL')">Todo o Período</button>
@@ -1581,20 +1587,43 @@
                         <button type="button" class="btn btn-sm" onclick="printDiagnosticAuditReport()" title="Abrir relatório executivo pronto para imprimir ou salvar em PDF">
                             🖨️ Relatório PDF / Imprimir
                         </button>
-                        <button type="button" class="btn btn-sm btn-primary" onclick="exportDiagnosticCsv()" title="Baixar planilha Excel completa com resumo por vendedor + extrato nominal de clientes">
+                        <button type="button" class="btn btn-sm btn-primary" onclick="exportDiagnosticCsv()" title="Baixar planilha Excel completa com destino das ligações, placar e extrato nominal">
                             📥 Baixar Excel Completo
                         </button>
                     </div>
                 </div>
 
-                <!-- 4 KPIs EXECUTIVOS (SEPARANDO NÃO ATENDEU x RECUSOU) -->
+                <!-- 4 KPIs DE SATISFAÇÃO DO CLIENTE (VOLUME + 1º CONTATO + FALHAS COMERCIAIS + PRAZO/ESPERA) -->
                 <div class="diag-kpi-grid" id="diag-kpis-box"></div>
 
-                <!-- TABELA 1: PLACAR POR VENDEDOR (ATENDIMENTO x NÃO ATENDIMENTO x RECUSA) -->
+                <!-- SEÇÃO 1: PARA ONDE VÃO AS LIGAÇÕES DA EMPRESA? & ATENDIMENTO DIRETO DOS SETORES -->
+                <div class="diag-two-col" style="margin-top: 0;">
+                    <div class="diag-panel">
+                        <div style="font-size: 0.8rem; font-weight: 700; color: #fff; margin-bottom: 3px;">
+                            1. Para onde vão as ligações recebidas na Tecfag?
+                        </div>
+                        <div style="font-size: 0.71rem; color: var(--muted); margin-bottom: 12px;">
+                            Destino final de 100% das chamadas (soma quem pediu direto o setor + quem foi redirecionado).
+                        </div>
+                        <div id="diag-destinations-list"></div>
+                    </div>
+
+                    <div class="diag-panel">
+                        <div style="font-size: 0.8rem; font-weight: 700; color: #fff; margin-bottom: 3px;">
+                            2. Atendimento Direto dos Setores (Peças, Assistência, Financeiro...)
+                        </div>
+                        <div style="font-size: 0.71rem; color: var(--muted); margin-bottom: 12px;">
+                            Quando o cliente liga pedindo direto o departamento (sem procurar o vendedor).
+                        </div>
+                        <div id="diag-direct-sectors-box"></div>
+                    </div>
+                </div>
+
+                <!-- SEÇÃO 2: OS CLIENTES ESTÃO SENDO BEM ATENDIDOS PELOS VENDEDORES? -->
                 <div class="table-box" style="margin-bottom: 14px;">
                     <div style="padding: 11px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
-                        <span style="font-size: 0.8rem; font-weight: 700; color: #fff;">1. Placar por Vendedor — Atendimento × Não Atendimento × Recusa</span>
-                        <span style="font-size: 0.71rem; color: var(--muted);">Clique em qualquer vendedor para filtrar o Extrato Nominal abaixo</span>
+                        <span style="font-size: 0.8rem; font-weight: 700; color: #fff;">3. Atendimento dos Vendedores (Somente Ligações em que o Cliente Procurou o Vendedor)</span>
+                        <span style="font-size: 0.71rem; color: var(--muted);"> Ligações diretas a setores não penalizam o vendedor • Clique na linha p/ filtrar o Extrato</span>
                     </div>
                     <table class="clean-table">
                         <thead>
@@ -1606,27 +1635,30 @@
                                 <th style="text-align: center;" title="O ramal chamou na mesa e ninguém atendeu">Não Atendeu (Chamou)</th>
                                 <th style="text-align: center;" title="Falou c/ a Recepção e pediu p/ transferir a outro setor">Recusou (Passou Setor)</th>
                                 <th style="text-align: center;" title="Falou c/ a Recepção e pediu p/ anotar recado s/ atender">Recusou (Pediu Recado)</th>
-                                <th style="width: 205px;">Total Não Atendeu + Recusou</th>
+                                <th style="width: 205px;">Satisfação / Falhas no Ramal</th>
                             </tr>
                         </thead>
                         <tbody id="diag-sellers-tbody"></tbody>
                     </table>
                 </div>
 
-                <!-- TABELA 2 (NOVA): EXTRATO NOMINAL AUDITÁVEL DE NÃO ATENDIMENTO & RECUSAS -->
+                <!-- SEÇÃO 3: EXTRATO NOMINAL AUDITÁVEL (FALHAS DE ATENDIMENTO & CLIENTES COBRANDO RETORNO/PRAZO) -->
                 <div class="table-box" style="margin-bottom: 14px; border-color: rgba(245, 158, 11, 0.35);">
                     <div style="padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: rgba(245, 158, 11, 0.05);">
                         <div>
                             <div style="font-size: 0.81rem; font-weight: 700; color: #fff;">
-                                2. Extrato Nominal Auditável — Quem Não Atendeu ou Recusou (Pronto p/ Reunião 1 a 1)
+                                4. Extrato Nominal de Satisfação — Não Atendidos, Recusas e Cobranças de Prazo
                             </div>
                             <div style="font-size: 0.71rem; color: var(--muted); margin-top: 2px;">
-                                Lista exata com Data/Hora, Cliente, Contato, Assunto e o que ocorreu no ramal para feedback individual com fatos.
+                                Lista exata com Data/Hora, Cliente, Quem procurou, Assunto e o que ocorreu no atendimento.
                             </div>
                         </div>
                         <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                             <button type="button" class="chip active" id="audit-chip-UNANSWERED_OR_REFUSED" onclick="setDiagAuditFilter('UNANSWERED_OR_REFUSED')">
-                                Não Atendeu + Recusou (<span id="audit-cnt-fuga">0</span>)
+                                Falhas + Cobrança Prazo (<span id="audit-cnt-fuga">0</span>)
+                            </button>
+                            <button type="button" class="chip" id="audit-chip-FOLLOWUP_ONLY" onclick="setDiagAuditFilter('FOLLOWUP_ONLY')">
+                                🔄 Cobrando Retorno/Prazo (<span id="audit-cnt-followup">0</span>)
                             </button>
                             <button type="button" class="chip" id="audit-chip-REFUSED_ONLY" onclick="setDiagAuditFilter('REFUSED_ONLY')">
                                 Só Recusou (<span id="audit-cnt-refused">0</span>)
@@ -1637,8 +1669,8 @@
                             <button type="button" class="chip" id="audit-chip-ALL_CALLS" onclick="setDiagAuditFilter('ALL_CALLS')">
                                 Todas
                             </button>
-                            <select id="diag-audit-seller" class="input" style="width: 185px; padding: 5px 9px;" onchange="setDiagSellerFilter(this.value)">
-                                <option value="ALL">Todos os vendedores</option>
+                            <select id="diag-audit-seller" class="input" style="width: 195px; padding: 5px 9px;" onchange="setDiagSellerFilter(this.value)">
+                                <option value="ALL">Todos (Vendedores & Setores)</option>
                             </select>
                         </div>
                     </div>
@@ -1646,7 +1678,7 @@
                         <thead>
                             <tr>
                                 <th>Data / Hora</th>
-                                <th>Vendedor</th>
+                                <th>Quem Procurou</th>
                                 <th>Classificação</th>
                                 <th>O que ocorreu no ramal</th>
                                 <th>Cliente / Quem Ligou</th>
@@ -1657,33 +1689,33 @@
                     </table>
                 </div>
 
-                <!-- BLOCO 3: RANKING DE ASSUNTOS DAS LIGAÇÕES x SETORES DESTINO DAS TRANSFERÊNCIAS -->
+                <!-- SEÇÃO 4: POR QUE OS CLIENTES LIGAM x SETORES ACIONADOS POR REPASSE -->
                 <div class="diag-two-col">
                     <div class="diag-panel">
                         <div style="font-size: 0.8rem; font-weight: 700; color: #fff; margin-bottom: 3px;">
-                            3. Por que os clientes ligam procurando os vendedores?
+                            5. Assuntos que mais geram ligações dos clientes
                         </div>
                         <div style="font-size: 0.71rem; color: var(--muted); margin-bottom: 12px;">
-                            Mostra quais temas geram mais demanda telefônica (base real p/ desenhar a Fase 2).
+                            Motivos reais das chamadas recebidas na empresa.
                         </div>
                         <div id="diag-topics-list"></div>
                     </div>
 
                     <div class="diag-panel">
                         <div style="font-size: 0.8rem; font-weight: 700; color: #fff; margin-bottom: 3px;">
-                            4. Para quais setores as ligações são empurradas?
+                            6. Repasses de Vendedores para outros Departamentos
                         </div>
                         <div style="font-size: 0.71rem; color: var(--muted); margin-bottom: 12px;">
-                            Departamentos acionados diretamente pela Recepção quando o vendedor pede para transferir.
+                            Quando o cliente procurou o vendedor, mas foi transferido para um setor interno.
                         </div>
                         <div id="diag-sectors-list"></div>
                     </div>
                 </div>
 
-                <!-- BLOCO 4: ESPERA PRESENCIAL NO BALCÃO & MOTIVOS ANOTADOS -->
+                <!-- SEÇÃO 5: PRAZO & TEMPO DE ESPERA PRESENCIAL NO BALCÃO -->
                 <div class="table-box">
                     <div style="padding: 11px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-size: 0.8rem; font-weight: 700; color: #fff;">5. Tempo de Espera Presencial no Balcão & Gargalos Registrados</span>
+                        <span style="font-size: 0.8rem; font-weight: 700; color: #fff;">7. Prazo de Atendimento Presencial no Balcão & Gargalos Registrados</span>
                         <span style="font-size: 0.71rem; color: var(--muted);" id="diag-walkin-summary-hint"></span>
                     </div>
                     <table class="clean-table">
@@ -2311,6 +2343,8 @@
             workspaceMode: 'RECEPTION',
             receptionTab: 'CALLS',
             inlineCallOutcome: 'ANSWERED',
+            callFollowupFlag: false,
+            callAccountSeller: '',
             callQuickFilter: 'ALL',
             diagPeriod: 'ALL',
             diagAuditFilter: 'UNANSWERED_OR_REFUSED',
@@ -2508,7 +2542,7 @@
                 const vacTag = vr ? ` (🏖️ Férias ➔ ${vr.covering_seller_name.split(' ')[0]})` : '';
                 return `<option value="${escapeHtml(s.name)}" data-email="${escapeHtml(s.email)}">${escapeHtml(s.name + vacTag)}</option>`;
             }).join('');
-            ['call-seller', 'rec-seller', 'new-seller', 'det-seller', 'rec-manual-cover-seller', 'vac-absent-seller', 'vac-covering-seller', 'wk-seller'].forEach((id) => {
+            ['rec-seller', 'new-seller', 'det-seller', 'rec-manual-cover-seller', 'vac-absent-seller', 'vac-covering-seller', 'wk-seller'].forEach((id) => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 const prev = el.value;
@@ -2516,18 +2550,43 @@
                 if (prev) el.value = prev;
             });
 
+            // Seletor unificado da Recepção: Setores Diretos no topo + Vendedores logo abaixo
+            const callTargetEl = document.getElementById('call-seller');
+            if (callTargetEl) {
+                const prevCt = callTargetEl.value;
+                const directSectorOpts = (STATE.departments || []).map((d) =>
+                    `<option value="SECTOR:${escapeHtml(d.code)}">🏢 Direto: ${escapeHtml(stripLeadingEmoji(d.label))}</option>`
+                ).join('');
+                const sellerTargetOpts = (STATE.sellers || []).map((s) => {
+                    const vr = getActiveVacationForSeller(s.name);
+                    const vacTag = vr ? ` (🏖️ Férias ➔ ${vr.covering_seller_name.split(' ')[0]})` : '';
+                    return `<option value="SELLER:${escapeHtml(s.name)}">${escapeHtml(s.name + vacTag)}</option>`;
+                }).join('');
+                callTargetEl.innerHTML =
+                    `<option value="">Selecione Setor ou Vendedor...</option>` +
+                    `<optgroup label="🏢 Cliente pediu Direto um Setor">${directSectorOpts}</optgroup>` +
+                    `<optgroup label="👤 Cliente pediu um Vendedor">${sellerTargetOpts}</optgroup>`;
+                if (prevCt) callTargetEl.value = prevCt;
+            }
+
+            const filterTargetOpts =
+                `<optgroup label="🏢 Ligações Diretas p/ Setor">` +
+                (STATE.departments || []).map((d) => `<option value="SECTOR:${escapeHtml(d.code)}">Direto: ${escapeHtml(stripLeadingEmoji(d.label))}</option>`).join('') +
+                `</optgroup>` +
+                `<optgroup label="👤 Vendedores">` +
+                STATE.sellers.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join('') +
+                `</optgroup>`;
+
             const cfs = document.getElementById('call-filter-seller');
             if (cfs) {
                 const prevCfs = cfs.value || 'ALL';
-                cfs.innerHTML = `<option value="ALL">Todos os vendedores</option>` +
-                    STATE.sellers.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join('');
+                cfs.innerHTML = `<option value="ALL">Todos (Setores & Vendedores)</option>` + filterTargetOpts;
                 cfs.value = prevCfs;
             }
             const das = document.getElementById('diag-audit-seller');
             if (das) {
                 const prevDas = STATE.diagSellerFilter || das.value || 'ALL';
-                das.innerHTML = `<option value="ALL">Todos os vendedores</option>` +
-                    STATE.sellers.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join('');
+                das.innerHTML = `<option value="ALL">Todos (Vendedores & Setores)</option>` + filterTargetOpts;
                 das.value = prevDas;
             }
 
@@ -3125,11 +3184,18 @@
             if (phoneEl && !phoneEl.value.trim() && c.phone) {
                 phoneEl.value = c.phone;
             }
-            if (sellerEl && c.suggested_seller) {
-                if (prefix === 'call' || !sellerEl.value) {
+            if (prefix === 'call') {
+                STATE.callAccountSeller = c.suggested_seller || '';
+                // Só pré-seleciona o vendedor se a recepcionista ainda não tiver escolhido um Setor Direto (ex.: Financeiro/Assistência)
+                if (sellerEl && !sellerEl.value && c.suggested_seller) {
+                    sellerEl.value = 'SELLER:' + c.suggested_seller;
+                }
+                onInlineCallSellerChanged();
+                checkRepeatClientCallHint(c.client_name || '');
+            } else if (sellerEl && c.suggested_seller) {
+                if (!sellerEl.value) {
                     sellerEl.value = c.suggested_seller;
                 }
-                if (prefix === 'call') onInlineCallSellerChanged();
                 if (prefix === 'rec') onReceptionSellerChanged();
                 if (prefix === 'new') onNewTicketSellerChanged();
             }
@@ -3901,14 +3967,74 @@
             }
         });
 
+        function toggleCallFollowupFlag(forceVal) {
+            STATE.callFollowupFlag = typeof forceVal === 'boolean' ? forceVal : !STATE.callFollowupFlag;
+            const btn = document.getElementById('btn-call-followup-flag');
+            if (btn) btn.classList.toggle('active', STATE.callFollowupFlag);
+        }
+
+        function checkRepeatClientCallHint(clientVal) {
+            const name = String(clientVal || '').trim().toUpperCase();
+            const box = document.getElementById('call-vacation-hint');
+            if (!box || name.length < 4) return;
+            const todayIso = new Date().toISOString().slice(0, 10);
+            const prevUnanswered = (STATE.callLogs || []).find((c) =>
+                String(c.created_at || '').startsWith(todayIso) &&
+                String(c.client_name || '').trim().toUpperCase() === name &&
+                normalizeClientOutcome(c.outcome_code) !== 'ANSWERED'
+            );
+            if (prevUnanswered) {
+                box.innerHTML = `🔄 <strong>Atenção à satisfação:</strong> este cliente já ligou hoje (${formatDateTime(prevUnanswered.created_at)}) e não conseguiu atendimento na hora. Se estiver cobrando retorno/prazo, marque <strong>"🔄 Cobrando retorno / prazo"</strong>.`;
+                box.style.display = 'block';
+            }
+        }
+
         function onInlineCallSellerChanged() {
             const sel = document.getElementById('call-seller');
             const box = document.getElementById('call-vacation-hint');
             if (!sel || !box) return;
-            const vr = getActiveVacationForSeller(sel.value);
+            const val = sel.value || '';
+            const isSector = val.startsWith('SECTOR:');
+
+            // Ajusta textos dos botões de ramal conforme seja Setor Direto ou Vendedor
+            const pillAbs = document.getElementById('pill-out-ABSENT_VACATION');
+            const pillPass = document.getElementById('pill-out-PASSED_TO_SECTOR');
+            const pillMsg = document.getElementById('pill-out-ASKED_TAKE_MESSAGE');
+            if (pillAbs) pillAbs.style.display = isSector ? 'none' : 'inline-block';
+            if (pillPass) pillPass.textContent = isSector ? 'Passou p/ outro setor' : 'Pediu p/ passar a setor';
+            if (pillMsg) pillMsg.textContent = isSector ? 'Anotei recado p/ setor' : 'Pediu p/ anotar recado';
+            if (isSector && STATE.inlineCallOutcome === 'ABSENT_VACATION') {
+                selectInlineCallOutcome('ANSWERED');
+            }
+
+            if (isSector) {
+                const secCode = val.slice('SECTOR:'.length);
+                const topicBySector = {
+                    PECAS: 'PECA_REPOSICAO',
+                    ASSISTENCIA: 'DIFICULDADE_USO_TECNICA',
+                    FINANCEIRO: 'FINANCEIRO_BOLETO_NF',
+                    LOGISTICA: 'RASTREIO_TRANSPORTE',
+                    PROJETOS: 'PRAZO_ATRASO_MAQUINA',
+                    BACKOFFICE: 'CONTRATO_PEDIDO',
+                    COMEX: 'PRAZO_ATRASO_MAQUINA'
+                };
+                const tEl = document.getElementById('call-topic');
+                if (tEl && topicBySector[secCode]) {
+                    tEl.value = topicBySector[secCode];
+                }
+                const accTxt = STATE.callAccountSeller
+                    ? ` (Carteira ERP de <strong>${escapeHtml(STATE.callAccountSeller)}</strong> — não penaliza o vendedor)`
+                    : '';
+                box.innerHTML = `🏢 <strong>Ligação direta para o departamento</strong>${accTxt}.`;
+                box.style.display = 'block';
+                return;
+            }
+
+            const sellerPure = val.startsWith('SELLER:') ? val.slice('SELLER:'.length) : val;
+            const vr = getActiveVacationForSeller(sellerPure);
             if (vr) {
                 const untilTxt = vr.until_date ? ` (até ${vr.until_date.split('-').reverse().join('/')})` : '';
-                box.innerHTML = `ℹ️ <strong>${escapeHtml(sel.value)}</strong> está em período de férias${escapeHtml(untilTxt)} — cobertura indicada: <strong>${escapeHtml(vr.covering_seller_name)}</strong>.`;
+                box.innerHTML = `ℹ️ <strong>${escapeHtml(sellerPure)}</strong> está em período de férias${escapeHtml(untilTxt)} — cobertura indicada: <strong>${escapeHtml(vr.covering_seller_name)}</strong>.`;
                 box.style.display = 'block';
             } else {
                 box.style.display = 'none';
@@ -3917,9 +4043,9 @@
 
         async function submitInlineReceptionCall() {
             const client_name = document.getElementById('call-client-name').value.trim();
-            const seller_name = document.getElementById('call-seller').value;
+            const call_target = document.getElementById('call-seller').value;
             if (!client_name) return showToast('Informe o Cliente ou quem ligou.', true);
-            if (!seller_name) return showToast('Selecione qual Vendedor o cliente procurou.', true);
+            if (!call_target) return showToast('Selecione quem o cliente procurou (Setor Direto ou Vendedor).', true);
 
             try {
                 await apiFetch('/api/customer-voice-test/reception/calls', {
@@ -3928,7 +4054,9 @@
                         client_name,
                         client_cnpj: document.getElementById('call-client-cnpj').value,
                         caller_info: document.getElementById('call-caller-info').value,
-                        seller_name,
+                        call_target,
+                        account_seller_name: STATE.callAccountSeller || '',
+                        is_followup_complaint: STATE.callFollowupFlag ? 1 : 0,
                         topic_code: document.getElementById('call-topic').value,
                         outcome_code: STATE.inlineCallOutcome,
                         passed_sector_code: STATE.inlineCallOutcome === 'PASSED_TO_SECTOR'
@@ -3941,8 +4069,11 @@
                 document.getElementById('call-caller-info').value = '';
                 document.getElementById('call-seller').value = '';
                 document.getElementById('call-vacation-hint').style.display = 'none';
+                STATE.callAccountSeller = '';
                 STATE._manualPassedSectorTouched = false;
+                toggleCallFollowupFlag(false);
                 selectInlineCallOutcome('ANSWERED');
+                onInlineCallSellerChanged();
                 await loadBootstrap();
                 showToast('📞 Ligação registrada.');
                 document.getElementById('call-client-name').focus();
@@ -3968,11 +4099,27 @@
 
         function setCallQuickFilter(flt) {
             STATE.callQuickFilter = flt;
-            ['ALL', 'TODAY', 'PENDING_CONTACT', 'PASSED_TO_SECTOR'].forEach((k) => {
+            ['ALL', 'TODAY', 'DIRECT_SECTOR', 'PENDING_CONTACT', 'PASSED_TO_SECTOR'].forEach((k) => {
                 const el = document.getElementById('call-chip-' + k);
                 if (el) el.classList.toggle('active', k === flt);
             });
             renderReceptionCallsTable();
+        }
+
+        function formatCallTargetDisplay(c) {
+            if (c.target_type === 'SECTOR') {
+                const dObj = (STATE.departments || []).find((d) => d.code === c.target_sector_code);
+                return `🏢 Direto: ${stripLeadingEmoji(dObj ? dObj.label : (c.target_sector_code || c.seller_name))}`;
+            }
+            return c.seller_name || '-';
+        }
+
+        function matchesTargetFilter(c, filterVal) {
+            if (!filterVal || filterVal === 'ALL') return true;
+            if (filterVal.startsWith('SECTOR:')) {
+                return c.target_type === 'SECTOR' && c.target_sector_code === filterVal.slice('SECTOR:'.length);
+            }
+            return c.target_type !== 'SECTOR' && c.seller_name === filterVal;
         }
 
         function renderReceptionCallsTable() {
@@ -3984,12 +4131,13 @@
 
             const list = (STATE.callLogs || []).filter((c) => {
                 const oc = normalizeClientOutcome(c.outcome_code);
-                if (sellerF !== 'ALL' && c.seller_name !== sellerF) return false;
+                if (!matchesTargetFilter(c, sellerF)) return false;
                 if (STATE.callQuickFilter === 'TODAY' && !String(c.created_at || '').startsWith(todayIso)) return false;
+                if (STATE.callQuickFilter === 'DIRECT_SECTOR' && c.target_type !== 'SECTOR') return false;
                 if (STATE.callQuickFilter === 'PENDING_CONTACT' && !['RANG_NO_ANSWER', 'ASKED_TAKE_MESSAGE', 'IN_ANOTHER_CALL'].includes(oc)) return false;
                 if (STATE.callQuickFilter === 'PASSED_TO_SECTOR' && oc !== 'PASSED_TO_SECTOR') return false;
                 if (q) {
-                    const hay = `${c.client_name} ${c.client_cnpj} ${c.caller_info} ${c.seller_name}`.toUpperCase();
+                    const hay = `${c.client_name} ${c.client_cnpj} ${c.caller_info} ${c.seller_name} ${c.account_seller_name || ''}`.toUpperCase();
                     if (!hay.includes(q)) return false;
                 }
                 return true;
@@ -4005,7 +4153,7 @@
                 IN_ANOTHER_CALL: 'Em outra linha',
                 RANG_NO_ANSWER: 'Chamou / Não atendeu',
                 PASSED_TO_SECTOR: 'Pediu p/ passar a setor',
-                ASKED_TAKE_MESSAGE: 'Pediu p/ anotar recado',
+                ASKED_TAKE_MESSAGE: 'Anotei recado',
                 ABSENT_VACATION: 'Externo / Férias'
             };
 
@@ -4019,18 +4167,25 @@
                 const outTxt = oc === 'PASSED_TO_SECTOR' && deptShort
                     ? `Passada p/ ${deptShort}`
                     : (outcomeLabels[oc] || oc);
+                const isSectorDirect = c.target_type === 'SECTOR';
 
                 return `
                     <tr>
                         <td style="font-size:0.74rem; color:var(--muted); white-space:nowrap;">${formatDateTime(c.created_at)}</td>
                         <td>
-                            <div style="font-weight:700; color:#fff;">${escapeHtml(c.client_name)}</div>
+                            <div style="font-weight:700; color:#fff;">
+                                ${escapeHtml(c.client_name)}
+                                ${Number(c.is_followup_complaint) ? `<span style="margin-left:6px; font-size:0.68rem; padding:2px 7px; border-radius:999px; background:rgba(245,158,11,0.16); color:#fcd34d;">🔄 Cobrando retorno</span>` : ''}
+                            </div>
                             <div style="font-size:0.71rem; color:var(--muted); margin-top:2px;">
                                 ${c.caller_info ? `<span style="color:#7dd3fc;">${escapeHtml(c.caller_info)}</span>` : 'Sem telefone anotado'}
                                 ${c.client_cnpj ? ` • <span style="color:var(--subtle); font-family:monospace;">${escapeHtml(c.client_cnpj)}</span>` : ''}
                             </div>
                         </td>
-                        <td style="font-weight:600; color:#e2e8f0;">${escapeHtml(c.seller_name)}</td>
+                        <td style="font-weight:600; color:${isSectorDirect ? '#7dd3fc' : '#e2e8f0'};">
+                            ${escapeHtml(formatCallTargetDisplay(c))}
+                            ${isSectorDirect && c.account_seller_name ? `<div style="font-size:0.69rem; color:var(--subtle); font-weight:400;">Carteira: ${escapeHtml(c.account_seller_name)}</div>` : ''}
+                        </td>
                         <td style="font-size:0.75rem; color:var(--muted);">${escapeHtml(stripLeadingEmoji(topicObj.label || c.topic_code))}</td>
                         <td>
                             <span class="neutral-outcome-tag ${oc === 'ANSWERED' ? 'ans' : ''}">
@@ -4469,7 +4624,7 @@
 
         function setDiagAuditFilter(flt) {
             STATE.diagAuditFilter = flt;
-            ['UNANSWERED_OR_REFUSED', 'REFUSED_ONLY', 'NO_ANSWER_ONLY', 'ALL_CALLS'].forEach((k) => {
+            ['UNANSWERED_OR_REFUSED', 'FOLLOWUP_ONLY', 'REFUSED_ONLY', 'NO_ANSWER_ONLY', 'ALL_CALLS'].forEach((k) => {
                 const el = document.getElementById('audit-chip-' + k);
                 if (el) el.classList.toggle('active', k === flt);
             });
@@ -4492,10 +4647,59 @@
 
         function describeCallManagementRow(c) {
             const oc = normalizeClientOutcome(c.outcome_code);
+            const isSector = c.target_type === 'SECTOR';
             const tObj = (STATE.topics || []).find((t) => t.code === c.topic_code);
             const dObj = c.passed_sector_code ? (STATE.departments || []).find((d) => d.code === c.passed_sector_code) : null;
             const deptName = dObj ? stripLeadingEmoji(dObj.label) : (c.passed_sector_code || 'outro setor');
             const topicName = stripLeadingEmoji(tObj ? tObj.label : c.topic_code);
+            const followupSuffix = Number(c.is_followup_complaint) ? ' • 🔄 Cliente cobrando retorno/prazo' : '';
+
+            if (isSector) {
+                if (oc === 'RANG_NO_ANSWER') {
+                    return {
+                        oc,
+                        category: 'NAO_ATENDEU',
+                        categoryLabel: 'Setor Não Atendeu',
+                        badgeStyle: 'background:rgba(245,158,11,0.14); color:#fcd34d; border:1px solid rgba(245,158,11,0.35);',
+                        detail: 'Ligação direta ao departamento — ramal chamou sem atender' + followupSuffix,
+                        deptName: '',
+                        topicName
+                    };
+                }
+                if (oc === 'ASKED_TAKE_MESSAGE' || oc === 'PASSED_TO_SECTOR') {
+                    return {
+                        oc,
+                        category: 'SETOR_RECADO',
+                        categoryLabel: 'Recado p/ Setor',
+                        badgeStyle: 'background:rgba(245,158,11,0.12); color:#fde68a; border:1px solid rgba(245,158,11,0.3);',
+                        detail: (oc === 'PASSED_TO_SECTOR' ? `Setor repassou p/ ${deptName}` : 'Anotado recado para o setor retornar') + followupSuffix,
+                        deptName,
+                        topicName
+                    };
+                }
+                if (oc === 'IN_ANOTHER_CALL') {
+                    return {
+                        oc,
+                        category: 'JUSTIFICADO',
+                        categoryLabel: 'Setor em Outra Linha',
+                        badgeStyle: 'background:rgba(148,163,184,0.12); color:#cbd5e1; border:1px solid rgba(148,163,184,0.25);',
+                        detail: 'Ramal do departamento ocupado em outra chamada' + followupSuffix,
+                        deptName: '',
+                        topicName
+                    };
+                }
+                return {
+                    oc: 'ANSWERED',
+                    category: 'ATENDEU',
+                    categoryLabel: Number(c.is_followup_complaint) ? 'Cobrando Prazo (Atendido)' : 'Setor Atendeu',
+                    badgeStyle: Number(c.is_followup_complaint)
+                        ? 'background:rgba(245,158,11,0.14); color:#fcd34d; border:1px solid rgba(245,158,11,0.35);'
+                        : 'background:rgba(16,185,129,0.12); color:#6ee7b7; border:1px solid rgba(16,185,129,0.3);',
+                    detail: 'Departamento atendeu o cliente na hora' + followupSuffix,
+                    deptName: '',
+                    topicName
+                };
+            }
 
             if (oc === 'PASSED_TO_SECTOR') {
                 return {
@@ -4503,7 +4707,7 @@
                     category: 'RECUSOU',
                     categoryLabel: 'Recusou Atender',
                     badgeStyle: 'background:rgba(239,68,68,0.14); color:#fca5a5; border:1px solid rgba(239,68,68,0.35);',
-                    detail: `Falou c/ a Recepção e pediu p/ passar a ${deptName}`,
+                    detail: `Falou c/ a Recepção e pediu p/ passar a ${deptName}` + followupSuffix,
                     deptName,
                     topicName
                 };
@@ -4514,7 +4718,7 @@
                     category: 'RECUSOU',
                     categoryLabel: 'Recusou Atender',
                     badgeStyle: 'background:rgba(239,68,68,0.14); color:#fca5a5; border:1px solid rgba(239,68,68,0.35);',
-                    detail: 'Falou c/ a Recepção e pediu p/ anotar recado s/ atender',
+                    detail: 'Falou c/ a Recepção e pediu p/ anotar recado s/ atender' + followupSuffix,
                     deptName: '',
                     topicName
                 };
@@ -4525,7 +4729,7 @@
                     category: 'NAO_ATENDEU',
                     categoryLabel: 'Não Atendeu o Ramal',
                     badgeStyle: 'background:rgba(245,158,11,0.14); color:#fcd34d; border:1px solid rgba(245,158,11,0.35);',
-                    detail: 'Ramal chamou na mesa e ninguém atendeu',
+                    detail: 'Ramal chamou na mesa e ninguém atendeu' + followupSuffix,
                     deptName: '',
                     topicName
                 };
@@ -4536,7 +4740,7 @@
                     category: 'JUSTIFICADO',
                     categoryLabel: 'Justificado (Outra Linha)',
                     badgeStyle: 'background:rgba(148,163,184,0.12); color:#cbd5e1; border:1px solid rgba(148,163,184,0.25);',
-                    detail: 'Ramal estava ocupado em outra ligação',
+                    detail: 'Ramal estava ocupado em outra ligação' + followupSuffix,
                     deptName: '',
                     topicName
                 };
@@ -4547,7 +4751,7 @@
                     category: 'JUSTIFICADO',
                     categoryLabel: 'Justificado (Externo/Férias)',
                     badgeStyle: 'background:rgba(148,163,184,0.12); color:#cbd5e1; border:1px solid rgba(148,163,184,0.25);',
-                    detail: 'Vendedor externo / em viagem / férias',
+                    detail: 'Vendedor externo / em viagem / férias' + followupSuffix,
                     deptName: '',
                     topicName
                 };
@@ -4555,9 +4759,11 @@
             return {
                 oc: 'ANSWERED',
                 category: 'ATENDEU',
-                categoryLabel: 'Atendeu o Cliente',
-                badgeStyle: 'background:rgba(16,185,129,0.12); color:#6ee7b7; border:1px solid rgba(16,185,129,0.3);',
-                detail: 'Atendeu o cliente prontamente no ramal',
+                categoryLabel: Number(c.is_followup_complaint) ? 'Cobrando Prazo (Atendido)' : 'Atendeu o Cliente',
+                badgeStyle: Number(c.is_followup_complaint)
+                    ? 'background:rgba(245,158,11,0.14); color:#fcd34d; border:1px solid rgba(245,158,11,0.35);'
+                    : 'background:rgba(16,185,129,0.12); color:#6ee7b7; border:1px solid rgba(16,185,129,0.3);',
+                detail: 'Atendeu o cliente prontamente no ramal' + followupSuffix,
                 deptName: '',
                 topicName
             };
@@ -4565,24 +4771,90 @@
 
         function computeFilteredDiagnostic() {
             const rawCalls = filterByDiagPeriod(STATE.callLogs || [], 'created_at');
-            const calls = rawCalls.map((c) => Object.assign({}, c, { outcome_code: normalizeClientOutcome(c.outcome_code) }));
+            const calls = rawCalls.map((c) => Object.assign({}, c, {
+                target_type: c.target_type === 'SECTOR' ? 'SECTOR' : 'SELLER',
+                outcome_code: normalizeClientOutcome(c.outcome_code),
+                is_followup_complaint: Number(c.is_followup_complaint) ? 1 : 0
+            }));
             const wks = filterByDiagPeriod(STATE.walkins || [], 'arrived_at');
             const pct = (n, d) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
-            const totalCalls = calls.length;
-            const answered = calls.filter((c) => c.outcome_code === 'ANSWERED').length;
-            const inAnotherCall = calls.filter((c) => c.outcome_code === 'IN_ANOTHER_CALL').length;
-            const absent = calls.filter((c) => c.outcome_code === 'ABSENT_VACATION').length;
+            const totalCompanyCalls = calls.length;
+            const sellerCalls = calls.filter((c) => c.target_type !== 'SECTOR');
+            const directSectorCalls = calls.filter((c) => c.target_type === 'SECTOR');
+
+            const overallAnswered = calls.filter((c) => c.outcome_code === 'ANSWERED').length;
+            const followupCount = calls.filter((c) => c.is_followup_complaint === 1).length;
+
+            // Somente Vendedores (100% justo!)
+            const totalSellerCalls = sellerCalls.length;
+            const answered = sellerCalls.filter((c) => c.outcome_code === 'ANSWERED').length;
+            const inAnotherCall = sellerCalls.filter((c) => c.outcome_code === 'IN_ANOTHER_CALL').length;
+            const absent = sellerCalls.filter((c) => c.outcome_code === 'ABSENT_VACATION').length;
             const justified = inAnotherCall + absent;
 
-            const noAnswer = calls.filter((c) => c.outcome_code === 'RANG_NO_ANSWER').length;
-            const passed = calls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').length;
-            const askedMsg = calls.filter((c) => c.outcome_code === 'ASKED_TAKE_MESSAGE').length;
+            const noAnswer = sellerCalls.filter((c) => c.outcome_code === 'RANG_NO_ANSWER').length;
+            const passed = sellerCalls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').length;
+            const askedMsg = sellerCalls.filter((c) => c.outcome_code === 'ASKED_TAKE_MESSAGE').length;
             const refused = passed + askedMsg;
             const fugaTotal = noAnswer + refused;
 
-            const sMap = {};
+            // Somente Setores Diretos
+            const directSecAnswered = directSectorCalls.filter((c) => c.outcome_code === 'ANSWERED').length;
+
+            // Mapa de clientes da carteira ERP que ligaram direto p/ setores (sem penalizar vendedor!)
+            const bypassBySeller = {};
+            directSectorCalls.forEach((c) => {
+                const acc = String(c.account_seller_name || '').trim();
+                if (acc) bypassBySeller[acc] = (bypassBySeller[acc] || 0) + 1;
+            });
+
+            // 1) Para onde vão as ligações da empresa? (Destino Final Real)
+            const destMap = {};
+            const addDest = (key, label, isDirect) => {
+                if (!destMap[key]) destMap[key] = { key, label, direct: 0, redirected: 0, total: 0 };
+                if (isDirect) destMap[key].direct++;
+                else destMap[key].redirected++;
+                destMap[key].total++;
+            };
             calls.forEach((c) => {
+                if (c.target_type === 'SECTOR') {
+                    const dObj = (STATE.departments || []).find((d) => d.code === c.target_sector_code);
+                    addDest('SEC_' + c.target_sector_code, stripLeadingEmoji(dObj ? dObj.label : c.target_sector_code), true);
+                } else if (c.outcome_code === 'PASSED_TO_SECTOR' && c.passed_sector_code) {
+                    const dObj = (STATE.departments || []).find((d) => d.code === c.passed_sector_code);
+                    addDest('SEC_' + c.passed_sector_code, stripLeadingEmoji(dObj ? dObj.label : c.passed_sector_code), false);
+                } else {
+                    addDest('COMERCIAL', 'Comercial / Vendedores', true);
+                }
+            });
+            const byDestination = Object.values(destMap)
+                .map((x) => Object.assign(x, { pct: pct(x.total, totalCompanyCalls) }))
+                .sort((a, b) => b.total - a.total);
+
+            // 2) Atendimento Direto dos Setores
+            const dsMap = {};
+            directSectorCalls.forEach((c) => {
+                const sc = c.target_sector_code || 'PECAS';
+                if (!dsMap[sc]) dsMap[sc] = { code: sc, total: 0, answered: 0, busy: 0, noAnswer: 0, msg: 0 };
+                dsMap[sc].total++;
+                if (c.outcome_code === 'ANSWERED') dsMap[sc].answered++;
+                else if (c.outcome_code === 'IN_ANOTHER_CALL') dsMap[sc].busy++;
+                else if (c.outcome_code === 'RANG_NO_ANSWER') dsMap[sc].noAnswer++;
+                else dsMap[sc].msg++;
+            });
+            const byDirectSector = Object.values(dsMap).map((sr) => {
+                const dObj = (STATE.departments || []).find((d) => d.code === sr.code);
+                return Object.assign(sr, {
+                    label: stripLeadingEmoji(dObj ? dObj.label : sr.code),
+                    leader: dObj ? dObj.leader : '',
+                    ansPct: pct(sr.answered, sr.total)
+                });
+            }).sort((a, b) => b.total - a.total);
+
+            // 3) Placar por Vendedor (SOMENTE sellerCalls!)
+            const sMap = {};
+            sellerCalls.forEach((c) => {
                 const k = c.seller_name || 'Sem Vendedor';
                 if (!sMap[k]) {
                     sMap[k] = {
@@ -4610,6 +4882,7 @@
             });
             const bySeller = Object.values(sMap)
                 .map((s) => Object.assign(s, {
+                    portfolioBypass: bypassBySeller[s.seller_name] || 0,
                     ansPct: pct(s.answered, s.total),
                     noAnsPct: pct(s.noAnswer, s.total),
                     refusedPct: pct(s.refused, s.total),
@@ -4621,11 +4894,11 @@
             calls.forEach((c) => { tMap[c.topic_code || 'PECA_REPOSICAO'] = (tMap[c.topic_code || 'PECA_REPOSICAO'] || 0) + 1; });
             const byTopic = Object.entries(tMap).map(([code, count]) => {
                 const tObj = (STATE.topics || []).find((t) => t.code === code);
-                return { label: stripLeadingEmoji(tObj ? tObj.label : code), count, pct: pct(count, totalCalls) };
+                return { label: stripLeadingEmoji(tObj ? tObj.label : code), count, pct: pct(count, totalCompanyCalls) };
             }).sort((a, b) => b.count - a.count);
 
             const dMap = {};
-            calls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').forEach((c) => {
+            sellerCalls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').forEach((c) => {
                 const sc = c.passed_sector_code || 'OUTRO';
                 dMap[sc] = (dMap[sc] || 0) + 1;
             });
@@ -4637,18 +4910,26 @@
             const validWaitWks = wks.filter((w) => w.status === 'COMPLETED' || computeLiveWaitMinutes(w) <= 480);
             const waits = validWaitWks.map((w) => computeLiveWaitMinutes(w));
             const avgWait = waits.length ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) : 0;
+            const within15Pct = pct(validWaitWks.filter((w) => computeLiveWaitMinutes(w) <= 15).length, validWaitWks.length);
             const longWaits = wks.filter((w) => computeLiveWaitMinutes(w) >= 15).length;
 
             return {
                 calls,
-                totalCalls,
-                answered, ansPct: pct(answered, totalCalls),
+                totalCalls: totalCompanyCalls,
+                totalSellerCalls,
+                directSectorCallsCount: directSectorCalls.length,
+                overallAnswered,
+                overallAnsPct: pct(overallAnswered, totalCompanyCalls),
+                directSecAnswered,
+                directSecAnsPct: pct(directSecAnswered, directSectorCalls.length),
+                followupCount,
+                answered, ansPct: pct(answered, totalSellerCalls),
                 inAnotherCall, absent, justified,
-                noAnswer, noAnsPct: pct(noAnswer, totalCalls),
-                passed, askedMsg, refused, refusedPct: pct(refused, totalCalls),
-                fugaTotal, fugaPct: pct(fugaTotal, totalCalls),
-                bySeller, byTopic, bySector,
-                wks, avgWait, longWaits
+                noAnswer, noAnsPct: pct(noAnswer, totalSellerCalls),
+                passed, askedMsg, refused, refusedPct: pct(refused, totalSellerCalls),
+                fugaTotal, fugaPct: pct(fugaTotal, totalSellerCalls),
+                byDestination, byDirectSector, bySeller, byTopic, bySector,
+                wks, avgWait, within15Pct, longWaits
             };
         }
 
@@ -4656,11 +4937,14 @@
             const sellerF = STATE.diagSellerFilter || 'ALL';
             const mode = STATE.diagAuditFilter || 'UNANSWERED_OR_REFUSED';
             return (d.calls || []).filter((c) => {
-                if (sellerF !== 'ALL' && c.seller_name !== sellerF) return false;
-                if (mode === 'REFUSED_ONLY') return c.outcome_code === 'PASSED_TO_SECTOR' || c.outcome_code === 'ASKED_TAKE_MESSAGE';
+                if (!matchesTargetFilter(c, sellerF)) return false;
+                if (mode === 'FOLLOWUP_ONLY') return c.is_followup_complaint === 1;
+                if (mode === 'REFUSED_ONLY') {
+                    return c.target_type !== 'SECTOR' && (c.outcome_code === 'PASSED_TO_SECTOR' || c.outcome_code === 'ASKED_TAKE_MESSAGE');
+                }
                 if (mode === 'NO_ANSWER_ONLY') return c.outcome_code === 'RANG_NO_ANSWER';
                 if (mode === 'UNANSWERED_OR_REFUSED') {
-                    return ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code);
+                    return ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code) || c.is_followup_complaint === 1;
                 }
                 return true;
             });
@@ -4674,32 +4958,84 @@
             if (kpiBox) {
                 kpiBox.innerHTML = `
                     <div class="diag-kpi-card">
-                        <div class="diag-kpi-lbl">Total de Ligações</div>
+                        <div class="diag-kpi-lbl">1. Ligações Recebidas</div>
                         <div class="diag-kpi-val">${d.totalCalls}</div>
-                        <div class="diag-kpi-sub">${d.inAnotherCall} em outra linha • ${d.absent} externo/férias (justificados)</div>
+                        <div class="diag-kpi-sub">${d.totalSellerCalls} p/ Vendedores • ${d.directSectorCallsCount} direto p/ Setores</div>
                     </div>
                     <div class="diag-kpi-card">
-                        <div class="diag-kpi-lbl">Atendeu o Cliente</div>
-                        <div class="diag-kpi-val" style="color: #34d399;">${d.ansPct}%</div>
-                        <div class="diag-kpi-sub">${d.answered} de ${d.totalCalls} atendidas direto no ramal</div>
+                        <div class="diag-kpi-lbl">2. Satisfação no 1º Contato</div>
+                        <div class="diag-kpi-val" style="color: #34d399;">${d.overallAnsPct}%</div>
+                        <div class="diag-kpi-sub">${d.overallAnswered} atendidas na hora (Vend: ${d.ansPct}% • Setores: ${d.directSectorCallsCount ? d.directSecAnsPct + '%' : '-'})</div>
+                    </div>
+                    <div class="diag-kpi-card" style="border-color: rgba(239, 68, 68, 0.35);">
+                        <div class="diag-kpi-lbl" style="color: #fca5a5;">3. Sem Atendimento (Vendedores)</div>
+                        <div class="diag-kpi-val" style="color: ${d.fugaTotal > 0 ? '#f87171' : '#e2e8f0'};">${d.fugaTotal} <span style="font-size:0.95rem; font-weight:600;">(${d.fugaPct}%)</span></div>
+                        <div class="diag-kpi-sub">${d.noAnswer} não atendeu ramal + ${d.refused} recusou (${d.passed} setor / ${d.askedMsg} recado)</div>
                     </div>
                     <div class="diag-kpi-card" style="border-color: rgba(245, 158, 11, 0.35);">
-                        <div class="diag-kpi-lbl" style="color: #fcd34d;">Não Atendeu o Ramal</div>
-                        <div class="diag-kpi-val" style="color: ${d.noAnswer > 0 ? '#fbbf24' : '#e2e8f0'};">${d.noAnswer} <span style="font-size:0.95rem; font-weight:600;">(${d.noAnsPct}%)</span></div>
-                        <div class="diag-kpi-sub">Ramal chamou na mesa e ninguém atendeu</div>
-                    </div>
-                    <div class="diag-kpi-card" style="border-color: rgba(239, 68, 68, 0.38);">
-                        <div class="diag-kpi-lbl" style="color: #fca5a5;">Recusou Atender o Cliente</div>
-                        <div class="diag-kpi-val" style="color: ${d.refused > 0 ? '#f87171' : '#e2e8f0'};">${d.refused} <span style="font-size:0.95rem; font-weight:600;">(${d.refusedPct}%)</span></div>
-                        <div class="diag-kpi-sub">${d.passed} passou p/ setor + ${d.askedMsg} pediu recado</div>
+                        <div class="diag-kpi-lbl" style="color: #fcd34d;">4. Prazo & Espera do Cliente</div>
+                        <div class="diag-kpi-val">${d.avgWait} min <span style="font-size:0.86rem; font-weight:600; color:var(--muted);">no balcão</span></div>
+                        <div class="diag-kpi-sub">${d.followupCount} ligação(ões) cobrando retorno • ${d.wks.length ? d.within15Pct + '% balcão <= 15m' : 'Sem espera presencial'}</div>
                     </div>
                 `;
+            }
+
+            // Seção 1.A — Para onde vão as ligações da empresa?
+            const destBox = document.getElementById('diag-destinations-list');
+            if (destBox) {
+                destBox.innerHTML = !d.byDestination.length
+                    ? `<div style="font-size:0.75rem; color:var(--subtle); padding:10px 0;">Nenhuma ligação registrada no período.</div>`
+                    : d.byDestination.map((dst) => {
+                        const subBreak = (dst.direct > 0 && dst.redirected > 0)
+                            ? `<span style="color:var(--subtle); font-weight:400; font-size:0.7rem;"> (${dst.direct} direta + ${dst.redirected} repassada)</span>`
+                            : (dst.redirected > 0 ? `<span style="color:#fcd34d; font-weight:400; font-size:0.7rem;"> (repassada de vendedor)</span>` : '');
+                        return `
+                            <div style="margin-bottom: 10px;">
+                                <div style="display:flex; justify-content:space-between; font-size:0.75rem;">
+                                    <span style="color:#e2e8f0; font-weight:600;">${escapeHtml(dst.label)}${subBreak}</span>
+                                    <span style="color:#7dd3fc; font-weight:700;">${dst.total} (${dst.pct}%)</span>
+                                </div>
+                                <div class="diag-bar-track"><div class="diag-bar-fill" style="width:${dst.pct}%;"></div></div>
+                            </div>
+                        `;
+                    }).join('');
+            }
+
+            // Seção 1.B — Atendimento Direto dos Setores
+            const dsBox = document.getElementById('diag-direct-sectors-box');
+            if (dsBox) {
+                if (!d.byDirectSector.length) {
+                    dsBox.innerHTML = `<div style="font-size:0.75rem; color:var(--subtle); padding:10px 0;">Nenhuma ligação direta p/ departamento registrada ainda neste período.</div>`;
+                } else {
+                    dsBox.innerHTML = `
+                        <table class="clean-table" style="font-size:0.74rem;">
+                            <thead>
+                                <tr>
+                                    <th style="padding:7px 8px;">Setor Procurado</th>
+                                    <th style="padding:7px 8px; text-align:center;">Ligações</th>
+                                    <th style="padding:7px 8px; text-align:center;">Atendeu</th>
+                                    <th style="padding:7px 8px; text-align:center;">Não Atendeu / Recado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${d.byDirectSector.map((sr) => `
+                                    <tr style="cursor:pointer;" onclick="focusSellerInAudit('SECTOR:${escapeHtml(sr.code)}')" title="Clique p/ filtrar estas ligações no Extrato Nominal">
+                                        <td style="padding:8px; font-weight:700; color:#fff;">${escapeHtml(sr.label)}</td>
+                                        <td style="padding:8px; text-align:center; font-weight:700;">${sr.total}</td>
+                                        <td style="padding:8px; text-align:center; color:#6ee7b7; font-weight:700;">${sr.answered} (${sr.ansPct}%)</td>
+                                        <td style="padding:8px; text-align:center; color:${(sr.noAnswer + sr.msg) > 0 ? '#fcd34d' : 'var(--muted)'};">${sr.noAnswer + sr.msg}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    `;
+                }
             }
 
             const sTbody = document.getElementById('diag-sellers-tbody');
             if (sTbody) {
                 if (!d.bySeller.length) {
-                    sTbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--subtle); padding:24px;">Nenhuma ligação registrada neste período.</td></tr>`;
+                    sTbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--subtle); padding:24px;">Nenhuma ligação procurando vendedor neste período.</td></tr>`;
                 } else {
                     sTbody.innerHTML = d.bySeller.map((s) => {
                         const isSelected = STATE.diagSellerFilter === s.seller_name;
@@ -4709,6 +5045,7 @@
                                 <td style="font-weight:700; color:#fff;">
                                     ${escapeHtml(s.seller_name)}
                                     ${isSelected ? `<span style="font-size:0.68rem; color:#38bdf8; margin-left:6px;">● Filtrado abaixo</span>` : ''}
+                                    ${s.portfolioBypass > 0 ? `<div style="font-size:0.69rem; color:var(--muted); font-weight:400;">+${s.portfolioBypass} cliente(s) da carteira ligaram direto p/ setores</div>` : ''}
                                 </td>
                                 <td style="text-align:center; font-weight:700;">${s.total}</td>
                                 <td style="text-align:center; color:#6ee7b7; font-weight:700;">${s.answered}</td>
@@ -4718,11 +5055,11 @@
                                 <td style="text-align:center; color:${s.askedMsg > 0 ? '#fca5a5' : 'var(--subtle)'}; font-weight:${s.askedMsg > 0 ? '700' : '400'};">${s.askedMsg}</td>
                                 <td>
                                     <div style="display:flex; align-items:center; justify-content:space-between; font-size:0.73rem; font-weight:700;">
-                                        <span style="color:${s.fugaTotal > 0 ? '#fca5a5' : '#6ee7b7'};">${s.fugaTotal} ocorrência(s) (${s.fugaPct}%)</span>
-                                        <span style="color:var(--muted); font-size:0.68rem;">${s.ansPct}% atendeu</span>
+                                        <span style="color:#6ee7b7;">${s.ansPct}% atendeu</span>
+                                        <span style="color:${s.fugaTotal > 0 ? '#fca5a5' : 'var(--subtle)'}; font-size:0.69rem;">${s.fugaTotal} falha(s)</span>
                                     </div>
                                     <div class="diag-bar-track">
-                                        <div class="diag-bar-fill" style="width:${Math.max(s.fugaPct, s.fugaTotal > 0 ? 8 : 0)}%; background:${fugaColor};"></div>
+                                        <div class="diag-bar-fill" style="width:${s.ansPct}%; background:${fugaColor};"></div>
                                     </div>
                                 </td>
                             </tr>
@@ -4731,14 +5068,18 @@
                 }
             }
 
-            // Contadores dos chips do Extrato Nominal (respeitando vendedor filtrado se houver)
-            const sellerScopedCalls = (d.calls || []).filter((c) => STATE.diagSellerFilter === 'ALL' || c.seller_name === STATE.diagSellerFilter);
-            const cntRef = sellerScopedCalls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR' || c.outcome_code === 'ASKED_TAKE_MESSAGE').length;
-            const cntNoAns = sellerScopedCalls.filter((c) => c.outcome_code === 'RANG_NO_ANSWER').length;
+            // Contadores dos chips do Extrato Nominal
+            const scopedCalls = (d.calls || []).filter((c) => matchesTargetFilter(c, STATE.diagSellerFilter));
+            const cntFollow = scopedCalls.filter((c) => c.is_followup_complaint === 1).length;
+            const cntRef = scopedCalls.filter((c) => c.target_type !== 'SECTOR' && (c.outcome_code === 'PASSED_TO_SECTOR' || c.outcome_code === 'ASKED_TAKE_MESSAGE')).length;
+            const cntNoAns = scopedCalls.filter((c) => c.outcome_code === 'RANG_NO_ANSWER').length;
+            const cntFugaAll = scopedCalls.filter((c) => ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code) || c.is_followup_complaint === 1).length;
             const elFuga = document.getElementById('audit-cnt-fuga');
+            const elFol = document.getElementById('audit-cnt-followup');
             const elRef = document.getElementById('audit-cnt-refused');
             const elNoA = document.getElementById('audit-cnt-noans');
-            if (elFuga) elFuga.textContent = cntRef + cntNoAns;
+            if (elFuga) elFuga.textContent = cntFugaAll;
+            if (elFol) elFol.textContent = cntFollow;
             if (elRef) elRef.textContent = cntRef;
             if (elNoA) elNoA.textContent = cntNoAns;
 
@@ -4746,14 +5087,17 @@
             const aTbody = document.getElementById('diag-audit-tbody');
             if (aTbody) {
                 if (!auditRows.length) {
-                    aTbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--subtle); padding:24px;">Nenhuma ocorrência de não atendimento ou recusa para este filtro.</td></tr>`;
+                    aTbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--subtle); padding:24px;">Nenhuma ocorrência para este filtro.</td></tr>`;
                 } else {
                     aTbody.innerHTML = auditRows.map((c) => {
                         const info = describeCallManagementRow(c);
                         return `
                             <tr>
                                 <td style="font-size:0.74rem; color:var(--muted); white-space:nowrap;">${formatDateTime(c.created_at)}</td>
-                                <td style="font-weight:700; color:#fff;">${escapeHtml(c.seller_name)}</td>
+                                <td style="font-weight:700; color:${c.target_type === 'SECTOR' ? '#7dd3fc' : '#fff'};">
+                                    ${escapeHtml(formatCallTargetDisplay(c))}
+                                    ${c.target_type === 'SECTOR' && c.account_seller_name ? `<div style="font-size:0.68rem; color:var(--subtle); font-weight:400;">Carteira: ${escapeHtml(c.account_seller_name)}</div>` : ''}
+                                </td>
                                 <td>
                                     <span style="display:inline-block; font-size:0.7rem; font-weight:700; padding:3px 9px; border-radius:999px; ${info.badgeStyle}">
                                         ${escapeHtml(info.categoryLabel)}
@@ -4792,7 +5136,7 @@
             const secBox = document.getElementById('diag-sectors-list');
             if (secBox) {
                 secBox.innerHTML = !d.bySector.length
-                    ? `<div style="font-size:0.75rem; color:var(--subtle); padding:10px 0;">Nenhuma ligação precisou ser repassada a outros setores neste período.</div>`
+                    ? `<div style="font-size:0.75rem; color:var(--subtle); padding:10px 0;">Nenhuma ligação de vendedor precisou ser repassada a outros setores neste período.</div>`
                     : d.bySector.map((sc) => `
                         <div style="margin-bottom: 10px;">
                             <div style="display:flex; justify-content:space-between; font-size:0.75rem;">
@@ -4805,7 +5149,7 @@
             }
 
             const wkHint = document.getElementById('diag-walkin-summary-hint');
-            if (wkHint) wkHint.textContent = `Média geral: ${d.avgWait} min • ${d.longWaits} atendimento(s) >= 15 min`;
+            if (wkHint) wkHint.textContent = `Média: ${d.avgWait} min • ${d.within15Pct}% atendidos em até 15 min (${d.longWaits} acima de 15 min)`;
 
             const wkTbody = document.getElementById('diag-walkins-tbody');
             if (wkTbody) {
@@ -4846,27 +5190,45 @@
             const d = computeFilteredDiagnostic();
             const auditRows = getFilteredAuditCalls(d);
             const lines = [];
-            lines.push(`=== 1. PLACAR POR VENDEDOR (${getDiagPeriodLabel().toUpperCase()}) ===`);
-            lines.push('Vendedor;Total_Ligacoes;Atendeu_Cliente;Justificado_Outra_Linha;Justificado_Externo_Ferias;Nao_Atendeu_Ramal_Chamou;Recusou_Passou_Outro_Setor;Recusou_Pediu_Recado;Total_Recusas;Total_Nao_Atendeu_Mais_Recusou;Taxa_Atendimento_Direto_Pct;Taxa_Fuga_Pct');
+
+            lines.push(`=== 1. PARA ONDE VAO AS LIGACOES DA EMPRESA (${getDiagPeriodLabel().toUpperCase()}) ===`);
+            lines.push('Destino_Final;Ligacoes_Diretas;Repassadas_De_Vendedores;Total_Recebido;Percentual_Empresa');
+            d.byDestination.forEach((dst) => {
+                lines.push([dst.label, dst.direct, dst.redirected, dst.total, dst.pct + '%']
+                    .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'));
+            });
+
+            lines.push('');
+            lines.push('=== 2. ATENDIMENTO DIRETO DOS SETORES INTERNOS ===');
+            lines.push('Setor;Total_Ligacoes_Diretas;Atendeu_Na_Hora;Taxa_Atendimento_Pct;Em_Outra_Linha;Nao_Atendeu_Ramal;Recado');
+            d.byDirectSector.forEach((sr) => {
+                lines.push([sr.label, sr.total, sr.answered, sr.ansPct + '%', sr.busy, sr.noAnswer, sr.msg]
+                    .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'));
+            });
+
+            lines.push('');
+            lines.push('=== 3. PLACAR DOS VENDEDORES (SOMENTE LIGACOES EM QUE O CLIENTE PROCUROU O VENDEDOR) ===');
+            lines.push('Vendedor;Total_Ligacoes;Atendeu_Cliente;Justificado_Outra_Linha;Justificado_Externo_Ferias;Nao_Atendeu_Ramal_Chamou;Recusou_Passou_Outro_Setor;Recusou_Pediu_Recado;Total_Recusas;Total_Falhas;Taxa_Atendimento_1o_Contato_Pct;Clientes_Da_Carteira_Que_Ligaram_Direto_Em_Setores');
             d.bySeller.forEach((s) => {
                 lines.push([
                     s.seller_name, s.total, s.answered, s.inAnotherCall, s.absent,
                     s.noAnswer, s.passed, s.askedMsg, s.refused, s.fugaTotal,
-                    s.ansPct + '%', s.fugaPct + '%'
+                    s.ansPct + '%', s.portfolioBypass
                 ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'));
             });
 
             lines.push('');
-            lines.push(`=== 2. EXTRATO NOMINAL AUDITAVEL DE NAO ATENDIMENTO & RECUSAS (${STATE.diagSellerFilter === 'ALL' ? 'TODOS OS VENDEDORES' : STATE.diagSellerFilter}) ===`);
-            lines.push('Data_Hora;Vendedor;Classificacao_Gerencial;O_Que_Ocorreu_No_Ramal;Setor_Destino;Cliente_Empresa;CNPJ;Quem_Ligou_Telefone;Assunto');
+            lines.push('=== 4. EXTRATO NOMINAL DE SATISFACAO (FALHAS DE ATENDIMENTO & COBRANCAS DE PRAZO) ===');
+            lines.push('Data_Hora;Quem_Cliente_Procurou;Vendedor_Carteira_ERP;Cobrando_Retorno_Prazo;Classificacao;O_Que_Ocorreu_No_Ramal;Cliente_Empresa;CNPJ;Quem_Ligou_Telefone;Assunto');
             auditRows.forEach((c) => {
                 const info = describeCallManagementRow(c);
                 lines.push([
                     formatDateTime(c.created_at),
-                    c.seller_name,
+                    formatCallTargetDisplay(c),
+                    c.account_seller_name || '',
+                    Number(c.is_followup_complaint) ? 'SIM' : 'NAO',
                     info.categoryLabel,
                     info.detail,
-                    info.deptName,
                     c.client_name,
                     c.client_cnpj || '',
                     c.caller_info || '',
@@ -4874,26 +5236,28 @@
                 ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'));
             });
 
-            lines.push('');
-            lines.push('=== 3. RANKING DE ASSUNTOS DAS LIGACOES ===');
-            lines.push('Assunto;Quantidade;Percentual');
-            d.byTopic.forEach((t) => {
-                lines.push([t.label, t.count, t.pct + '%'].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'));
-            });
-
             const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `relatorio_nao_atendimento_e_recusas_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.download = `panorama_satisfacao_atendimento_tecfag_${new Date().toISOString().slice(0, 10)}.csv`;
             a.click();
-            showToast('📥 Excel completo (Placar por Vendedor + Extrato Nominal de Clientes) baixado!');
+            showToast('📥 Excel completo de Satisfação & Atendimento baixado!');
         }
 
         function printDiagnosticAuditReport() {
             const d = computeFilteredDiagnostic();
             const auditRows = getFilteredAuditCalls(d);
-            const sellerScope = STATE.diagSellerFilter === 'ALL' ? 'Todos os Vendedores' : STATE.diagSellerFilter;
+            const sellerScope = STATE.diagSellerFilter === 'ALL' ? 'Empresa Completa (Vendedores & Setores)' : STATE.diagSellerFilter;
             const periodLbl = getDiagPeriodLabel();
+
+            const destRowsHtml = d.byDestination.map((dst) => `
+                <tr>
+                    <td style="font-weight:700;">${escapeHtml(dst.label)}</td>
+                    <td style="text-align:center;">${dst.direct}</td>
+                    <td style="text-align:center;">${dst.redirected}</td>
+                    <td style="text-align:center; font-weight:700;">${dst.total} (${dst.pct}%)</td>
+                </tr>
+            `).join('');
 
             const sellerRowsHtml = d.bySeller
                 .filter((s) => STATE.diagSellerFilter === 'ALL' || s.seller_name === STATE.diagSellerFilter)
@@ -4917,7 +5281,7 @@
                     return `
                         <tr>
                             <td style="white-space:nowrap;">${escapeHtml(formatDateTime(c.created_at))}</td>
-                            <td style="font-weight:700;">${escapeHtml(c.seller_name)}</td>
+                            <td style="font-weight:700;">${escapeHtml(formatCallTargetDisplay(c))}</td>
                             <td style="font-weight:700; color:${color};">${escapeHtml(info.categoryLabel)}</td>
                             <td>${escapeHtml(info.detail)}</td>
                             <td>
@@ -4933,14 +5297,14 @@
             const w = window.open('', '_blank');
             if (!w) return showToast('Permita pop-ups no navegador para abrir o relatório para impressão/PDF.', true);
             w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
-                <title>Relatório Gerencial — Não Atendimento & Recusas | Grupo Tecfag</title>
+                <title>Panorama de Satisfação & Atendimento ao Cliente | Grupo Tecfag</title>
                 <style>
                     body { font-family: 'Segoe UI', Arial, sans-serif; padding: 24px 28px; color: #0f172a; }
                     .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 14px; }
                     .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
                     .kpi { border: 1px solid #cbd5e1; border-radius: 7px; padding: 9px 12px; background: #f8fafc; }
                     .kpi-lbl { font-size: 8pt; text-transform: uppercase; color: #64748b; font-weight: 700; }
-                    .kpi-val { font-size: 15pt; font-weight: 800; margin-top: 2px; }
+                    .kpi-val { font-size: 14pt; font-weight: 800; margin-top: 2px; }
                     h3 { font-size: 10.5pt; margin: 14px 0 6px; color: #0f172a; }
                     table { width: 100%; border-collapse: collapse; font-size: 8.8pt; margin-bottom: 14px; }
                     th { background: #f1f5f9; text-align: left; padding: 7px 8px; border: 1px solid #cbd5e1; font-size: 8pt; }
@@ -4948,18 +5312,30 @@
                 </style></head><body>
                 <div class="head">
                     <div>
-                        <h2 style="margin:0; font-size:13.5pt;">Grupo Tecfag — Relatório de Atendimento Telefônico Comercial</h2>
+                        <h2 style="margin:0; font-size:13.5pt;">Grupo Tecfag — Panorama de Satisfação & Atendimento Telefônico</h2>
                         <div style="font-size:9pt; color:#475569; margin-top:3px;">Período: <strong>${escapeHtml(periodLbl)}</strong> • Escopo: <strong>${escapeHtml(sellerScope)}</strong> • Emitido em ${new Date().toLocaleString('pt-BR')}</div>
                     </div>
-                    <div style="font-size:8.5pt; font-weight:700; color:#0369a1; border:1px solid #bae6fd; background:#f0f9ff; padding:4px 10px; border-radius:999px;">DIAGNÓSTICO COMERCIAL</div>
+                    <div style="font-size:8.5pt; font-weight:700; color:#0369a1; border:1px solid #bae6fd; background:#f0f9ff; padding:4px 10px; border-radius:999px;">SATISFAÇÃO DO CLIENTE</div>
                 </div>
                 <div class="kpis">
-                    <div class="kpi"><div class="kpi-lbl">Total de Ligações</div><div class="kpi-val">${d.totalCalls}</div><div style="font-size:8pt;color:#64748b;">${d.justified} justificadas (linha/férias)</div></div>
-                    <div class="kpi"><div class="kpi-lbl">Atendeu o Cliente</div><div class="kpi-val" style="color:#047857;">${d.answered} (${d.ansPct}%)</div><div style="font-size:8pt;color:#64748b;">Atendimento de 1ª chamada</div></div>
-                    <div class="kpi"><div class="kpi-lbl">Não Atendeu o Ramal</div><div class="kpi-val" style="color:#b45309;">${d.noAnswer} (${d.noAnsPct}%)</div><div style="font-size:8pt;color:#64748b;">Chamou na mesa s/ atender</div></div>
-                    <div class="kpi"><div class="kpi-lbl">Recusou Atender</div><div class="kpi-val" style="color:#b91c1c;">${d.refused} (${d.refusedPct}%)</div><div style="font-size:8pt;color:#64748b;">${d.passed} setor + ${d.askedMsg} recado</div></div>
+                    <div class="kpi"><div class="kpi-lbl">1. Volume Recebido</div><div class="kpi-val">${d.totalCalls} ligações</div><div style="font-size:8pt;color:#64748b;">${d.totalSellerCalls} Vendedores • ${d.directSectorCallsCount} Setores</div></div>
+                    <div class="kpi"><div class="kpi-lbl">2. Atendido no 1º Contato</div><div class="kpi-val" style="color:#047857;">${d.overallAnsPct}%</div><div style="font-size:8pt;color:#64748b;">Vend: ${d.ansPct}% • Setores: ${d.directSectorCallsCount ? d.directSecAnsPct + '%' : '-'}</div></div>
+                    <div class="kpi"><div class="kpi-lbl">3. Sem Atendimento (Vend.)</div><div class="kpi-val" style="color:#b91c1c;">${d.fugaTotal} (${d.fugaPct}%)</div><div style="font-size:8pt;color:#64748b;">${d.noAnswer} não atendeu + ${d.refused} recusou</div></div>
+                    <div class="kpi"><div class="kpi-lbl">4. Prazo & Espera</div><div class="kpi-val" style="color:#b45309;">${d.followupCount} cobrança(s)</div><div style="font-size:8pt;color:#64748b;">Balcão: média ${d.avgWait} min (${d.within15Pct}% <= 15m)</div></div>
                 </div>
-                <h3>1. Resumo Consolidado por Vendedor</h3>
+                <h3>1. Para Onde Vão as Ligações Recebidas na Empresa?</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Destino Final</th>
+                            <th style="text-align:center;">Pediram Direto</th>
+                            <th style="text-align:center;">Repassadas de Vendedores</th>
+                            <th style="text-align:center;">Total Recebido (%)</th>
+                        </tr>
+                    </thead>
+                    <tbody>${destRowsHtml || '<tr><td colspan="4" style="text-align:center;">Sem registros</td></tr>'}</tbody>
+                </table>
+                <h3>2. Atendimento dos Vendedores (Somente Ligações Procurando o Vendedor)</h3>
                 <table>
                     <thead>
                         <tr>
@@ -4970,17 +5346,17 @@
                             <th style="text-align:center;">Não Atendeu (Chamou)</th>
                             <th style="text-align:center;">Recusou (Passou Setor)</th>
                             <th style="text-align:center;">Recusou (Pediu Recado)</th>
-                            <th style="text-align:center;">Total Fuga</th>
+                            <th style="text-align:center;">Falhas</th>
                         </tr>
                     </thead>
                     <tbody>${sellerRowsHtml || '<tr><td colspan="8" style="text-align:center;">Sem registros</td></tr>'}</tbody>
                 </table>
-                <h3>2. Extrato Nominal Auditável (Clientes, Datas, Horários e Motivo no Ramal)</h3>
+                <h3>3. Extrato Nominal de Satisfação (Não Atendidos, Recusas e Cobranças de Retorno/Prazo)</h3>
                 <table>
                     <thead>
                         <tr>
                             <th>Data / Hora</th>
-                            <th>Vendedor</th>
+                            <th>Quem Procurou</th>
                             <th>Classificação</th>
                             <th>O que ocorreu no ramal</th>
                             <th>Cliente / Contato</th>

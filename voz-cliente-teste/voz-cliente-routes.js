@@ -474,10 +474,18 @@ module.exports = function registerCustomerVoiceTestModule({
                     topic_code TEXT NOT NULL DEFAULT 'PECA_REPOSICAO',
                     outcome_code TEXT NOT NULL DEFAULT 'ANSWERED',
                     passed_sector_code TEXT DEFAULT '',
+                    target_type TEXT DEFAULT 'SELLER',
+                    target_sector_code TEXT DEFAULT '',
+                    account_seller_name TEXT DEFAULT '',
+                    is_followup_complaint INTEGER DEFAULT 0,
                     created_at TEXT NOT NULL,
                     created_by TEXT DEFAULT 'Recepção'
                 )
             `);
+            try { await vRun(`ALTER TABLE reception_call_logs ADD COLUMN target_type TEXT DEFAULT 'SELLER'`); } catch (e) {}
+            try { await vRun(`ALTER TABLE reception_call_logs ADD COLUMN target_sector_code TEXT DEFAULT ''`); } catch (e) {}
+            try { await vRun(`ALTER TABLE reception_call_logs ADD COLUMN account_seller_name TEXT DEFAULT ''`); } catch (e) {}
+            try { await vRun(`ALTER TABLE reception_call_logs ADD COLUMN is_followup_complaint INTEGER DEFAULT 0`); } catch (e) {}
 
             // Migração suave de cards antigos de 4 etapas para o novo fluxo enxuto de 3 etapas!
             const mig3Done = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'migrated_3_stages_v2'`);
@@ -1606,30 +1614,51 @@ module.exports = function registerCustomerVoiceTestModule({
 
     function buildCommercialDiagnostic(callLogs, walkins) {
         const rawCalls = Array.isArray(callLogs) ? callLogs : [];
-        const calls = rawCalls.map((c) => Object.assign({}, c, { outcome_code: normalizeCallOutcomeCode(c.outcome_code) }));
+        const calls = rawCalls.map((c) => Object.assign({}, c, {
+            target_type: c.target_type === 'SECTOR' ? 'SECTOR' : 'SELLER',
+            outcome_code: normalizeCallOutcomeCode(c.outcome_code),
+            is_followup_complaint: Number(c.is_followup_complaint) ? 1 : 0
+        }));
         const wks = Array.isArray(walkins) ? walkins : [];
-
-        const totalCalls = calls.length;
-        const answeredCount = calls.filter((c) => c.outcome_code === 'ANSWERED').length;
-        const inAnotherCallCount = calls.filter((c) => c.outcome_code === 'IN_ANOTHER_CALL').length;
-        const absentCount = calls.filter((c) => c.outcome_code === 'ABSENT_VACATION').length;
-        const justifiedTotalCount = inAnotherCallCount + absentCount;
-
-        // Não Atendeu (ramal chamou na mesa e ninguém atendeu)
-        const noAnswerCount = calls.filter((c) => c.outcome_code === 'RANG_NO_ANSWER').length;
-
-        // Recusou Atender (vendedor falou c/ a Recepção e pediu p/ jogar a outro setor ou anotar recado)
-        const passedCount = calls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').length;
-        const askedMessageCount = calls.filter((c) => c.outcome_code === 'ASKED_TAKE_MESSAGE').length;
-        const refusedTotalCount = passedCount + askedMessageCount;
-
-        const unansweredOrRefusedCount = noAnswerCount + refusedTotalCount;
-
         const pct = (n, d) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
-        // 1) Por Vendedor (separando Atendeu x Justificado x Não Atendeu x Recusou)
+        const totalCompanyCalls = calls.length;
+        const sellerCalls = calls.filter((c) => c.target_type !== 'SECTOR');
+        const directSectorCalls = calls.filter((c) => c.target_type === 'SECTOR');
+
+        // Satisfação Geral da Empresa (1º Contato Atendido na Hora: Vendedores + Setores)
+        const overallFirstContactAnswered = calls.filter((c) => c.outcome_code === 'ANSWERED').length;
+        const followupComplaintCount = calls.filter((c) => c.is_followup_complaint === 1).length;
+
+        // Métricas exclusivas das ligações destinadas aos Vendedores (100% justo!)
+        const totalSellerCalls = sellerCalls.length;
+        const answeredCount = sellerCalls.filter((c) => c.outcome_code === 'ANSWERED').length;
+        const inAnotherCallCount = sellerCalls.filter((c) => c.outcome_code === 'IN_ANOTHER_CALL').length;
+        const absentCount = sellerCalls.filter((c) => c.outcome_code === 'ABSENT_VACATION').length;
+        const justifiedTotalCount = inAnotherCallCount + absentCount;
+
+        const noAnswerCount = sellerCalls.filter((c) => c.outcome_code === 'RANG_NO_ANSWER').length;
+        const passedCount = sellerCalls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').length;
+        const askedMessageCount = sellerCalls.filter((c) => c.outcome_code === 'ASKED_TAKE_MESSAGE').length;
+        const refusedTotalCount = passedCount + askedMessageCount;
+        const unansweredOrRefusedCount = noAnswerCount + refusedTotalCount;
+
+        // Métricas das ligações em que o cliente pediu DIRETO o Setor (Financeiro, Assistência, Peças, etc.)
+        const directSectorAnsweredCount = directSectorCalls.filter((c) => c.outcome_code === 'ANSWERED').length;
+        const directSectorNoAnswerCount = directSectorCalls.filter((c) => c.outcome_code === 'RANG_NO_ANSWER').length;
+
+        // Mapa de quantos clientes da carteira ERP de cada vendedor ligaram direto p/ setores (informativo, sem penalizar!)
+        const portfolioBypassBySeller = {};
+        directSectorCalls.forEach((c) => {
+            const accSeller = String(c.account_seller_name || '').trim();
+            if (accSeller) {
+                portfolioBypassBySeller[accSeller] = (portfolioBypassBySeller[accSeller] || 0) + 1;
+            }
+        });
+
+        // 1) Placar por Vendedor (avalia SOMENTE quando o cliente procurou o vendedor!)
         const sellerMap = {};
-        calls.forEach((c) => {
+        sellerCalls.forEach((c) => {
             const sName = c.seller_name || 'Sem Vendedor';
             if (!sellerMap[sName]) {
                 sellerMap[sName] = {
@@ -1643,11 +1672,13 @@ module.exports = function registerCustomerVoiceTestModule({
                     passed_to_sector: 0,
                     asked_take_message: 0,
                     refused_total: 0,
-                    unanswered_or_refused: 0
+                    unanswered_or_refused: 0,
+                    followup_complaints: 0
                 };
             }
             const rec = sellerMap[sName];
             rec.total_calls++;
+            if (c.is_followup_complaint) rec.followup_complaints++;
             if (c.outcome_code === 'ANSWERED') rec.answered++;
             else if (c.outcome_code === 'IN_ANOTHER_CALL') { rec.in_another_call++; rec.justified_total++; }
             else if (c.outcome_code === 'ABSENT_VACATION') { rec.absent_vacation++; rec.justified_total++; }
@@ -1657,6 +1688,7 @@ module.exports = function registerCustomerVoiceTestModule({
         });
         const bySeller = Object.values(sellerMap)
             .map((s) => Object.assign({}, s, {
+                portfolio_direct_sector_calls: portfolioBypassBySeller[s.seller_name] || 0,
                 direct_answer_rate_pct: pct(s.answered, s.total_calls),
                 no_answer_rate_pct: pct(s.rang_no_answer, s.total_calls),
                 refused_rate_pct: pct(s.refused_total, s.total_calls),
@@ -1669,31 +1701,120 @@ module.exports = function registerCustomerVoiceTestModule({
                 (b.total_calls - a.total_calls)
             );
 
-        // 1.B) Extrato Nominal Auditável (quem não atendeu ou recusou, com data/hora, cliente e assunto)
+        // 1.B) Placar de Atendimento Direto dos Setores Internos (Peças, Assistência, Financeiro, Expedição...)
+        const directSecMap = {};
+        directSectorCalls.forEach((c) => {
+            const sc = c.target_sector_code || 'PECAS';
+            if (!directSecMap[sc]) {
+                directSecMap[sc] = {
+                    sector_code: sc,
+                    total_calls: 0,
+                    answered: 0,
+                    in_another_call: 0,
+                    rang_no_answer: 0,
+                    asked_take_message: 0,
+                    followup_complaints: 0
+                };
+            }
+            const sr = directSecMap[sc];
+            sr.total_calls++;
+            if (c.is_followup_complaint) sr.followup_complaints++;
+            if (c.outcome_code === 'ANSWERED') sr.answered++;
+            else if (c.outcome_code === 'IN_ANOTHER_CALL') sr.in_another_call++;
+            else if (c.outcome_code === 'RANG_NO_ANSWER') sr.rang_no_answer++;
+            else sr.asked_take_message++;
+        });
+        const byDirectSector = Object.values(directSecMap)
+            .map((sr) => {
+                const dObj = DEPARTMENTS.find((d) => d.code === sr.sector_code);
+                return Object.assign({}, sr, {
+                    sector_label: dObj ? dObj.label : sr.sector_code,
+                    leader: dObj ? dObj.leader : '',
+                    direct_answer_rate_pct: pct(sr.answered, sr.total_calls)
+                });
+            })
+            .sort((a, b) => b.total_calls - a.total_calls);
+
+        // 1.C) Mapa "Para Onde Vão as Ligações da Empresa?" (Destino Final Real de 100% das chamadas!)
+        const destMap = {};
+        const addDest = (key, label, isDirect) => {
+            if (!destMap[key]) destMap[key] = { key, label, direct_count: 0, redirected_count: 0, total_count: 0 };
+            if (isDirect) destMap[key].direct_count++;
+            else destMap[key].redirected_count++;
+            destMap[key].total_count++;
+        };
+        calls.forEach((c) => {
+            if (c.target_type === 'SECTOR') {
+                const dObj = DEPARTMENTS.find((d) => d.code === c.target_sector_code);
+                addDest('SECTOR_' + c.target_sector_code, dObj ? dObj.label : c.target_sector_code, true);
+            } else if (c.outcome_code === 'PASSED_TO_SECTOR' && c.passed_sector_code) {
+                const dObj = DEPARTMENTS.find((d) => d.code === c.passed_sector_code);
+                addDest('SECTOR_' + c.passed_sector_code, dObj ? dObj.label : c.passed_sector_code, false);
+            } else {
+                addDest('COMERCIAL_VENDEDORES', '💼 Comercial / Vendedores', true);
+            }
+        });
+        const byDestination = Object.values(destMap)
+            .map((d) => Object.assign({}, d, { pct: pct(d.total_count, totalCompanyCalls) }))
+            .sort((a, b) => b.total_count - a.total_count);
+
+        // 1.D) Extrato Nominal Auditável (Falhas de atendimento de Vendedores/Setores + Clientes Cobrando Retorno/Prazo)
         const auditEvents = calls
-            .filter((c) => ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code))
+            .filter((c) => ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code) || c.is_followup_complaint === 1)
             .map((c) => {
                 const tObj = REQUEST_TOPICS.find((t) => t.code === c.topic_code);
                 const dObj = c.passed_sector_code ? DEPARTMENTS.find((d) => d.code === c.passed_sector_code) : null;
-                const isRefusal = c.outcome_code === 'PASSED_TO_SECTOR' || c.outcome_code === 'ASKED_TAKE_MESSAGE';
-                let outcomeDetail = 'Ramal chamou na mesa e ninguém atendeu';
-                if (c.outcome_code === 'PASSED_TO_SECTOR') {
-                    outcomeDetail = `Atendeu o ramal e pediu p/ passar a ${dObj ? dObj.label : (c.passed_sector_code || 'outro setor')}`;
-                } else if (c.outcome_code === 'ASKED_TAKE_MESSAGE') {
-                    outcomeDetail = 'Atendeu o ramal e pediu p/ anotar recado s/ falar c/ cliente';
+                const targetDeptObj = c.target_type === 'SECTOR' ? DEPARTMENTS.find((d) => d.code === c.target_sector_code) : null;
+                const targetDisplay = c.target_type === 'SECTOR'
+                    ? `Setor: ${targetDeptObj ? targetDeptObj.label : c.target_sector_code}`
+                    : c.seller_name;
+
+                let mgmtCategory = 'ATENDEU';
+                let mgmtLabel = 'Cobrando Retorno / Prazo';
+                let outcomeDetail = 'Atendido, porém cliente ligou cobrando retorno/atraso anterior';
+
+                if (c.target_type === 'SECTOR') {
+                    if (c.outcome_code === 'RANG_NO_ANSWER') {
+                        mgmtCategory = 'SETOR_NAO_ATENDEU';
+                        mgmtLabel = 'Setor Não Atendeu';
+                        outcomeDetail = 'Cliente pediu direto o setor, mas o ramal chamou sem atender';
+                    } else if (c.outcome_code === 'ASKED_TAKE_MESSAGE' || c.outcome_code === 'PASSED_TO_SECTOR') {
+                        mgmtCategory = 'SETOR_RECADO';
+                        mgmtLabel = 'Recado p/ Setor';
+                        outcomeDetail = 'Setor não pôde pegar na hora — anotado recado para retorno';
+                    }
+                } else {
+                    if (c.outcome_code === 'PASSED_TO_SECTOR') {
+                        mgmtCategory = 'RECUSOU';
+                        mgmtLabel = 'Recusou Atender';
+                        outcomeDetail = `Atendeu o ramal e pediu p/ passar a ${dObj ? dObj.label : (c.passed_sector_code || 'outro setor')}`;
+                    } else if (c.outcome_code === 'ASKED_TAKE_MESSAGE') {
+                        mgmtCategory = 'RECUSOU';
+                        mgmtLabel = 'Recusou Atender';
+                        outcomeDetail = 'Atendeu o ramal e pediu p/ anotar recado s/ falar c/ cliente';
+                    } else if (c.outcome_code === 'RANG_NO_ANSWER') {
+                        mgmtCategory = 'NAO_ATENDEU';
+                        mgmtLabel = 'Não Atendeu o Ramal';
+                        outcomeDetail = 'Ramal do vendedor chamou na mesa e ninguém atendeu';
+                    }
                 }
+
                 return {
                     id: c.id,
                     created_at: c.created_at,
-                    seller_name: c.seller_name,
+                    target_type: c.target_type,
+                    target_sector_code: c.target_sector_code || '',
+                    seller_name: targetDisplay,
+                    account_seller_name: c.account_seller_name || '',
+                    is_followup_complaint: c.is_followup_complaint,
                     client_name: c.client_name,
                     client_cnpj: c.client_cnpj || '',
                     caller_info: c.caller_info || '',
                     topic_code: c.topic_code,
                     topic_label: tObj ? tObj.label : c.topic_code,
                     outcome_code: c.outcome_code,
-                    mgmt_category: isRefusal ? 'RECUSOU' : 'NAO_ATENDEU',
-                    mgmt_label: isRefusal ? 'Recusou Atender' : 'Não Atendeu o Ramal',
+                    mgmt_category: mgmtCategory,
+                    mgmt_label: mgmtLabel,
                     outcome_detail: outcomeDetail,
                     passed_sector_code: c.passed_sector_code || ''
                 };
@@ -1712,14 +1833,14 @@ module.exports = function registerCustomerVoiceTestModule({
                     topic_code: code,
                     topic_label: tObj ? tObj.label : code,
                     count,
-                    pct: pct(count, totalCalls)
+                    pct: pct(count, totalCompanyCalls)
                 };
             })
             .sort((a, b) => b.count - a.count);
 
-        // 3) Setores que receberam transferências diretas da Recepção
+        // 3) Setores que receberam transferências vindas dos vendedores
         const sectorMap = {};
-        calls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').forEach((c) => {
+        sellerCalls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').forEach((c) => {
             const sCode = c.passed_sector_code || 'OUTRO';
             sectorMap[sCode] = (sectorMap[sCode] || 0) + 1;
         });
@@ -1793,28 +1914,45 @@ module.exports = function registerCustomerVoiceTestModule({
                 };
             });
 
+        const within15WalkinsCount = validWaitRows.filter((w) => {
+            const m = Number(w.live_wait_minutes != null ? w.live_wait_minutes : w.wait_minutes) || 0;
+            return m <= 15;
+        }).length;
+
         return {
             kpis: {
-                total_calls: totalCalls,
+                total_calls: totalCompanyCalls,
+                seller_calls_count: totalSellerCalls,
+                direct_sector_calls_count: directSectorCalls.length,
+                overall_first_contact_answered: overallFirstContactAnswered,
+                overall_first_contact_rate_pct: pct(overallFirstContactAnswered, totalCompanyCalls),
+                followup_complaint_count: followupComplaintCount,
+                followup_complaint_rate_pct: pct(followupComplaintCount, totalCompanyCalls),
                 answered_count: answeredCount,
-                answered_rate_pct: pct(answeredCount, totalCalls),
+                answered_rate_pct: pct(answeredCount, totalSellerCalls),
+                direct_sector_answered_count: directSectorAnsweredCount,
+                direct_sector_answered_rate_pct: pct(directSectorAnsweredCount, directSectorCalls.length),
+                direct_sector_no_answer_count: directSectorNoAnswerCount,
                 in_another_call_count: inAnotherCallCount,
                 absent_count: absentCount,
                 justified_total_count: justifiedTotalCount,
                 no_answer_count: noAnswerCount,
-                no_answer_rate_pct: pct(noAnswerCount, totalCalls),
+                no_answer_rate_pct: pct(noAnswerCount, totalSellerCalls),
                 refused_pass_sector_count: passedCount,
                 refused_take_message_count: askedMessageCount,
                 refused_total_count: refusedTotalCount,
-                refused_rate_pct: pct(refusedTotalCount, totalCalls),
+                refused_rate_pct: pct(refusedTotalCount, totalSellerCalls),
                 unanswered_or_refused_count: unansweredOrRefusedCount,
-                unanswered_or_refused_rate_pct: pct(unansweredOrRefusedCount, totalCalls),
+                unanswered_or_refused_rate_pct: pct(unansweredOrRefusedCount, totalSellerCalls),
                 passed_sector_count: passedCount,
-                passed_sector_rate_pct: pct(passedCount, totalCalls),
+                passed_sector_rate_pct: pct(passedCount, totalSellerCalls),
                 total_walkins: wks.length,
                 avg_walkin_wait_min: avgWalkinWaitMin,
-                long_wait_walkins_count: longWaitWalkinsCount
+                long_wait_walkins_count: longWaitWalkinsCount,
+                walkin_within_15m_rate_pct: pct(within15WalkinsCount, validWaitRows.length)
             },
+            byDestination,
+            byDirectSector,
             bySeller,
             auditEvents,
             byTopic,
@@ -2889,9 +3027,32 @@ module.exports = function registerCustomerVoiceTestModule({
         try {
             const b = req.body || {};
             const clientName = String(b.client_name || '').trim();
-            const sellerName = String(b.seller_name || '').trim();
             if (!clientName) return res.status(400).json({ error: 'Informe o Cliente ou quem ligou.' });
-            if (!sellerName) return res.status(400).json({ error: 'Selecione o Vendedor procurado.' });
+
+            // Suporta tanto ligação procurando um Vendedor quanto ligação pedindo DIRETO um Setor (Financeiro, Assistência, Peças...)
+            let targetType = String(b.target_type || '').toUpperCase() === 'SECTOR' ? 'SECTOR' : 'SELLER';
+            let targetSectorCode = String(b.target_sector_code || '').trim();
+            let sellerName = String(b.seller_name || '').trim();
+            let accountSellerName = String(b.account_seller_name || '').trim();
+
+            const rawUnifiedTarget = String(b.call_target || '').trim();
+            if (rawUnifiedTarget.startsWith('SECTOR:')) {
+                targetType = 'SECTOR';
+                targetSectorCode = rawUnifiedTarget.slice('SECTOR:'.length).trim();
+            } else if (rawUnifiedTarget.startsWith('SELLER:')) {
+                targetType = 'SELLER';
+                sellerName = rawUnifiedTarget.slice('SELLER:'.length).trim();
+            }
+
+            if (targetType === 'SECTOR') {
+                const secObj = DEPARTMENTS.find((d) => d.code === targetSectorCode) || DEPARTMENTS[0];
+                targetSectorCode = secObj.code;
+                sellerName = `Direto: ${secObj.label}`;
+            } else {
+                if (!sellerName) return res.status(400).json({ error: 'Selecione quem o cliente procurou (Setor ou Vendedor).' });
+                targetSectorCode = '';
+                if (!accountSellerName) accountSellerName = sellerName;
+            }
 
             const topicObj = REQUEST_TOPICS.find((t) => t.code === b.topic_code) || REQUEST_TOPICS[0];
             const outcomeCode = normalizeCallOutcomeCode(b.outcome_code);
@@ -2901,26 +3062,32 @@ module.exports = function registerCustomerVoiceTestModule({
                 passedSectorCode = chosenDept ? chosenDept.code : (topicObj.defaultDept || 'PECAS');
             }
 
-            // Rede de segurança: puxa CNPJ automaticamente da base de 48.459 clientes do ERP se estiver em branco
+            // Rede de segurança: puxa CNPJ e Vendedor da Conta automaticamente da base de 48.459 clientes do ERP
             let resolvedCnpj = formatCnpjCpf(b.client_cnpj || '');
-            if (!resolvedCnpj && clientName.length >= 3) {
+            if ((!resolvedCnpj || !accountSellerName) && clientName.length >= 3) {
                 const exactErp = await mrpReadAll(
-                    `SELECT cnpj FROM erp_clients
+                    `SELECT cnpj, representante FROM erp_clients
                      WHERE (UPPER(TRIM(razao)) = UPPER(TRIM(?)) OR UPPER(TRIM(COALESCE(fantasia,''))) = UPPER(TRIM(?)))
-                       AND COALESCE(cnpj, '') <> ''
                      LIMIT 1`,
                     [clientName, clientName]
                 );
-                if (exactErp.length && exactErp[0].cnpj) {
-                    resolvedCnpj = formatCnpjCpf(exactErp[0].cnpj);
+                if (exactErp.length) {
+                    if (!resolvedCnpj && exactErp[0].cnpj) {
+                        resolvedCnpj = formatCnpjCpf(exactErp[0].cnpj);
+                    }
+                    if (!accountSellerName && exactErp[0].representante) {
+                        accountSellerName = matchOfficialSellerName(exactErp[0].representante) || '';
+                    }
                 }
             }
 
+            const isFollowupComplaint = b.is_followup_complaint ? 1 : 0;
             const nowIso = new Date().toISOString();
             const ins = await vRun(
                 `INSERT INTO reception_call_logs (
-                    client_name, client_cnpj, caller_info, seller_name, topic_code, outcome_code, passed_sector_code, created_at, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    client_name, client_cnpj, caller_info, seller_name, topic_code, outcome_code, passed_sector_code,
+                    target_type, target_sector_code, account_seller_name, is_followup_complaint, created_at, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     clientName,
                     resolvedCnpj,
@@ -2929,6 +3096,10 @@ module.exports = function registerCustomerVoiceTestModule({
                     topicObj.code,
                     outcomeCode,
                     passedSectorCode,
+                    targetType,
+                    targetSectorCode,
+                    accountSellerName,
+                    isFollowupComplaint,
                     nowIso,
                     String(req.user.username || 'Recepção')
                 ]
