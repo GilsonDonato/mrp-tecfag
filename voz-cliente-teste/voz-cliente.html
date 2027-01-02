@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Eu Sou Sua Voz Aqui | Tecfag MRP</title>
+    <title>Central da Recepção | Tecfag MRP</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -931,11 +931,140 @@
             gap: 8px;
         }
         .ac-cnpj-tag { color: #7dd3fc; font-family: monospace; font-weight: 600; }
+
+        /* FASE 1 — CENTRAL DA RECEPÇÃO & DIAGNÓSTICO COMERCIAL */
+        .call-outcome-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            align-items: center;
+        }
+        .call-outcome-pill {
+            appearance: none;
+            border: 1px solid var(--border-strong);
+            background: #0d1320;
+            color: #cbd5e1;
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: 600;
+            padding: 8px 13px;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.13s;
+        }
+        .call-outcome-pill:hover {
+            border-color: #64748b;
+            color: #fff;
+        }
+        .call-outcome-pill.active {
+            background: rgba(14, 165, 233, 0.18);
+            border-color: #38bdf8;
+            color: #fff;
+            box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+        }
+        .neutral-outcome-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.12);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            color: #e2e8f0;
+        }
+        .neutral-outcome-tag.ans {
+            background: rgba(16, 185, 129, 0.11);
+            border-color: rgba(16, 185, 129, 0.28);
+            color: #a7f3d0;
+        }
+        .diag-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        @media (max-width: 960px) { .diag-kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 560px) { .diag-kpi-grid { grid-template-columns: 1fr; } }
+        .diag-kpi-card {
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+        .diag-kpi-lbl {
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+        .diag-kpi-val {
+            font-size: 1.48rem;
+            font-weight: 800;
+            color: #fff;
+            letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
+        }
+        .diag-kpi-sub {
+            font-size: 0.72rem;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+        .diag-two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-top: 14px;
+            margin-bottom: 14px;
+        }
+        @media (max-width: 860px) { .diag-two-col { grid-template-columns: 1fr; } }
+        .diag-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+        .diag-bar-track {
+            height: 7px;
+            background: rgba(255, 255, 255, 0.07);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        .diag-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: #38bdf8;
+        }
+        .bottleneck-preset-btn {
+            appearance: none;
+            width: 100%;
+            text-align: left;
+            background: #0d1320;
+            border: 1px solid var(--border-strong);
+            color: #e2e8f0;
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: 500;
+            padding: 8px 11px;
+            border-radius: 7px;
+            cursor: pointer;
+            margin-bottom: 6px;
+            transition: all 0.12s;
+        }
+        .bottleneck-preset-btn:hover {
+            background: rgba(14, 165, 233, 0.14);
+            border-color: #38bdf8;
+            color: #fff;
+        }
     </style>
 </head>
 <body>
 
-    <!-- HEADER MINIMALISTA -->
+    <!-- HEADER MINIMALISTA — FASE 1: CENTRAL DA RECEPÇÃO -->
     <div class="topbar">
         <div class="brand">
             <a href="/" class="brand-logo" title="Voltar ao MRP Tecfag">
@@ -944,33 +1073,35 @@
             </a>
             <div class="divider-v"></div>
             <div class="page-title">
-                <span>Atendimento & Voz do Cliente</span>
-                <span class="badge-subtle">Ambiente de Teste</span>
-            </div>
-            <div class="ws-switcher" id="workspace-switcher" style="margin-left: 10px;">
-                <button type="button" class="ws-btn active" id="ws-btn-commercial" onclick="switchWorkspaceMode('COMMERCIAL')">
-                    📣 Voz do Cliente
-                </button>
-                <button type="button" class="ws-btn" id="ws-btn-reception" onclick="switchWorkspaceMode('RECEPTION')">
-                    🛎️ Balcão da Recepção <span class="seg-count" id="ws-rec-badge">0</span>
-                </button>
+                <span id="topbar-main-title">Central da Recepção</span>
+                <span class="badge-subtle" id="phase2-preview-badge" style="display: none; border-color: rgba(245, 158, 11, 0.45); color: #fcd34d;">Prévia Fase 2 — Vendedores</span>
             </div>
         </div>
 
         <div class="top-actions">
+            <button type="button" class="btn" id="btn-back-phase1" style="display: none; border-color: #38bdf8; color: #7dd3fc;" onclick="switchWorkspaceMode('RECEPTION')">
+                ← Voltar p/ Central da Recepção (Fase 1)
+            </button>
+
             <button type="button" class="btn btn-guide-trigger" id="btn-open-live-guide" onclick="openLiveGuideDrawer()">
                 <span>✨</span> Como funciona <span class="guide-new-dot" id="guide-new-dot" style="display: none;"></span>
             </button>
+
+            <button type="button" class="btn" id="btn-topbar-excel" onclick="exportReceptionSecurityExcel()" title="Baixar planilha completa de segurança no computador (Ligações, Balcão, Recebimentos e Contatos)">
+                <span>📥</span> Baixar Excel de Segurança
+            </button>
+
+            <!-- BOTÕES DA FASE 2 (OCULTOS NA FASE 1 P/ NÃO POLUIR A RECEPÇÃO; VISÍVEIS SÓ NA PRÉVIA ADMIN) -->
             <button type="button" class="btn" id="btn-open-vacations" style="display: none;" onclick="openVacationsModal()" title="Configurar Férias e Cobertura de Carteira">
                 <span>🏖️</span> <span id="btn-vacations-label">Férias</span>
             </button>
-            <button type="button" class="btn" id="btn-free-raiox" onclick="toggleFreeRaioX()">
+            <button type="button" class="btn" id="btn-free-raiox" style="display: none;" onclick="toggleFreeRaioX()">
                 <span>🔎</span> Consultar MRP
             </button>
-            <button type="button" class="btn" id="btn-open-reception" onclick="openReceptionModal()">
-                <span>📞</span> Ligação na Recepção
+            <button type="button" class="btn" id="btn-open-reception" style="display: none;" onclick="openReceptionModal()">
+                <span>📞</span> Ligação (Fase 2)
             </button>
-            <button type="button" class="btn btn-primary" id="btn-open-new-ticket" onclick="openSellerNewModal()">
+            <button type="button" class="btn btn-primary" id="btn-open-new-ticket" style="display: none;" onclick="openSellerNewModal()">
                 <span>＋</span> Nova Solicitação
             </button>
 
@@ -978,25 +1109,35 @@
                 <button type="button" class="btn btn-ghost" onclick="toggleOptionsMenu(event)" title="Mais opções">
                     ⚙️ Opções ▾
                 </button>
-                <div class="menu-dropdown" id="options-menu">
+                <div class="menu-dropdown" id="options-menu" style="width: 265px;">
                     <button type="button" class="menu-item" onclick="closeOptionsMenu(); openLiveGuideDrawer();">
-                        <span>Guia Vivo (Áudio + Tour)</span><span>✨</span>
+                        <span>Guia Rápido (Áudio + Tour)</span><span>✨</span>
+                    </button>
+                    <button type="button" class="menu-item" onclick="closeOptionsMenu(); printEmergencyContactsSheet();">
+                        <span>Imprimir Contatos de Emergência</span><span>🖨️</span>
+                    </button>
+                    <button type="button" class="menu-item" onclick="closeOptionsMenu(); exportReceptionSecurityExcel();">
+                        <span>Baixar Excel de Segurança</span><span>📥</span>
+                    </button>
+
+                    <!-- OPÇÕES EXCLUSIVAS DO ADMINISTRADOR (GILSON) — INVISÍVEIS PARA A RECEPÇÃO -->
+                    <div class="menu-sep" id="menu-sep-admin" style="display: none;"></div>
+                    <button type="button" class="menu-item" id="menu-opt-access" style="display: none;" onclick="closeOptionsMenu(); openPilotAccessModal();">
+                        <span>Liberar Acessos (Recepção/Gestão)</span><span>🔐</span>
                     </button>
                     <button type="button" class="menu-item" id="menu-opt-vacations" style="display: none;" onclick="closeOptionsMenu(); openVacationsModal();">
                         <span>Férias & Cobertura</span><span>🏖️</span>
                     </button>
-                    <a href="/sou-sua-voz/guia.pdf" target="_blank" class="menu-item" onclick="closeOptionsMenu();">
-                        <span>Guia de Uso (PDF)</span><span>📄</span>
-                    </a>
-                    <button type="button" class="menu-item" id="menu-opt-access" style="display: none;" onclick="closeOptionsMenu(); openPilotAccessModal();">
-                        <span>Convidados do Piloto</span><span>🔐</span>
+                    <button type="button" class="menu-item" id="menu-opt-phase2" style="display: none; color: #7dd3fc;" onclick="closeOptionsMenu(); togglePhase2Preview();">
+                        <span id="menu-opt-phase2-lbl">Pré-visualizar Fase 2 (Vendedores)</span><span>👁️</span>
                     </button>
-                    <button type="button" class="menu-item" onclick="closeOptionsMenu(); resetDemoData('SEED_DEMO');">
-                        <span>Restaurar 5 Exemplos</span><span>↺</span>
+                    <button type="button" class="menu-item" id="menu-opt-seed" style="display: none;" onclick="closeOptionsMenu(); resetDemoData('SEED_DEMO');">
+                        <span>Restaurar Exemplos (Admin)</span><span>↺</span>
                     </button>
-                    <button type="button" class="menu-item" id="menu-opt-clear" style="display: none; color: #fca5a5;" onclick="closeOptionsMenu(); resetDemoData('CLEAR_ALL');">
-                        <span>Limpar Todos os Testes</span><span>✕</span>
+                    <button type="button" class="menu-item" id="menu-opt-clear-prod" style="display: none; color: #fcd34d;" onclick="closeOptionsMenu(); clearExamplesForProduction();">
+                        <span>Zerar Exemplos p/ Uso Real</span><span>🧹</span>
                     </button>
+
                     <div class="menu-sep"></div>
                     <a href="/" class="menu-item">
                         <span>Voltar ao MRP Principal</span><span>←</span>
@@ -1008,9 +1149,9 @@
 
     <!-- LOGIN DIRETO (COM AUTOCOMPLETE DO GOOGLE CHROME ATIVADO) -->
     <form id="auth-gate" autocomplete="on" onsubmit="event.preventDefault(); doPilotDirectLogin();" style="display: none; max-width: 400px; margin: 80px auto; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; padding: 26px;">
-        <h2 style="font-size: 1rem; font-weight: 700; margin-bottom: 6px;">Atendimento & Voz do Cliente</h2>
+        <h2 style="font-size: 1rem; font-weight: 700; margin-bottom: 6px;">Central da Recepção — Tecfag</h2>
         <p style="font-size: 0.77rem; color: var(--muted); margin-bottom: 16px;" id="auth-gate-msg">
-            Entre com seu login do MRP para acessar o ambiente de teste.
+            Entre com seu login do MRP para acessar a Central da Recepção.
         </p>
         <div class="field" style="margin-bottom: 10px;">
             <label>Usuário ou E-mail</label>
@@ -1045,9 +1186,10 @@
         </div>
 
         <!-- =========================================================================
-             ESPAÇO A: VOZ DO CLIENTE (COMERCIAL — ENXUTO EM 3 COLUNAS)
+             ESPAÇO A (FASE 2 PRESERVADA — OCULTA POR PADRÃO NA FASE 1):
+             VOZ DO CLIENTE (COMERCIAL — ENXUTO EM 3 COLUNAS)
              ========================================================================= -->
-        <div id="commercial-workspace">
+        <div id="commercial-workspace" style="display: none;">
 
         <!-- BARRA ÚNICA DE CONTROLE (VISÕES + FILTROS RÁPIDOS + BUSCA) -->
         <div class="toolbar">
@@ -1140,32 +1282,135 @@
         </div><!-- fim #commercial-workspace -->
 
         <!-- =========================================================================
-             ESPAÇO B: BALCÃO DA RECEPÇÃO (EXCLUSIVO ROSELI / RECEPÇÃO & GESTÃO)
-             Elimina o Bloco de Notas (.txt), o Excel multi-abas e o Word de contatos!
+             ESPAÇO PADRÃO (FASE 1): CENTRAL DA RECEPÇÃO + DIAGNÓSTICO COMERCIAL
+             4 Abas Limpas p/ Recepção (Ligações 5s, Balcão, Recebimentos, Contatos)
+             + 5ª Aba Exclusiva p/ Gilson & Vinícius (Diagnóstico Comercial)
              ========================================================================= -->
-        <div id="reception-workspace" style="display: none;">
+        <div id="reception-workspace">
             <div class="toolbar">
-                <div class="seg-tabs">
-                    <button type="button" class="seg-tab active" id="rec-tab-walkins" onclick="switchReceptionTab('WALKINS')">
+                <div class="seg-tabs" style="flex-wrap: wrap;">
+                    <button type="button" class="seg-tab active" id="rec-tab-calls" onclick="switchReceptionTab('CALLS')">
+                        📞 Ligações <span class="seg-count" id="rec-cnt-calls">0</span>
+                    </button>
+                    <button type="button" class="seg-tab" id="rec-tab-walkins" onclick="switchReceptionTab('WALKINS')">
                         🪑 Clientes no Balcão <span class="seg-count" id="rec-cnt-walkins">0</span>
                     </button>
                     <button type="button" class="seg-tab" id="rec-tab-deliveries" onclick="switchReceptionTab('DELIVERIES')">
-                        📦 Protocolo de Recebimentos <span class="seg-count" id="rec-cnt-deliveries">0</span>
+                        📦 Recebimentos <span class="seg-count" id="rec-cnt-deliveries">0</span>
                     </button>
                     <button type="button" class="seg-tab" id="rec-tab-contacts" onclick="switchReceptionTab('CONTACTS')">
-                        📒 Contatos Úteis & Emergência
+                        📒 Contatos Úteis
+                    </button>
+                    <button type="button" class="seg-tab" id="rec-tab-diagnostic" style="display: none; border-left: 1px solid var(--border-strong); margin-left: 4px; padding-left: 14px; color: #7dd3fc;" onclick="switchReceptionTab('DIAGNOSTIC')">
+                        📊 Diagnóstico Comercial
                     </button>
                 </div>
 
-                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <button type="button" class="btn" onclick="exportReceptionSecurityExcel()" title="Baixar planilha completa de segurança para o computador">
-                        📥 Baixar Excel de Segurança
-                    </button>
+                <div style="font-size: 0.73rem; color: var(--muted);" id="rec-subtle-status-hint">
+                    Central única da Recepção • Substitui Bloco de Notas, Excel paralelo e lista Word
                 </div>
             </div>
 
-            <!-- ABA RECEPÇÃO 1: CLIENTES AGUARDANDO NO BALCÃO (SUBSTITUI O BLOCO DE NOTAS DA ROSELI) -->
-            <div id="rec-view-walkins">
+            <!-- ABA 1: REGISTRO DE LIGAÇÕES EM 5 SEGUNDOS (100% NEUTRO NA TELA DA RECEPÇÃO) -->
+            <div id="rec-view-calls">
+                <div class="rec-intake-card">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+                        <span style="font-size: 0.8rem; font-weight: 700; color: #e2e8f0;">
+                            📞 Registrar Ligação para Vendedor (5 segundos)
+                        </span>
+                        <span style="font-size: 0.72rem; color: var(--muted);">
+                            Ao selecionar o cliente da base ERP, o CNPJ, telefone e vendedor já são preenchidos.
+                        </span>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1.45fr 1.15fr 1.2fr 1.1fr; gap: 10px; margin-bottom: 11px;">
+                        <div class="field ac-wrap" style="margin: 0;">
+                            <label>Cliente / Empresa* <span style="color:#38bdf8; font-weight:500;">(Busca ERP 48 mil)</span></label>
+                            <input type="text" id="call-client-name" class="input" autocomplete="off" placeholder="Digite nome da empresa ou CNPJ..." oninput="searchClientAutocomplete('call', this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitInlineReceptionCall();}">
+                            <div class="ac-dropdown" id="ac-list-call"></div>
+                            <input type="hidden" id="call-client-cnpj">
+                        </div>
+                        <div class="field" style="margin: 0;">
+                            <label>Vendedor Procurado*</label>
+                            <select id="call-seller" class="input" onchange="onInlineCallSellerChanged()"></select>
+                        </div>
+                        <div class="field" style="margin: 0;">
+                            <label>Assunto Principal</label>
+                            <select id="call-topic" class="input" onchange="onInlineCallTopicChanged()"></select>
+                        </div>
+                        <div class="field" style="margin: 0;">
+                            <label>Quem ligou / Telefone (opcional)</label>
+                            <input type="text" id="call-caller-info" class="input" placeholder="Ex: Marcos (19) 99712-4410" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitInlineReceptionCall();}">
+                        </div>
+                    </div>
+
+                    <div id="call-vacation-hint" style="display: none; margin-bottom: 10px; padding: 7px 11px; border-radius: 7px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); color: #e0f2fe; font-size: 0.74rem;"></div>
+
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--border);">
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <span style="font-size: 0.73rem; font-weight: 600; color: var(--muted);">Desfecho no ramal:</span>
+                            <div class="call-outcome-pills" id="call-outcome-pills">
+                                <button type="button" class="call-outcome-pill active" data-code="ANSWERED" onclick="selectInlineCallOutcome('ANSWERED')">
+                                    Atendeu no ramal
+                                </button>
+                                <button type="button" class="call-outcome-pill" data-code="BUSY_MESSAGE" onclick="selectInlineCallOutcome('BUSY_MESSAGE')">
+                                    Ocupado / Anotei recado
+                                </button>
+                                <button type="button" class="call-outcome-pill" data-code="PASSED_TO_SECTOR" onclick="selectInlineCallOutcome('PASSED_TO_SECTOR')">
+                                    Passei p/ outro setor
+                                </button>
+                                <button type="button" class="call-outcome-pill" data-code="ABSENT_VACATION" onclick="selectInlineCallOutcome('ABSENT_VACATION')">
+                                    Ausente / Externo / Férias
+                                </button>
+                            </div>
+
+                            <div id="call-passed-sector-wrap" style="display: none; align-items: center; gap: 6px;">
+                                <span style="font-size: 0.72rem; color: #7dd3fc; font-weight: 600;">Qual setor?</span>
+                                <select id="call-passed-sector" class="input" style="width: 205px; padding: 6px 9px;"></select>
+                            </div>
+                        </div>
+
+                        <button type="button" class="btn btn-primary" onclick="submitInlineReceptionCall()" style="padding: 8px 18px;">
+                            Registrar Ligação
+                        </button>
+                    </div>
+                </div>
+
+                <!-- FILTROS RÁPIDOS DO HISTÓRICO DE LIGAÇÕES -->
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <button type="button" class="chip active" id="call-chip-ALL" onclick="setCallQuickFilter('ALL')">Todas</button>
+                        <button type="button" class="chip" id="call-chip-TODAY" onclick="setCallQuickFilter('TODAY')">Hoje</button>
+                        <button type="button" class="chip" id="call-chip-BUSY_MESSAGE" onclick="setCallQuickFilter('BUSY_MESSAGE')">Ocupado / Recado</button>
+                        <button type="button" class="chip" id="call-chip-PASSED_TO_SECTOR" onclick="setCallQuickFilter('PASSED_TO_SECTOR')">Passadas p/ Outro Setor</button>
+                    </div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <select id="call-filter-seller" class="input" style="width: 190px;" onchange="renderReceptionCallsTable()">
+                            <option value="ALL">Todos os vendedores</option>
+                        </select>
+                        <input type="search" id="call-search" class="input" style="width: 220px;" placeholder="Buscar cliente ou contato..." oninput="renderReceptionCallsTable()">
+                    </div>
+                </div>
+
+                <div class="table-box">
+                    <table class="clean-table">
+                        <thead>
+                            <tr>
+                                <th>Data / Hora</th>
+                                <th>Cliente / Quem Ligou</th>
+                                <th>Vendedor Procurado</th>
+                                <th>Assunto</th>
+                                <th>Desfecho no Ramal</th>
+                                <th style="text-align: right;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="calls-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ABA 2: CLIENTES AGUARDANDO NO BALCÃO (SUBSTITUI O BLOCO DE NOTAS DA ROSELI) -->
+            <div id="rec-view-walkins" style="display: none;">
                 <div class="rec-intake-card">
                     <div style="font-size: 0.78rem; font-weight: 700; color: #e2e8f0; margin-bottom: 10px;">
                         🪑 Registrar Chegada Presencial no Balcão (Peças, Manutenção ou Retirada de Máquina Nova)
@@ -1196,7 +1441,7 @@
                             <input type="text" id="wk-machine" class="input" placeholder="Ex: Seladora / Kit Teflon">
                         </div>
                         <div class="field" style="margin: 0;">
-                            <label>Vendedor da Conta (se precisar destravar)</label>
+                            <label>Vendedor da Conta (opcional)</label>
                             <select id="wk-seller" class="input"></select>
                         </div>
                         <button type="button" class="btn btn-primary" onclick="submitWalkinArrival()">Registrar Chegada</button>
@@ -1219,7 +1464,7 @@
                 </div>
             </div>
 
-            <!-- ABA RECEPÇÃO 2: PROTOCOLO DE RECEBIMENTOS (SUBSTITUI O EXCEL MULTI-ABAS DA ROSELI) -->
+            <!-- ABA 3: PROTOCOLO DE RECEBIMENTOS (SUBSTITUI O EXCEL MULTI-ABAS DA ROSELI) -->
             <div id="rec-view-deliveries" style="display: none;">
                 <div class="rec-intake-card">
                     <div style="font-size: 0.78rem; font-weight: 700; color: #e2e8f0; margin-bottom: 10px;">
@@ -1248,7 +1493,7 @@
 
                 <div style="display: flex; gap: 6px; margin-bottom: 10px;">
                     <button type="button" class="chip active" id="dlv-chip-ALL" onclick="setDeliveryFilter('ALL')">Todos</button>
-                    <button type="button" class="chip" id="dlv-chip-PENDING" onclick="setDeliveryFilter('PENDING')">Aguardando Retirada</button>
+                    <button type="button" class="chip" id="dlv-chip-PENDING" onclick="setDeliveryFilter('PENDING')">Na Recepção (Aguardando)</button>
                     <button type="button" class="chip" id="dlv-chip-DELIVERED" onclick="setDeliveryFilter('DELIVERED')">Já Entregues</button>
                 </div>
 
@@ -1269,7 +1514,7 @@
                 </div>
             </div>
 
-            <!-- ABA RECEPÇÃO 3: CONTATOS ÚTEIS & FOLHA DE EMERGÊNCIA (SUBSTITUI O WORD DA ROSELI) -->
+            <!-- ABA 4: CONTATOS ÚTEIS & FOLHA DE EMERGÊNCIA (SUBSTITUI O WORD DA ROSELI) -->
             <div id="rec-view-contacts" style="display: none;">
                 <div class="rec-intake-card">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
@@ -1312,6 +1557,90 @@
                             </tr>
                         </thead>
                         <tbody id="contacts-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ABA 5 (EXCLUSIVA GILSON & VINÍCIUS — INVISÍVEL PARA A RECEPÇÃO): DIAGNÓSTICO COMERCIAL -->
+            <div id="rec-view-diagnostic" style="display: none;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 14px; border-radius: 9px; background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(56, 189, 248, 0.28); margin-bottom: 14px;">
+                    <div style="font-size: 0.76rem; color: #e0f2fe;">
+                        <strong>📊 Visão Exclusiva — Diretoria & Gerência Comercial:</strong> invisível nos computadores da Recepção. Consolida automaticamente os registros neutros feitos pelas recepcionistas para medir nível de atendimento antes da Fase 2.
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <button type="button" class="chip active" id="diag-chip-ALL" onclick="setDiagnosticPeriod('ALL')">Todo o Período</button>
+                        <button type="button" class="chip" id="diag-chip-TODAY" onclick="setDiagnosticPeriod('TODAY')">Hoje</button>
+                        <button type="button" class="chip" id="diag-chip-7D" onclick="setDiagnosticPeriod('7D')">Últimos 7 dias</button>
+                        <button type="button" class="chip" id="diag-chip-30D" onclick="setDiagnosticPeriod('30D')">Últimos 30 dias</button>
+                        <button type="button" class="btn btn-sm" onclick="exportDiagnosticCsv()">📥 Exportar CSV</button>
+                    </div>
+                </div>
+
+                <!-- 4 KPIs EXECUTIVOS -->
+                <div class="diag-kpi-grid" id="diag-kpis-box"></div>
+
+                <!-- TABELA 1: RAIO-X TELEFÔNICO POR VENDEDOR -->
+                <div class="table-box" style="margin-bottom: 14px;">
+                    <div style="padding: 11px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
+                        <span style="font-size: 0.8rem; font-weight: 700; color: #fff;">1. Nível de Atendimento Telefônico por Vendedor</span>
+                        <span style="font-size: 0.71rem; color: var(--muted);">Ordenado por transferências p/ outros setores e volume de chamadas</span>
+                    </div>
+                    <table class="clean-table">
+                        <thead>
+                            <tr>
+                                <th>Vendedor</th>
+                                <th style="text-align: center;">Total Ligações</th>
+                                <th style="text-align: center;">Atendeu no Ramal</th>
+                                <th style="text-align: center;">Ocupado / Recado</th>
+                                <th style="text-align: center;">Passou p/ Setor</th>
+                                <th style="text-align: center;">Ausente / Férias</th>
+                                <th style="width: 190px;">% Atendimento Direto</th>
+                            </tr>
+                        </thead>
+                        <tbody id="diag-sellers-tbody"></tbody>
+                    </table>
+                </div>
+
+                <!-- BLOCO 2: RANKING DE ASSUNTOS DAS LIGAÇÕES x SETORES DESTINO DAS TRANSFERÊNCIAS -->
+                <div class="diag-two-col">
+                    <div class="diag-panel">
+                        <div style="font-size: 0.8rem; font-weight: 700; color: #fff; margin-bottom: 3px;">
+                            2. Por que os clientes ligam procurando os vendedores?
+                        </div>
+                        <div style="font-size: 0.71rem; color: var(--muted); margin-bottom: 12px;">
+                            Mostra quais temas geram mais demanda telefônica (base real p/ desenhar a Fase 2).
+                        </div>
+                        <div id="diag-topics-list"></div>
+                    </div>
+
+                    <div class="diag-panel">
+                        <div style="font-size: 0.8rem; font-weight: 700; color: #fff; margin-bottom: 3px;">
+                            3. Para quais setores as ligações são repassadas?
+                        </div>
+                        <div style="font-size: 0.71rem; color: var(--muted); margin-bottom: 12px;">
+                            Departamentos acionados diretamente pela Recepção quando o vendedor não atende.
+                        </div>
+                        <div id="diag-sectors-list"></div>
+                    </div>
+                </div>
+
+                <!-- BLOCO 3: ESPERA PRESENCIAL NO BALCÃO & MOTIVOS ANOTADOS -->
+                <div class="table-box">
+                    <div style="padding: 11px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between;">
+                        <span style="font-size: 0.8rem; font-weight: 700; color: #fff;">4. Tempo de Espera Presencial no Balcão & Gargalos Registrados</span>
+                        <span style="font-size: 0.71rem; color: var(--muted);" id="diag-walkin-summary-hint"></span>
+                    </div>
+                    <table class="clean-table">
+                        <thead>
+                            <tr>
+                                <th>Cliente / Portador no Balcão</th>
+                                <th>Finalidade</th>
+                                <th>Tempo de Espera</th>
+                                <th>Motivo da Espera / Gargalo Registrado pela Recepção</th>
+                                <th>Vendedor da Conta</th>
+                            </tr>
+                        </thead>
+                        <tbody id="diag-walkins-tbody"></tbody>
                     </table>
                 </div>
             </div>
@@ -1678,26 +2007,51 @@
         </div>
     </div>
 
-    <!-- MODAL 4: CONVIDADOS DO PILOTO -->
+    <!-- MODAL 4: LIBERAR ACESSOS (RECEPÇÃO & LIDERANÇA) -->
     <div class="modal-backdrop" id="modal-pilot-access">
         <div class="modal modal-sm">
             <div class="modal-head">
                 <div>
-                    <h3 style="font-size: 0.96rem; font-weight: 700;">Acesso a esta Página de Teste</h3>
-                    <div style="font-size: 0.74rem; color: var(--muted); margin-top: 2px;">Visível apenas para você (Admin) e quem você marcar abaixo.</div>
+                    <h3 style="font-size: 0.96rem; font-weight: 700;">Liberar Acesso à Central da Recepção</h3>
+                    <div style="font-size: 0.74rem; color: var(--muted); margin-top: 2px;">A Recepção vê apenas as 4 abas operacionais; só você e o Vinícius veem a 5ª aba de Diagnóstico Comercial.</div>
                 </div>
                 <button class="btn btn-sm btn-ghost" onclick="closeModal('modal-pilot-access')">✕</button>
             </div>
             <div class="modal-body">
                 <div style="display: flex; flex-direction: column; gap: 7px;" id="pilot-guests-list"></div>
                 <div class="field" style="margin-top: 12px;">
-                    <label>Outros e-mails ou usuários (separados por vírgula)</label>
-                    <input type="text" id="pilot-extra-users" class="input" placeholder="recepcao@tecfag.com.br">
+                    <label>Outros logins do MRP (separados por vírgula — ex.: login da Roseli e colega)</label>
+                    <input type="text" id="pilot-extra-users" class="input" placeholder="roseli, recepcao2">
                 </div>
             </div>
             <div class="modal-foot">
                 <button class="btn btn-ghost" onclick="closeModal('modal-pilot-access')">Cancelar</button>
-                <button class="btn btn-primary" onclick="savePilotAccess()">Salvar</button>
+                <button class="btn btn-primary" onclick="savePilotAccess()">Salvar Acessos</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 6: ANOTAR MOTIVO DA ESPERA NO BALCÃO (SEM ALERTA FALSO P/ VENDEDOR) -->
+    <div class="modal-backdrop" id="modal-walkin-bottleneck">
+        <div class="modal modal-sm" style="max-width: 480px;">
+            <div class="modal-head">
+                <div>
+                    <h3 style="font-size: 0.95rem; font-weight: 700;">⏱️ Anotar Motivo da Espera no Balcão</h3>
+                    <div style="font-size: 0.73rem; color: var(--muted); margin-top: 2px;" id="bn-modal-subtitle">Escolha com 1 clique ou escreva uma observação rápida.</div>
+                </div>
+                <button class="btn btn-sm btn-ghost" onclick="closeModal('modal-walkin-bottleneck')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div style="font-size: 0.72rem; font-weight: 600; color: var(--muted); margin-bottom: 7px;">Motivos mais comuns (1 clique):</div>
+                <div id="bn-presets-list" style="margin-bottom: 10px;"></div>
+                <div class="field" style="margin: 0;">
+                    <label>Motivo / Observação da Espera*</label>
+                    <input type="text" id="bn-custom-input" class="input" placeholder="Ex: Aguardando confirmação de boleto no Financeiro..." onkeydown="if(event.key==='Enter'){event.preventDefault(); saveWalkinBottleneck();}">
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button class="btn btn-ghost" onclick="closeModal('modal-walkin-bottleneck')">Cancelar</button>
+                <button class="btn btn-primary" onclick="saveWalkinBottleneck()">Salvar Motivo</button>
             </div>
         </div>
     </div>
@@ -1878,6 +2232,8 @@
             departments: [],
             urgencies: [],
             topics: [],
+            receptionCallOutcomes: [],
+            walkinBottleneckReasons: [],
             sellers: [],
             walkinPurposes: [],
             deliveryCategories: [],
@@ -1886,16 +2242,22 @@
             guestUsers: [],
             summary: {},
             receptionSummary: {},
+            callLogs: [],
             walkins: [],
             deliveries: [],
             myPendingDeliveries: [],
             contacts: [],
+            diagnostic: null,
             efficiencyStats: {},
             guideFeedback: [],
             disciplineScorecard: [],
             tickets: [],
-            workspaceMode: 'COMMERCIAL',
-            receptionTab: 'WALKINS',
+            workspaceMode: 'RECEPTION',
+            receptionTab: 'CALLS',
+            inlineCallOutcome: 'ANSWERED',
+            callQuickFilter: 'ALL',
+            diagPeriod: 'ALL',
+            activeWalkinBottleneckId: null,
             deliveryFilter: 'ALL',
             mainView: 'BOARD',
             quickFilter: 'ALL',
@@ -1904,20 +2266,19 @@
             receptionOutcome: 'SELLER_ANSWERED',
             editMode: false,
             inlineRaioXCandidates: [],
-            guidePersona: 'VENDEDOR',
+            guidePersona: 'RECEPCAO',
             guideAudioRate: 1.0,
             tourSteps: [],
             tourIndex: 0
         };
 
         const SUGGESTED_LEADERS = [
-            { label: 'Vinícius Vidotti (Gerente Comercial)', username: 'vendas9@tecfag.com.br' },
-            { label: 'Patrícia (Pós-Venda / Qualidade)', username: 'contato@tecfag.com.br' },
-            { label: 'Raiane (Assistência / Peças)', username: 'assistencia@tecfag.com.br' },
-            { label: 'Fernanda Cristina (Financeiro)', username: 'financeiro3@tecfag.com.br' },
-            { label: 'Rafaela Lima (Back Office)', username: 'apoiocomercial3@tecfag.com.br' },
-            { label: 'Márcio Floriano (Estoque)', username: 'almoxarifado2@tecfag.com.br' },
-            { label: 'Fernando Mendes (Projetos)', username: 'projetos@grupo.tecfag.com.br' }
+            { label: 'Recepção Tecfag — Roseli & Equipe (4 abas da Recepção)', username: 'recepcao@tecfag.com.br' },
+            { label: 'Vinícius Vidotti — Gerente Comercial (vê 5ª aba Diagnóstico)', username: 'vendas9@tecfag.com.br' },
+            { label: 'Jhenifer — Importação & Comex (aviso FedEx)', username: 'adm@tecfag.com.br' },
+            { label: 'Patrícia — Pós-Venda / Qualidade', username: 'contato@tecfag.com.br' },
+            { label: 'Fernanda Cristina — Financeiro', username: 'financeiro3@tecfag.com.br' },
+            { label: 'Márcio Floriano — Expedição / Estoque', username: 'almoxarifado2@tecfag.com.br' }
         ];
 
         function getToken() {
@@ -2010,6 +2371,8 @@
                 STATE.departments = data.departments || [];
                 STATE.urgencies = data.urgencies || [];
                 STATE.topics = data.topics || [];
+                STATE.receptionCallOutcomes = data.receptionCallOutcomes || [];
+                STATE.walkinBottleneckReasons = data.walkinBottleneckReasons || [];
                 STATE.sellers = data.sellers || [];
                 STATE.walkinPurposes = data.walkinPurposes || [];
                 STATE.deliveryCategories = data.deliveryCategories || [];
@@ -2018,18 +2381,20 @@
                 STATE.guestUsers = data.guestUsers || [];
                 STATE.summary = data.summary || {};
                 STATE.receptionSummary = data.receptionSummary || {};
+                STATE.callLogs = data.callLogs || [];
                 STATE.walkins = data.walkins || [];
                 STATE.deliveries = data.deliveries || [];
                 STATE.myPendingDeliveries = data.myPendingDeliveries || [];
                 STATE.contacts = data.contacts || [];
+                STATE.diagnostic = data.diagnostic || null;
                 STATE.efficiencyStats = data.efficiencyStats || {};
                 STATE.guideFeedback = data.guideFeedback || [];
                 STATE.disciplineScorecard = data.disciplineScorecard || [];
                 STATE.tickets = data.tickets || [];
 
-                if (!STATE._personaInitialized && STATE.user && STATE.user.detectedPersona) {
-                    STATE.guidePersona = STATE.user.detectedPersona;
-                    STATE.workspaceMode = STATE.user.defaultWorkspaceMode || 'COMMERCIAL';
+                if (!STATE._personaInitialized && STATE.user) {
+                    STATE.guidePersona = STATE.user.canViewDiagnostic ? 'GESTAO' : 'RECEPCAO';
+                    STATE.workspaceMode = 'RECEPTION';
                     STATE._personaInitialized = true;
                 }
                 if (!localStorage.getItem('tecfag_voz_guide_opened_v1')) {
@@ -2042,18 +2407,24 @@
 
                 const isSuper = !!(STATE.user && STATE.user.isSuperAdmin);
                 const canVac = !!(STATE.user && STATE.user.canManageVacations);
-                const canSeeRec = !!(STATE.user && STATE.user.canSeeReceptionDesk);
-                document.getElementById('menu-opt-access').style.display = isSuper ? 'flex' : 'none';
-                document.getElementById('menu-opt-clear').style.display = isSuper ? 'flex' : 'none';
+                const canDiag = !!(STATE.user && STATE.user.canViewDiagnostic);
 
-                const wsSwitcher = document.getElementById('workspace-switcher');
-                wsSwitcher.classList.toggle('visible', canSeeRec);
-                if (!canSeeRec) STATE.workspaceMode = 'COMMERCIAL';
+                // Menu Opções: oculta controles administrativos e de reset para a Recepção (protege dados reais!)
+                document.getElementById('menu-sep-admin').style.display = (isSuper || canVac) ? 'block' : 'none';
+                document.getElementById('menu-opt-access').style.display = isSuper ? 'flex' : 'none';
+                document.getElementById('menu-opt-phase2').style.display = isSuper ? 'flex' : 'none';
+                document.getElementById('menu-opt-seed').style.display = isSuper ? 'flex' : 'none';
+                document.getElementById('menu-opt-clear-prod').style.display = isSuper ? 'flex' : 'none';
+                document.getElementById('menu-opt-vacations').style.display = canVac ? 'flex' : 'none';
+
+                // 5ª Aba "Diagnóstico Comercial": visível SOMENTE para Gilson & Vinícius!
+                const diagTabBtn = document.getElementById('rec-tab-diagnostic');
+                if (diagTabBtn) diagTabBtn.style.display = canDiag ? 'inline-flex' : 'none';
+                if (!canDiag && STATE.receptionTab === 'DIAGNOSTIC') {
+                    STATE.receptionTab = 'CALLS';
+                }
 
                 const vacCnt = (STATE.vacationRules || []).length;
-                const showVacBtn = canVac || vacCnt > 0;
-                document.getElementById('btn-open-vacations').style.display = showVacBtn ? 'inline-flex' : 'none';
-                document.getElementById('menu-opt-vacations').style.display = showVacBtn ? 'flex' : 'none';
                 document.getElementById('btn-vacations-label').textContent = vacCnt > 0 ? `Férias (${vacCnt})` : 'Férias';
 
                 populateDropdowns();
@@ -2079,13 +2450,21 @@
                 const vacTag = vr ? ` (🏖️ Férias ➔ ${vr.covering_seller_name.split(' ')[0]})` : '';
                 return `<option value="${escapeHtml(s.name)}" data-email="${escapeHtml(s.email)}">${escapeHtml(s.name + vacTag)}</option>`;
             }).join('');
-            ['rec-seller', 'new-seller', 'det-seller', 'rec-manual-cover-seller', 'vac-absent-seller', 'vac-covering-seller', 'wk-seller'].forEach((id) => {
+            ['call-seller', 'rec-seller', 'new-seller', 'det-seller', 'rec-manual-cover-seller', 'vac-absent-seller', 'vac-covering-seller', 'wk-seller'].forEach((id) => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 const prev = el.value;
                 el.innerHTML = sellerOpts;
                 if (prev) el.value = prev;
             });
+
+            const cfs = document.getElementById('call-filter-seller');
+            if (cfs) {
+                const prevCfs = cfs.value || 'ALL';
+                cfs.innerHTML = `<option value="ALL">Todos os vendedores</option>` +
+                    STATE.sellers.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join('');
+                cfs.value = prevCfs;
+            }
 
             const wkPurp = document.getElementById('wk-purpose');
             if (wkPurp) {
@@ -2128,8 +2507,9 @@
             const deptOpts = STATE.departments.map((d) =>
                 `<option value="${escapeHtml(d.code)}">${escapeHtml(stripLeadingEmoji(d.label))}</option>`
             ).join('');
-            ['rec-dept', 'new-dept', 'det-dept'].forEach((id) => {
+            ['call-passed-sector', 'rec-dept', 'new-dept', 'det-dept'].forEach((id) => {
                 const el = document.getElementById(id);
+                if (!el) return;
                 const prev = el.value;
                 el.innerHTML = deptOpts;
                 if (prev) el.value = prev;
@@ -2144,8 +2524,9 @@
             const topicOpts = STATE.topics.map((t) =>
                 `<option value="${escapeHtml(t.code)}" data-dept="${escapeHtml(t.defaultDept)}">${escapeHtml(stripLeadingEmoji(t.label))}</option>`
             ).join('');
-            ['rec-topic', 'new-topic', 'det-topic'].forEach((id) => {
+            ['call-topic', 'rec-topic', 'new-topic', 'det-topic'].forEach((id) => {
                 const el = document.getElementById(id);
+                if (!el) return;
                 const prev = el.value;
                 el.innerHTML = topicOpts;
                 if (prev) el.value = prev;
@@ -2178,10 +2559,11 @@
             document.getElementById('val-down').textContent = s.machine_down || 0;
 
             const rs = STATE.receptionSummary || {};
+            const cCnt = rs.total_calls != null ? rs.total_calls : (STATE.callLogs || []).length;
             const wCnt = rs.waiting_walkins || 0;
             const dCnt = rs.pending_deliveries || 0;
-            const recBadge = document.getElementById('ws-rec-badge');
-            if (recBadge) recBadge.textContent = wCnt + dCnt;
+            const elCallCnt = document.getElementById('rec-cnt-calls');
+            if (elCallCnt) elCallCnt.textContent = cCnt;
             const elWkCnt = document.getElementById('rec-cnt-walkins');
             if (elWkCnt) elWkCnt.textContent = wCnt;
             const elDlvCnt = document.getElementById('rec-cnt-deliveries');
@@ -2193,19 +2575,45 @@
             });
         }
 
+        function togglePhase2Preview() {
+            const isSuper = !!(STATE.user && STATE.user.isSuperAdmin);
+            if (!isSuper) return;
+            const nextMode = STATE.workspaceMode === 'COMMERCIAL' ? 'RECEPTION' : 'COMMERCIAL';
+            switchWorkspaceMode(nextMode);
+        }
+
         function switchWorkspaceMode(mode) {
-            STATE.workspaceMode = mode === 'RECEPTION' ? 'RECEPTION' : 'COMMERCIAL';
+            const isSuper = !!(STATE.user && STATE.user.isSuperAdmin);
+            STATE.workspaceMode = (mode === 'COMMERCIAL' && isSuper) ? 'COMMERCIAL' : 'RECEPTION';
             applyWorkspaceVisibility();
         }
 
         function applyWorkspaceVisibility() {
-            const isRec = STATE.workspaceMode === 'RECEPTION';
+            const isRec = STATE.workspaceMode !== 'COMMERCIAL';
             document.getElementById('commercial-workspace').style.display = isRec ? 'none' : 'block';
             document.getElementById('reception-workspace').style.display = isRec ? 'block' : 'none';
-            document.getElementById('ws-btn-commercial').classList.toggle('active', !isRec);
-            document.getElementById('ws-btn-reception').classList.toggle('active', isRec);
+
+            // Ajusta cabeçalho: Fase 1 limpa por padrão vs Prévia da Fase 2 p/ Admin
+            document.getElementById('topbar-main-title').textContent = isRec ? 'Central da Recepção' : 'Atendimento & Voz do Cliente';
+            document.getElementById('phase2-preview-badge').style.display = isRec ? 'none' : 'inline-block';
+            document.getElementById('btn-back-phase1').style.display = isRec ? 'none' : 'inline-flex';
+            document.getElementById('btn-topbar-excel').style.display = isRec ? 'inline-flex' : 'none';
+
+            // Botões da Fase 2 só aparecem quando o Admin abre a Prévia da Fase 2
+            ['btn-open-vacations', 'btn-free-raiox', 'btn-open-reception', 'btn-open-new-ticket'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = isRec ? 'none' : 'inline-flex';
+            });
             if (isRec) {
-                renderReceptionWorkspace();
+                toggleFreeRaioX(false);
+            }
+            const lblP2 = document.getElementById('menu-opt-phase2-lbl');
+            if (lblP2) {
+                lblP2.textContent = isRec ? 'Pré-visualizar Fase 2 (Vendedores)' : 'Voltar p/ Fase 1 (Recepção)';
+            }
+
+            if (isRec) {
+                switchReceptionTab(STATE.receptionTab || 'CALLS');
             } else {
                 renderCurrentView();
             }
@@ -2592,10 +3000,10 @@
         // AUTOCOMPLETE INSTANTÂNEO NA BASE DE 48.459 CLIENTES DO ERP + MRP
         // =========================================================================
         let _acTimers = {};
-        let _acCacheResults = { rec: [], new: [], wk: [] };
+        let _acCacheResults = { call: [], rec: [], new: [], wk: [] };
 
         function closeAllClientAutocompletes() {
-            ['rec', 'new', 'wk'].forEach((p) => {
+            ['call', 'rec', 'new', 'wk'].forEach((p) => {
                 const el = document.getElementById('ac-list-' + p);
                 if (el) el.classList.remove('open');
             });
@@ -2644,7 +3052,7 @@
 
             const nameEl = document.getElementById(prefix + '-client-name');
             const cnpjEl = document.getElementById(prefix + '-client-cnpj');
-            const phoneEl = document.getElementById(prefix + '-client-phone');
+            const phoneEl = document.getElementById(prefix === 'call' ? 'call-caller-info' : (prefix + '-client-phone'));
             const sellerEl = document.getElementById(prefix + '-seller');
 
             if (nameEl) nameEl.value = c.client_name || '';
@@ -2652,8 +3060,11 @@
             if (phoneEl && !phoneEl.value.trim() && c.phone) {
                 phoneEl.value = c.phone;
             }
-            if (sellerEl && !sellerEl.value && c.suggested_seller) {
-                sellerEl.value = c.suggested_seller;
+            if (sellerEl && c.suggested_seller) {
+                if (prefix === 'call' || !sellerEl.value) {
+                    sellerEl.value = c.suggested_seller;
+                }
+                if (prefix === 'call') onInlineCallSellerChanged();
                 if (prefix === 'rec') onReceptionSellerChanged();
                 if (prefix === 'new') onNewTicketSellerChanged();
             }
@@ -3305,10 +3716,21 @@
             }
         }
 
+        async function clearExamplesForProduction() {
+            if (!confirm('Zerar todos os dados de exemplo (Ligações, Balcão e Recebimentos) para a Recepção iniciar o uso real?\n\nOs Contatos Úteis (Sr. Cidinho, Água, Impressoras, CPFL) serão mantidos intactos.')) return;
+            try {
+                await apiFetch('/api/customer-voice-test/reception/clear-for-production', { method: 'POST' });
+                await loadBootstrap();
+                showToast('✓ Exemplos zerados! Central pronta para uso real pela Recepção (Contatos mantidos).');
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
         async function resetDemoData(mode) {
             const msg = mode === 'CLEAR_ALL'
-                ? 'Limpar todos os chamados desta página de teste?'
-                : 'Restaurar os 5 exemplos de demonstração?';
+                ? 'Limpar todos os registros desta página?'
+                : 'Restaurar os dados de demonstração?';
             if (!confirm(msg)) return;
             try {
                 await apiFetch('/api/customer-voice-test/reset-demo', {
@@ -3356,11 +3778,13 @@
         }
 
         // =========================================================================
-        // BALCÃO DA RECEPÇÃO (CLIENTES AGUARDANDO + PROTOCOLO + CONTATOS + EXCEL)
+        // FASE 1 — CENTRAL DA RECEPÇÃO (LIGAÇÕES 5s + BALCÃO + RECEBIMENTOS + CONTATOS + DIAGNÓSTICO)
         // =========================================================================
         function switchReceptionTab(tab) {
+            const canDiag = !!(STATE.user && STATE.user.canViewDiagnostic);
+            if (tab === 'DIAGNOSTIC' && !canDiag) tab = 'CALLS';
             STATE.receptionTab = tab;
-            ['WALKINS', 'DELIVERIES', 'CONTACTS'].forEach((k) => {
+            ['CALLS', 'WALKINS', 'DELIVERIES', 'CONTACTS', 'DIAGNOSTIC'].forEach((k) => {
                 const btn = document.getElementById('rec-tab-' + k.toLowerCase());
                 const view = document.getElementById('rec-view-' + k.toLowerCase());
                 if (btn) btn.classList.toggle('active', k === tab);
@@ -3370,9 +3794,180 @@
         }
 
         function renderReceptionWorkspace() {
+            onInlineCallTopicChanged();
+            renderReceptionCallsTable();
             renderWalkinsTable();
             renderDeliveriesTable();
             renderReceptionContacts();
+            if (STATE.user && STATE.user.canViewDiagnostic) {
+                renderCommercialDiagnosticTab();
+            }
+        }
+
+        // --- ABA 1: REGISTRO NEUTRO DE LIGAÇÕES EM 5 SEGUNDOS ---
+        function selectInlineCallOutcome(code) {
+            STATE.inlineCallOutcome = code;
+            document.querySelectorAll('#call-outcome-pills .call-outcome-pill').forEach((btn) => {
+                btn.classList.toggle('active', btn.getAttribute('data-code') === code);
+            });
+            const secWrap = document.getElementById('call-passed-sector-wrap');
+            if (secWrap) {
+                secWrap.style.display = code === 'PASSED_TO_SECTOR' ? 'inline-flex' : 'none';
+            }
+            if (code === 'PASSED_TO_SECTOR') {
+                onInlineCallTopicChanged();
+            }
+        }
+
+        function onInlineCallTopicChanged() {
+            const tEl = document.getElementById('call-topic');
+            const sEl = document.getElementById('call-passed-sector');
+            if (!tEl || !sEl || !tEl.options.length) return;
+            const opt = tEl.options[tEl.selectedIndex];
+            const defDept = opt ? opt.getAttribute('data-dept') : '';
+            if (defDept && !STATE._manualPassedSectorTouched) {
+                sEl.value = defDept;
+            }
+        }
+
+        document.addEventListener('change', (e) => {
+            if (e.target && e.target.id === 'call-passed-sector') {
+                STATE._manualPassedSectorTouched = true;
+            }
+        });
+
+        function onInlineCallSellerChanged() {
+            const sel = document.getElementById('call-seller');
+            const box = document.getElementById('call-vacation-hint');
+            if (!sel || !box) return;
+            const vr = getActiveVacationForSeller(sel.value);
+            if (vr) {
+                const untilTxt = vr.until_date ? ` (até ${vr.until_date.split('-').reverse().join('/')})` : '';
+                box.innerHTML = `ℹ️ <strong>${escapeHtml(sel.value)}</strong> está em período de férias${escapeHtml(untilTxt)} — cobertura indicada: <strong>${escapeHtml(vr.covering_seller_name)}</strong>.`;
+                box.style.display = 'block';
+            } else {
+                box.style.display = 'none';
+            }
+        }
+
+        async function submitInlineReceptionCall() {
+            const client_name = document.getElementById('call-client-name').value.trim();
+            const seller_name = document.getElementById('call-seller').value;
+            if (!client_name) return showToast('Informe o Cliente ou quem ligou.', true);
+            if (!seller_name) return showToast('Selecione qual Vendedor o cliente procurou.', true);
+
+            try {
+                await apiFetch('/api/customer-voice-test/reception/calls', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        client_name,
+                        client_cnpj: document.getElementById('call-client-cnpj').value,
+                        caller_info: document.getElementById('call-caller-info').value,
+                        seller_name,
+                        topic_code: document.getElementById('call-topic').value,
+                        outcome_code: STATE.inlineCallOutcome,
+                        passed_sector_code: STATE.inlineCallOutcome === 'PASSED_TO_SECTOR'
+                            ? document.getElementById('call-passed-sector').value
+                            : ''
+                    })
+                });
+                document.getElementById('call-client-name').value = '';
+                document.getElementById('call-client-cnpj').value = '';
+                document.getElementById('call-caller-info').value = '';
+                document.getElementById('call-seller').value = '';
+                document.getElementById('call-vacation-hint').style.display = 'none';
+                STATE._manualPassedSectorTouched = false;
+                selectInlineCallOutcome('ANSWERED');
+                await loadBootstrap();
+                showToast('📞 Ligação registrada.');
+                document.getElementById('call-client-name').focus();
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        async function deleteReceptionCall(id) {
+            try {
+                await apiFetch(`/api/customer-voice-test/reception/calls/${id}`, { method: 'DELETE' });
+                await loadBootstrap();
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        }
+
+        function setCallQuickFilter(flt) {
+            STATE.callQuickFilter = flt;
+            ['ALL', 'TODAY', 'BUSY_MESSAGE', 'PASSED_TO_SECTOR'].forEach((k) => {
+                const el = document.getElementById('call-chip-' + k);
+                if (el) el.classList.toggle('active', k === flt);
+            });
+            renderReceptionCallsTable();
+        }
+
+        function renderReceptionCallsTable() {
+            const tbody = document.getElementById('calls-tbody');
+            if (!tbody) return;
+            const q = String((document.getElementById('call-search') && document.getElementById('call-search').value) || '').trim().toUpperCase();
+            const sellerF = (document.getElementById('call-filter-seller') && document.getElementById('call-filter-seller').value) || 'ALL';
+            const todayIso = new Date().toISOString().slice(0, 10);
+
+            const list = (STATE.callLogs || []).filter((c) => {
+                if (sellerF !== 'ALL' && c.seller_name !== sellerF) return false;
+                if (STATE.callQuickFilter === 'TODAY' && !String(c.created_at || '').startsWith(todayIso)) return false;
+                if (STATE.callQuickFilter === 'BUSY_MESSAGE' && c.outcome_code !== 'BUSY_MESSAGE') return false;
+                if (STATE.callQuickFilter === 'PASSED_TO_SECTOR' && c.outcome_code !== 'PASSED_TO_SECTOR') return false;
+                if (q) {
+                    const hay = `${c.client_name} ${c.client_cnpj} ${c.caller_info} ${c.seller_name}`.toUpperCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--subtle); padding:28px;">Nenhuma ligação registrada neste filtro.</td></tr>`;
+                return;
+            }
+
+            const outcomeLabels = {
+                ANSWERED: 'Atendeu no ramal',
+                BUSY_MESSAGE: 'Ocupado / Anotado recado',
+                PASSED_TO_SECTOR: 'Passada p/ outro setor',
+                ABSENT_VACATION: 'Ausente / Externo / Férias'
+            };
+
+            tbody.innerHTML = list.map((c) => {
+                const topicObj = (STATE.topics || []).find((t) => t.code === c.topic_code) || {};
+                const deptObj = c.passed_sector_code
+                    ? ((STATE.departments || []).find((d) => d.code === c.passed_sector_code) || {})
+                    : null;
+                const deptShort = deptObj ? stripLeadingEmoji(deptObj.label || c.passed_sector_code) : '';
+                const outTxt = c.outcome_code === 'PASSED_TO_SECTOR' && deptShort
+                    ? `Passada p/ ${deptShort}`
+                    : (outcomeLabels[c.outcome_code] || c.outcome_code);
+
+                return `
+                    <tr>
+                        <td style="font-size:0.74rem; color:var(--muted); white-space:nowrap;">${formatDateTime(c.created_at)}</td>
+                        <td>
+                            <div style="font-weight:700; color:#fff;">${escapeHtml(c.client_name)}</div>
+                            <div style="font-size:0.71rem; color:var(--muted); margin-top:2px;">
+                                ${c.caller_info ? `<span style="color:#7dd3fc;">${escapeHtml(c.caller_info)}</span>` : 'Sem telefone anotado'}
+                                ${c.client_cnpj ? ` • <span style="color:var(--subtle); font-family:monospace;">${escapeHtml(c.client_cnpj)}</span>` : ''}
+                            </div>
+                        </td>
+                        <td style="font-weight:600; color:#e2e8f0;">${escapeHtml(c.seller_name)}</td>
+                        <td style="font-size:0.75rem; color:var(--muted);">${escapeHtml(stripLeadingEmoji(topicObj.label || c.topic_code))}</td>
+                        <td>
+                            <span class="neutral-outcome-tag ${c.outcome_code === 'ANSWERED' ? 'ans' : ''}">
+                                ${escapeHtml(outTxt)}
+                            </span>
+                        </td>
+                        <td style="text-align:right;">
+                            <button type="button" class="btn btn-sm btn-ghost" style="color:var(--subtle);" onclick="deleteReceptionCall(${c.id})" title="Remover registro">✕</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         function computeLiveWaitMinutes(w) {
@@ -3393,7 +3988,7 @@
                 const purp = (STATE.walkinPurposes || []).find((p) => p.code === w.visit_purpose) || {};
                 const mins = computeLiveWaitMinutes(w);
                 const isDone = w.status === 'COMPLETED';
-                const isEsc = w.status === 'ESCALATED_SELLER';
+                const hasReason = Boolean(String(w.bottleneck_reason || '').trim());
 
                 let waitBadge = '';
                 if (isDone) {
@@ -3409,10 +4004,9 @@
                     ? `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--subtle);" onclick="deleteWalkin(${w.id})" title="Remover">✕</button>`
                     : `
                         <div style="display:inline-flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-                            ${isEsc
-                                ? `<button type="button" class="btn btn-sm" style="border-color:#a855f7; color:#e9d5ff;" onclick="switchWorkspaceMode('COMMERCIAL'); ${w.linked_ticket_id ? `openTicketDetail(${w.linked_ticket_id});` : ''}">📣 Vendedor Acionado</button>`
-                                : `<button type="button" class="btn btn-sm" style="border-color:rgba(245,158,11,0.45); color:#fcd34d;" onclick="escalateWalkinToSeller(${w.id})" title="Se travou no Financeiro/Expedição, acione o Vendedor da conta">🚨 Travou → Acionar Vendedor</button>`
-                            }
+                            <button type="button" class="btn btn-sm" onclick="openWalkinBottleneckModal(${w.id})" title="Registrar motivo caso o atendimento esteja aguardando algum setor">
+                                ⏱️ ${hasReason ? 'Editar Motivo' : 'Motivo da Espera'}
+                            </button>
                             <button type="button" class="btn btn-sm btn-green" onclick="checkoutWalkin(${w.id})">✓ Atendido / Saiu</button>
                         </div>
                     `;
@@ -3430,8 +4024,9 @@
                         <td>
                             <div style="font-weight:600; color:#e2e8f0;">${escapeHtml(stripLeadingEmoji(purp.label || w.visit_purpose))}</div>
                             <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">
-                                ${escapeHtml([w.contract_or_order, w.machine_desc, w.notes].filter(Boolean).join(' • ') || '-')}
+                                ${escapeHtml([w.contract_or_order, w.machine_desc].filter(Boolean).join(' • ') || '-')}
                             </div>
+                            ${hasReason ? `<div style="margin-top:4px; display:inline-block; font-size:0.7rem; padding:2px 8px; border-radius:5px; background:rgba(245,158,11,0.12); color:#fcd34d;">⏱️ ${escapeHtml(w.bottleneck_reason)}</div>` : ''}
                         </td>
                         <td style="font-size:0.75rem;">
                             <div>${escapeHtml(w.assigned_area || purp.defaultArea || '-')}</div>
@@ -3441,6 +4036,52 @@
                     </tr>
                 `;
             }).join('');
+        }
+
+        function openWalkinBottleneckModal(id) {
+            const w = (STATE.walkins || []).find((x) => x.id === id);
+            if (!w) return;
+            STATE.activeWalkinBottleneckId = id;
+            document.getElementById('bn-modal-subtitle').textContent = `${w.client_name} (${computeLiveWaitMinutes(w)} min no balcão)`;
+            const presets = STATE.walkinBottleneckReasons && STATE.walkinBottleneckReasons.length
+                ? STATE.walkinBottleneckReasons
+                : [
+                    'Aguardando confirmação / liberação no Financeiro',
+                    'Separando ou conferindo equipamento na Expedição',
+                    'Em triagem ou avaliação na Assistência Técnica',
+                    'Separando item no balcão de Peças',
+                    'Aguardando retorno do Vendedor no ramal'
+                ];
+            document.getElementById('bn-presets-list').innerHTML = presets.map((p) => `
+                <button type="button" class="bottleneck-preset-btn" onclick="pickBottleneckPreset('${escapeHtml(p).replace(/'/g, "\\'")}')">
+                    ${escapeHtml(p)}
+                </button>
+            `).join('');
+            document.getElementById('bn-custom-input').value = w.bottleneck_reason || w.notes || '';
+            document.getElementById('modal-walkin-bottleneck').classList.add('open');
+        }
+
+        function pickBottleneckPreset(txt) {
+            document.getElementById('bn-custom-input').value = txt;
+            saveWalkinBottleneck();
+        }
+
+        async function saveWalkinBottleneck() {
+            const id = STATE.activeWalkinBottleneckId;
+            if (!id) return;
+            const bottleneck_reason = document.getElementById('bn-custom-input').value.trim();
+            if (!bottleneck_reason) return showToast('Selecione ou informe o motivo da espera.', true);
+            try {
+                await apiFetch(`/api/customer-voice-test/reception/walkins/${id}/bottleneck`, {
+                    method: 'POST',
+                    body: JSON.stringify({ bottleneck_reason })
+                });
+                closeModal('modal-walkin-bottleneck');
+                await loadBootstrap();
+                showToast('⏱️ Motivo da espera registrado.');
+            } catch (err) {
+                showToast(err.message, true);
+            }
         }
 
         async function submitWalkinArrival() {
@@ -3591,7 +4232,7 @@
                 document.getElementById('dlv-sender').value = '';
                 document.getElementById('dlv-desc').value = '';
                 await loadBootstrap();
-                showToast('📦 Recebimento protocolado! O destinatário já recebeu o aviso na tela.');
+                showToast('📦 Recebimento registrado no protocolo da Recepção.');
             } catch (err) {
                 showToast(err.message, true);
             }
@@ -3679,17 +4320,27 @@
 
         function exportReceptionSecurityExcel() {
             const lines = [];
-            lines.push('=== 1. CLIENTES ATENDIDOS NO BALCAO PRESENCIAL ===');
-            lines.push('Chegada;Saida;Espera_Min;Empresa;CNPJ;Portador_Motorista;Motivo;Contrato_Pedido;Maquina_Peca;Vendedor;Status');
-            (STATE.walkins || []).forEach((w) => {
+            lines.push('=== 1. LIGACOES TELEFONICAS REGISTRADAS NA RECEPCAO ===');
+            lines.push('Data_Hora;Cliente_Empresa;CNPJ;Contato_Telefone;Vendedor_Procurado;Assunto;Desfecho_Ramal;Setor_Destino');
+            (STATE.callLogs || []).forEach((c) => {
                 lines.push([
-                    w.arrived_at, w.departed_at, computeLiveWaitMinutes(w), w.client_name, w.client_cnpj,
-                    w.visitor_person_name, w.visit_purpose, w.contract_or_order, w.machine_desc, w.seller_name, w.status
+                    c.created_at, c.client_name, c.client_cnpj, c.caller_info,
+                    c.seller_name, c.topic_code, c.outcome_code, c.passed_sector_code
                 ].map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(';'));
             });
 
             lines.push('');
-            lines.push('=== 2. PROTOCOLO DE RECEBIMENTOS (FEDEX / CARTORIO / CORREIOS / CONTAS) ===');
+            lines.push('=== 2. CLIENTES ATENDIDOS NO BALCAO PRESENCIAL ===');
+            lines.push('Chegada;Saida;Espera_Min;Empresa;CNPJ;Portador_Motorista;Motivo;Contrato_Pedido;Maquina_Peca;Motivo_Espera;Vendedor;Status');
+            (STATE.walkins || []).forEach((w) => {
+                lines.push([
+                    w.arrived_at, w.departed_at, computeLiveWaitMinutes(w), w.client_name, w.client_cnpj,
+                    w.visitor_person_name, w.visit_purpose, w.contract_or_order, w.machine_desc, w.bottleneck_reason || '', w.seller_name, w.status
+                ].map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(';'));
+            });
+
+            lines.push('');
+            lines.push('=== 3. PROTOCOLO DE RECEBIMENTOS (FEDEX / CARTORIO / CORREIOS / CONTAS) ===');
             lines.push('Recebido_Em;Categoria;Remetente;Descricao;Destinatario;Status;Retirado_Por;Entregue_Em');
             (STATE.deliveries || []).forEach((d) => {
                 lines.push([
@@ -3699,7 +4350,7 @@
             });
 
             lines.push('');
-            lines.push('=== 3. CONTATOS UTEIS & EMERGENCIA DA RECEPCAO ===');
+            lines.push('=== 4. CONTATOS UTEIS & EMERGENCIA DA RECEPCAO ===');
             lines.push('Nome_Servico;Telefone;Observacao');
             (STATE.contacts || []).forEach((c) => {
                 lines.push([c.name, c.phone, c.notes].map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(';'));
@@ -3710,7 +4361,237 @@
             a.href = URL.createObjectURL(blob);
             a.download = `backup_seguranca_recepcao_tecfag_${new Date().toISOString().slice(0, 10)}.csv`;
             a.click();
-            showToast('📥 Planilha de segurança baixada no computador!');
+            showToast('📥 Planilha completa de segurança baixada no computador!');
+        }
+
+        // =========================================================================
+        // ABA 5 (EXCLUSIVA GILSON & VINÍCIUS): DIAGNÓSTICO COMERCIAL SILENCIOSO
+        // =========================================================================
+        function setDiagnosticPeriod(period) {
+            STATE.diagPeriod = period;
+            ['ALL', 'TODAY', '7D', '30D'].forEach((k) => {
+                const el = document.getElementById('diag-chip-' + k);
+                if (el) el.classList.toggle('active', k === period);
+            });
+            renderCommercialDiagnosticTab();
+        }
+
+        function filterByDiagPeriod(rows, dateField) {
+            const p = STATE.diagPeriod || 'ALL';
+            if (p === 'ALL') return rows;
+            const now = Date.now();
+            const todayIso = new Date().toISOString().slice(0, 10);
+            return rows.filter((r) => {
+                const raw = String(r[dateField] || '');
+                if (!raw) return false;
+                if (p === 'TODAY') return raw.startsWith(todayIso);
+                const diffDays = (now - new Date(raw).getTime()) / (86400 * 1000);
+                if (p === '7D') return diffDays <= 7;
+                if (p === '30D') return diffDays <= 30;
+                return true;
+            });
+        }
+
+        function computeFilteredDiagnostic() {
+            const calls = filterByDiagPeriod(STATE.callLogs || [], 'created_at');
+            const wks = filterByDiagPeriod(STATE.walkins || [], 'arrived_at');
+            const pct = (n, d) => (d > 0 ? Math.round((n / d) * 100) : 0);
+
+            const totalCalls = calls.length;
+            const answered = calls.filter((c) => c.outcome_code === 'ANSWERED').length;
+            const busy = calls.filter((c) => c.outcome_code === 'BUSY_MESSAGE').length;
+            const passed = calls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').length;
+            const absent = calls.filter((c) => c.outcome_code === 'ABSENT_VACATION').length;
+
+            const sMap = {};
+            calls.forEach((c) => {
+                const k = c.seller_name || 'Sem Vendedor';
+                if (!sMap[k]) sMap[k] = { seller_name: k, total: 0, answered: 0, busy: 0, passed: 0, absent: 0 };
+                sMap[k].total++;
+                if (c.outcome_code === 'ANSWERED') sMap[k].answered++;
+                else if (c.outcome_code === 'BUSY_MESSAGE') sMap[k].busy++;
+                else if (c.outcome_code === 'PASSED_TO_SECTOR') sMap[k].passed++;
+                else if (c.outcome_code === 'ABSENT_VACATION') sMap[k].absent++;
+            });
+            const bySeller = Object.values(sMap)
+                .map((s) => Object.assign(s, { ansPct: pct(s.answered, s.total), passPct: pct(s.passed, s.total) }))
+                .sort((a, b) => (b.passed - a.passed) || (b.total - a.total));
+
+            const tMap = {};
+            calls.forEach((c) => { tMap[c.topic_code || 'PECA_REPOSICAO'] = (tMap[c.topic_code || 'PECA_REPOSICAO'] || 0) + 1; });
+            const byTopic = Object.entries(tMap).map(([code, count]) => {
+                const tObj = (STATE.topics || []).find((t) => t.code === code);
+                return { label: stripLeadingEmoji(tObj ? tObj.label : code), count, pct: pct(count, totalCalls) };
+            }).sort((a, b) => b.count - a.count);
+
+            const dMap = {};
+            calls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').forEach((c) => {
+                const sc = c.passed_sector_code || 'OUTRO';
+                dMap[sc] = (dMap[sc] || 0) + 1;
+            });
+            const bySector = Object.entries(dMap).map(([code, count]) => {
+                const dObj = (STATE.departments || []).find((d) => d.code === code);
+                return { label: stripLeadingEmoji(dObj ? dObj.label : code), leader: dObj ? dObj.leader : '', count, pct: pct(count, passed) };
+            }).sort((a, b) => b.count - a.count);
+
+            const waits = wks.map((w) => computeLiveWaitMinutes(w));
+            const avgWait = waits.length ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) : 0;
+            const longWaits = wks.filter((w) => computeLiveWaitMinutes(w) >= 15).length;
+
+            return {
+                totalCalls, answered, ansPct: pct(answered, totalCalls),
+                busy, busyPct: pct(busy, totalCalls),
+                passed, passPct: pct(passed, totalCalls),
+                absent,
+                bySeller, byTopic, bySector,
+                wks, avgWait, longWaits
+            };
+        }
+
+        function renderCommercialDiagnosticTab() {
+            if (!STATE.user || !STATE.user.canViewDiagnostic) return;
+            const d = computeFilteredDiagnostic();
+
+            const kpiBox = document.getElementById('diag-kpis-box');
+            if (kpiBox) {
+                kpiBox.innerHTML = `
+                    <div class="diag-kpi-card">
+                        <div class="diag-kpi-lbl">Ligações Registradas</div>
+                        <div class="diag-kpi-val">${d.totalCalls}</div>
+                        <div class="diag-kpi-sub">${d.busy} ocupado/recado • ${d.absent} ausente/férias</div>
+                    </div>
+                    <div class="diag-kpi-card">
+                        <div class="diag-kpi-lbl">Atendimento de 1ª Chamada</div>
+                        <div class="diag-kpi-val" style="color: #34d399;">${d.ansPct}%</div>
+                        <div class="diag-kpi-sub">${d.answered} de ${d.totalCalls} atendidas direto pelo vendedor</div>
+                    </div>
+                    <div class="diag-kpi-card">
+                        <div class="diag-kpi-lbl">Passadas p/ Outro Setor</div>
+                        <div class="diag-kpi-val" style="color: ${d.passed > 0 ? '#fbbf24' : '#e2e8f0'};">${d.passPct}%</div>
+                        <div class="diag-kpi-sub">${d.passed} ligações redirecionadas da Recepção a departamentos</div>
+                    </div>
+                    <div class="diag-kpi-card">
+                        <div class="diag-kpi-lbl">Espera Média no Balcão</div>
+                        <div class="diag-kpi-val">${d.avgWait} min</div>
+                        <div class="diag-kpi-sub">${d.wks.length} visitas presenciais (${d.longWaits} acima de 15 min)</div>
+                    </div>
+                `;
+            }
+
+            const sTbody = document.getElementById('diag-sellers-tbody');
+            if (sTbody) {
+                if (!d.bySeller.length) {
+                    sTbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--subtle); padding:24px;">Nenhuma ligação registrada neste período.</td></tr>`;
+                } else {
+                    sTbody.innerHTML = d.bySeller.map((s) => {
+                        const barColor = s.ansPct >= 75 ? '#10b981' : (s.ansPct >= 45 ? '#f59e0b' : '#ef4444');
+                        return `
+                            <tr>
+                                <td style="font-weight:700; color:#fff;">${escapeHtml(s.seller_name)}</td>
+                                <td style="text-align:center; font-weight:700;">${s.total}</td>
+                                <td style="text-align:center; color:#6ee7b7; font-weight:700;">${s.answered}</td>
+                                <td style="text-align:center; color:#cbd5e1;">${s.busy}</td>
+                                <td style="text-align:center; color:${s.passed > 0 ? '#fcd34d' : 'var(--subtle)'}; font-weight:${s.passed > 0 ? '700' : '400'};">${s.passed}</td>
+                                <td style="text-align:center; color:var(--muted);">${s.absent}</td>
+                                <td>
+                                    <div style="display:flex; align-items:center; justify-content:space-between; font-size:0.73rem; font-weight:700;">
+                                        <span>${s.ansPct}% direto</span>
+                                        ${s.passed > 0 ? `<span style="color:#fcd34d; font-weight:600; font-size:0.69rem;">${s.passPct}% repassou</span>` : ''}
+                                    </div>
+                                    <div class="diag-bar-track">
+                                        <div class="diag-bar-fill" style="width:${s.ansPct}%; background:${barColor};"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            }
+
+            const tBox = document.getElementById('diag-topics-list');
+            if (tBox) {
+                tBox.innerHTML = !d.byTopic.length
+                    ? `<div style="font-size:0.75rem; color:var(--subtle); padding:10px 0;">Sem dados no período.</div>`
+                    : d.byTopic.map((t) => `
+                        <div style="margin-bottom: 10px;">
+                            <div style="display:flex; justify-content:space-between; font-size:0.75rem;">
+                                <span style="color:#e2e8f0; font-weight:600;">${escapeHtml(t.label)}</span>
+                                <span style="color:#7dd3fc; font-weight:700;">${t.count} (${t.pct}%)</span>
+                            </div>
+                            <div class="diag-bar-track"><div class="diag-bar-fill" style="width:${t.pct}%;"></div></div>
+                        </div>
+                    `).join('');
+            }
+
+            const secBox = document.getElementById('diag-sectors-list');
+            if (secBox) {
+                secBox.innerHTML = !d.bySector.length
+                    ? `<div style="font-size:0.75rem; color:var(--subtle); padding:10px 0;">Nenhuma ligação precisou ser repassada a outros setores neste período.</div>`
+                    : d.bySector.map((sc) => `
+                        <div style="margin-bottom: 10px;">
+                            <div style="display:flex; justify-content:space-between; font-size:0.75rem;">
+                                <span style="color:#e2e8f0; font-weight:600;">${escapeHtml(sc.label)} ${sc.leader ? `<span style="color:var(--subtle); font-weight:400;">(${escapeHtml(sc.leader)})</span>` : ''}</span>
+                                <span style="color:#fcd34d; font-weight:700;">${sc.count} (${sc.pct}%)</span>
+                            </div>
+                            <div class="diag-bar-track"><div class="diag-bar-fill" style="width:${sc.pct}%; background:#f59e0b;"></div></div>
+                        </div>
+                    `).join('');
+            }
+
+            const wkHint = document.getElementById('diag-walkin-summary-hint');
+            if (wkHint) wkHint.textContent = `Média geral: ${d.avgWait} min • ${d.longWaits} atendimento(s) >= 15 min`;
+
+            const wkTbody = document.getElementById('diag-walkins-tbody');
+            if (wkTbody) {
+                if (!d.wks.length) {
+                    wkTbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--subtle); padding:22px;">Nenhum atendimento presencial registrado no período.</td></tr>`;
+                } else {
+                    wkTbody.innerHTML = d.wks.slice(0, 20).map((w) => {
+                        const purp = (STATE.walkinPurposes || []).find((p) => p.code === w.visit_purpose) || {};
+                        const mins = computeLiveWaitMinutes(w);
+                        const reason = w.bottleneck_reason || w.notes || '-';
+                        return `
+                            <tr>
+                                <td>
+                                    <div style="font-weight:700; color:#fff;">${escapeHtml(w.client_name)}</div>
+                                    <div style="font-size:0.71rem; color:var(--muted);">${escapeHtml(w.visitor_person_name || 'Próprio cliente')} • ${formatDateTime(w.arrived_at)}</div>
+                                </td>
+                                <td style="font-size:0.75rem;">${escapeHtml(stripLeadingEmoji(purp.label || w.visit_purpose))}</td>
+                                <td>
+                                    <span class="wait-pill ${mins >= 25 ? 'wait-crit' : (mins >= 15 ? 'wait-warn' : 'wait-ok')}">
+                                        ${mins} min ${w.status === 'COMPLETED' ? '(concluído)' : '(aguardando)'}
+                                    </span>
+                                </td>
+                                <td style="font-size:0.75rem; color:${w.bottleneck_reason ? '#fcd34d' : 'var(--muted)'};">${escapeHtml(reason)}</td>
+                                <td style="font-size:0.75rem; color:var(--muted);">${escapeHtml(w.seller_name || '-')}</td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        function exportDiagnosticCsv() {
+            const d = computeFilteredDiagnostic();
+            const lines = [];
+            lines.push('=== DIAGNOSTICO COMERCIAL (LIGACOES REGISTRADAS NA RECEPCAO) ===');
+            lines.push('Vendedor;Total_Ligacoes;Atendeu_No_Ramal;Ocupado_Recado;Passou_Outro_Setor;Ausente_Ferias;Taxa_Atendimento_Direto_Pct');
+            d.bySeller.forEach((s) => {
+                lines.push([s.seller_name, s.total, s.answered, s.busy, s.passed, s.absent, s.ansPct + '%']
+                    .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'));
+            });
+            lines.push('');
+            lines.push('=== RANKING DE ASSUNTOS DAS LIGACOES ===');
+            lines.push('Assunto;Quantidade;Percentual');
+            d.byTopic.forEach((t) => {
+                lines.push([t.label, t.count, t.pct + '%'].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';'));
+            });
+            const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `diagnostico_comercial_recepcao_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            showToast('📥 Relatório de Diagnóstico Comercial exportado.');
         }
 
         function printEmergencyContactsSheet() {
@@ -3775,32 +4656,32 @@
                 ]
             },
             RECEPCAO: {
-                label: 'Balcão da Recepção (Roseli & Equipe)',
+                label: 'Central da Recepção (Roseli & Equipe)',
                 audio: '/sou-sua-voz/audio/guia_recepcao.mp3',
                 durationLabel: '0:33',
-                before: 'Três arquivos soltos (Bloco de Notas p/ clientes esperando, Excel de várias abas p/ entregas e Word de contatos) + desgaste no ramal.',
-                now: 'Tudo num Balcão único: cronômetro de espera presencial, protocolo de FedEx/Cartório/Correios, contatos e Excel de segurança em 1 clique.',
-                stepsTitle: 'Suas 3 ferramentas no Balcão da Recepção:',
+                before: 'Três arquivos separados (Bloco de Notas p/ clientes no balcão, Excel de várias abas p/ entregas e Word de contatos) + anotações soltas de ligações.',
+                now: 'Central única com 4 abas limpas: Ligações em 5 segundos (busca automática de CNPJ), Clientes no Balcão, Recebimentos e Contatos + Excel de segurança em 1 clique.',
+                stepsTitle: 'Suas 4 abas na Central da Recepção:',
                 steps: [
-                    'Clientes no Balcão: registre quem chegou p/ buscar peça/máquina com cronômetro automático (e botão "Acionar Vendedor" se travar no Financeiro).',
-                    'Protocolo de Recebimentos: lance FedEx (Jhenifer), Cartório, Mercado Livre, Correios e Contas com baixa de quem retirou.',
-                    'Ligações (10s) e Contatos: se o vendedor atendeu, só pontua e encerra (sem burocracia!) — e baixe seu Excel de Segurança quando quiser.'
+                    '📞 Ligações (5s): digite o cliente (puxa CNPJ e vendedor automático), marque o que ocorreu no ramal (Atendeu, Ocupado, Passei p/ setor ou Ausente) e clique Registrar.',
+                    '🪑 Clientes no Balcão: registre quem chegou p/ buscar peça ou máquina com cronômetro automático e anote o motivo se houver espera.',
+                    '📦 Recebimentos & 📒 Contatos: protocole FedEx (Jhenifer), Cartório, Cartões RH, Correios e Contas, consulte contatos rápidos e baixe seu Excel de Segurança quando quiser.'
                 ],
                 tour: [
                     {
+                        selector: '#rec-tab-calls',
+                        title: '1. Registro de Ligações em 5 Segundos',
+                        desc: 'Busca automática nos 48 mil clientes do ERP e 4 botões rápidos de desfecho no ramal, sem abrir janelas extras.'
+                    },
+                    {
                         selector: '#rec-tab-walkins',
-                        title: '1. Fim do Bloco de Notas: Clientes no Balcão',
-                        desc: 'Controla chegada, portador/motorista, contrato e tempo de espera ao vivo — com botão de 1 clique p/ acionar o Vendedor se travar.'
+                        title: '2. Fim do Bloco de Notas: Clientes no Balcão',
+                        desc: 'Controla chegada, motorista/portador, contrato, tempo de espera ao vivo e motivo caso aguarde liberação.'
                     },
                     {
-                        selector: '#rec-tab-deliveries',
-                        title: '2. Fim do Excel Multi-Abas: Protocolo',
-                        desc: 'FedEx da Jhenifer, Cartório, Cartões RH, Contas e apoio Correios/Mercado Livre, avisando o destinatário automaticamente.'
-                    },
-                    {
-                        selector: '#rec-tab-contacts',
-                        title: '3. Contatos Úteis + Excel e Folha de Emergência',
-                        desc: 'Lista rápida (Sr. Cidinho, Água, Impressoras, CPFL) com impressão p/ queda de energia e botão Baixar Excel de Segurança.'
+                        selector: '#btn-topbar-excel',
+                        title: '3. Recebimentos, Contatos e Excel de Segurança',
+                        desc: 'Protocole entregas, imprima a folha de contatos p/ queda de energia e baixe a planilha completa de segurança em 1 clique.'
                     }
                 ]
             },
@@ -3834,32 +4715,32 @@
                 ]
             },
             GESTAO: {
-                label: 'Diretoria & Gerência Comercial',
+                label: 'Diretoria & Gerência Comercial (Fase 1)',
                 audio: '/sou-sua-voz/audio/guia_gestao.mp3',
                 durationLabel: '0:37',
-                before: 'Pontos cegos em WhatsApp individual, férias descobertas e sem visibilidade de clientes esperando na Recepção.',
-                now: 'Visão dupla num único módulo: Quadro Comercial enxuto de 3 colunas + botão "Balcão da Recepção" no topo para auditar tudo.',
-                stepsTitle: 'Seus 3 atalhos de Gestão:',
+                before: 'Implantar sistema novo nos vendedores sem números reais do tamanho do gargalo telefônico e dos motivos das ligações.',
+                now: 'Fase 1 limpa na Recepção + 5ª aba exclusiva "📊 Diagnóstico Comercial" (invisível para a Recepção) medindo atendimento real antes da Fase 2.',
+                stepsTitle: 'Seus 3 atalhos de Gestão na Fase 1:',
                 steps: [
-                    'Alterne no topo entre "📣 Voz do Cliente" (3 colunas comerciais) e "🛎️ Balcão da Recepção" (espera presencial e protocolo).',
-                    'Use o botão "🏖️ Férias" para redirecionar automaticamente todos os cards de quem saiu de férias para o substituto.',
-                    'Acompanhe desvios de ramal e o "Placar de Acolhimento" semanal com zero poluição de ligações já resolvidas.'
+                    'Abra a 5ª aba "📊 Diagnóstico Comercial" para ver % de atendimento de 1ª chamada por vendedor, assuntos das ligações e setores acionados.',
+                    'Em "⚙️ Opções ▾ → Liberar Acessos", habilite o login da Roseli, da colega da recepção e do Vinícius.',
+                    'Quando for iniciar o uso real na Recepção, clique em "⚙️ Opções ▾ → Zerar Exemplos p/ Uso Real" (mantém os Contatos Úteis intactos).'
                 ],
                 tour: [
                     {
-                        selector: '#workspace-switcher',
-                        title: '1. Dois mundos em 1 único módulo (sem poluir vendedores)',
-                        desc: 'Você e o Vinícius alternam aqui entre a Voz do Cliente e o Balcão da Recepção (os vendedores só veem a tela comercial limpa).'
+                        selector: '#rec-tab-calls',
+                        title: '1. Coleta diária neutra e sem atrito na Recepção',
+                        desc: 'As recepcionistas registram cada ligação em 5 segundos com rótulos 100% neutros, eliminando planilhas paralelas.'
                     },
                     {
-                        selector: '#status-chips-bar',
-                        title: '2. Gestão por exceção em 5 segundos',
-                        desc: 'Ligações atendidas na hora já nascem concluídas — no quadro só fica o que realmente exige retorno ou ação.'
+                        selector: '#rec-tab-diagnostic',
+                        title: '2. Aba Exclusiva: Diagnóstico Comercial',
+                        desc: 'Visível somente para você e o Vinícius: consolida taxa de atendimento direto por vendedor, ranking de assuntos e espera no balcão.'
                     },
                     {
-                        selector: '#tab-btn-score',
-                        title: '3. Placar Semanal de Acolhimento',
-                        desc: 'Contabiliza automaticamente todos os atendimentos de primeira chamada versus transferências sem atender.'
+                        selector: '#btn-topbar-excel',
+                        title: '3. Segurança total + Fase 2 preservada',
+                        desc: 'Em ⚙️ Opções você pode zerar os exemplos antes de liberar para a Roseli e pré-visualizar a Fase 2 dos vendedores quando quiser.'
                     }
                 ]
             }
@@ -3934,10 +4815,15 @@
         }
 
         function renderLiveGuideContent(reloadAudio) {
-            const pKey = GUIDE_PERSONAS[STATE.guidePersona] ? STATE.guidePersona : 'VENDEDOR';
-            const cfg = GUIDE_PERSONAS[pKey];
             const u = STATE.user || {};
-            const isOwnPersona = (u.detectedPersona || 'VENDEDOR') === pKey;
+            const canSeeAllGuides = !!u.canViewDiagnostic;
+            if (!canSeeAllGuides) STATE.guidePersona = 'RECEPCAO';
+            const pKey = GUIDE_PERSONAS[STATE.guidePersona] ? STATE.guidePersona : 'RECEPCAO';
+            const cfg = GUIDE_PERSONAS[pKey];
+            const isOwnPersona = (u.detectedPersona || 'RECEPCAO') === pKey;
+
+            const pillsBox = document.getElementById('guide-role-pills');
+            if (pillsBox) pillsBox.style.display = canSeeAllGuides ? 'grid' : 'none';
 
             const badgeEl = document.getElementById('guide-detected-badge');
             const titleEl = document.getElementById('guide-greeting-title');
@@ -4081,14 +4967,16 @@
         // TOUR LUMINOSO INTERATIVO NA PRÓPRIA TELA (3 CLIQUES EM 30s)
         // =========================================================================
         function startSpotlightTour() {
-            const cfg = GUIDE_PERSONAS[STATE.guidePersona] || GUIDE_PERSONAS.VENDEDOR;
+            const cfg = GUIDE_PERSONAS[STATE.guidePersona] || GUIDE_PERSONAS.RECEPCAO;
             closeLiveGuideDrawer();
-            if (STATE.guidePersona === 'RECEPCAO' && STATE.user && STATE.user.canSeeReceptionDesk) {
+            if (STATE.guidePersona === 'RECEPCAO' || STATE.guidePersona === 'GESTAO') {
                 switchWorkspaceMode('RECEPTION');
-            } else {
+            } else if (STATE.user && STATE.user.isSuperAdmin) {
                 switchWorkspaceMode('COMMERCIAL');
                 if (STATE.mainView !== 'BOARD') switchMainView('BOARD');
                 if (STATE.quickFilter !== 'ALL') setQuickFilter('ALL');
+            } else {
+                switchWorkspaceMode('RECEPTION');
             }
             STATE.tourSteps = cfg.tour || [];
             STATE.tourIndex = 0;
