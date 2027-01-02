@@ -478,6 +478,7 @@ module.exports = function registerCustomerVoiceTestModule({
                     target_sector_code TEXT DEFAULT '',
                     account_seller_name TEXT DEFAULT '',
                     is_followup_complaint INTEGER DEFAULT 0,
+                    covered_by_target TEXT DEFAULT '',
                     created_at TEXT NOT NULL,
                     created_by TEXT DEFAULT 'Recepção'
                 )
@@ -486,6 +487,7 @@ module.exports = function registerCustomerVoiceTestModule({
             try { await vRun(`ALTER TABLE reception_call_logs ADD COLUMN target_sector_code TEXT DEFAULT ''`); } catch (e) {}
             try { await vRun(`ALTER TABLE reception_call_logs ADD COLUMN account_seller_name TEXT DEFAULT ''`); } catch (e) {}
             try { await vRun(`ALTER TABLE reception_call_logs ADD COLUMN is_followup_complaint INTEGER DEFAULT 0`); } catch (e) {}
+            try { await vRun(`ALTER TABLE reception_call_logs ADD COLUMN covered_by_target TEXT DEFAULT ''`); } catch (e) {}
 
             // Migração suave de cards antigos de 4 etapas para o novo fluxo enxuto de 3 etapas!
             const mig3Done = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'migrated_3_stages_v2'`);
@@ -1626,8 +1628,16 @@ module.exports = function registerCustomerVoiceTestModule({
         const sellerCalls = calls.filter((c) => c.target_type !== 'SECTOR');
         const directSectorCalls = calls.filter((c) => c.target_type === 'SECTOR');
 
-        // Satisfação Geral da Empresa (1º Contato Atendido na Hora: Vendedores + Setores)
-        const overallFirstContactAnswered = calls.filter((c) => c.outcome_code === 'ANSWERED').length;
+        // Satisfação Geral da Empresa (1º Contato Atendido na Hora: Vendedores + Setores + Coberturas de Férias/Externo!)
+        const isCoveredOnFirstCall = (c) => {
+            if (c.outcome_code === 'ANSWERED') return true;
+            if (c.outcome_code === 'ABSENT_VACATION') {
+                const cov = String(c.covered_by_target || '');
+                return cov.startsWith('SELLER:') || cov.startsWith('SECTOR:');
+            }
+            return false;
+        };
+        const overallFirstContactAnswered = calls.filter(isCoveredOnFirstCall).length;
         const followupComplaintCount = calls.filter((c) => c.is_followup_complaint === 1).length;
 
         // Métricas exclusivas das ligações destinadas aos Vendedores (100% justo!)
@@ -1635,6 +1645,8 @@ module.exports = function registerCustomerVoiceTestModule({
         const answeredCount = sellerCalls.filter((c) => c.outcome_code === 'ANSWERED').length;
         const inAnotherCallCount = sellerCalls.filter((c) => c.outcome_code === 'IN_ANOTHER_CALL').length;
         const absentCount = sellerCalls.filter((c) => c.outcome_code === 'ABSENT_VACATION').length;
+        const absentCoveredCount = sellerCalls.filter((c) => c.outcome_code === 'ABSENT_VACATION' && isCoveredOnFirstCall(c)).length;
+        const absentUncoveredCount = Math.max(0, absentCount - absentCoveredCount);
         const justifiedTotalCount = inAnotherCallCount + absentCount;
 
         const noAnswerCount = sellerCalls.filter((c) => c.outcome_code === 'RANG_NO_ANSWER').length;
@@ -1750,6 +1762,10 @@ module.exports = function registerCustomerVoiceTestModule({
             } else if (c.outcome_code === 'PASSED_TO_SECTOR' && c.passed_sector_code) {
                 const dObj = DEPARTMENTS.find((d) => d.code === c.passed_sector_code);
                 addDest('SECTOR_' + c.passed_sector_code, dObj ? dObj.label : c.passed_sector_code, false);
+            } else if (c.outcome_code === 'ABSENT_VACATION' && String(c.covered_by_target || '').startsWith('SECTOR:')) {
+                const secCode = String(c.covered_by_target).slice('SECTOR:'.length);
+                const dObj = DEPARTMENTS.find((d) => d.code === secCode);
+                addDest('SECTOR_' + secCode, dObj ? dObj.label : secCode, false);
             } else {
                 addDest('COMERCIAL_VENDEDORES', '💼 Comercial / Vendedores', true);
             }
@@ -1758,9 +1774,13 @@ module.exports = function registerCustomerVoiceTestModule({
             .map((d) => Object.assign({}, d, { pct: pct(d.total_count, totalCompanyCalls) }))
             .sort((a, b) => b.total_count - a.total_count);
 
-        // 1.D) Extrato Nominal Auditável (Falhas de atendimento de Vendedores/Setores + Clientes Cobrando Retorno/Prazo)
+        // 1.D) Extrato Nominal Auditável (Falhas de atendimento + Externo s/ cobertura + Clientes Cobrando Retorno/Prazo)
         const auditEvents = calls
-            .filter((c) => ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code) || c.is_followup_complaint === 1)
+            .filter((c) =>
+                ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code) ||
+                (c.outcome_code === 'ABSENT_VACATION' && String(c.covered_by_target || '') === 'MESSAGE_ONLY') ||
+                c.is_followup_complaint === 1
+            )
             .map((c) => {
                 const tObj = REQUEST_TOPICS.find((t) => t.code === c.topic_code);
                 const dObj = c.passed_sector_code ? DEPARTMENTS.find((d) => d.code === c.passed_sector_code) : null;
@@ -1796,6 +1816,10 @@ module.exports = function registerCustomerVoiceTestModule({
                         mgmtCategory = 'NAO_ATENDEU';
                         mgmtLabel = 'Não Atendeu o Ramal';
                         outcomeDetail = 'Ramal do vendedor chamou na mesa e ninguém atendeu';
+                    } else if (c.outcome_code === 'ABSENT_VACATION' && String(c.covered_by_target || '') === 'MESSAGE_ONLY') {
+                        mgmtCategory = 'EXTERNO_SEM_COBERTURA';
+                        mgmtLabel = 'Externo s/ Cobertura';
+                        outcomeDetail = 'Vendedor externo/férias — ficou recado (sem cobertura na hora)';
                     }
                 }
 
@@ -1935,6 +1959,8 @@ module.exports = function registerCustomerVoiceTestModule({
                 direct_sector_no_answer_count: directSectorNoAnswerCount,
                 in_another_call_count: inAnotherCallCount,
                 absent_count: absentCount,
+                absent_covered_count: absentCoveredCount,
+                absent_uncovered_count: absentUncoveredCount,
                 justified_total_count: justifiedTotalCount,
                 no_answer_count: noAnswerCount,
                 no_answer_rate_pct: pct(noAnswerCount, totalSellerCalls),
@@ -3057,9 +3083,20 @@ module.exports = function registerCustomerVoiceTestModule({
             const topicObj = REQUEST_TOPICS.find((t) => t.code === b.topic_code) || REQUEST_TOPICS[0];
             const outcomeCode = normalizeCallOutcomeCode(b.outcome_code);
             let passedSectorCode = '';
+            let coveredByTarget = '';
             if (outcomeCode === 'PASSED_TO_SECTOR') {
                 const chosenDept = DEPARTMENTS.find((d) => d.code === b.passed_sector_code);
                 passedSectorCode = chosenDept ? chosenDept.code : (topicObj.defaultDept || 'PECAS');
+            } else if (outcomeCode === 'ABSENT_VACATION') {
+                coveredByTarget = String(b.covered_by_target || '').trim();
+                if (!coveredByTarget) {
+                    return res.status(400).json({ error: 'Em Externo / Férias, selecione como o cliente foi atendido (Recado, Outro Vendedor ou Setor).' });
+                }
+                if (coveredByTarget.startsWith('SECTOR:')) {
+                    const secCode = coveredByTarget.slice('SECTOR:'.length).trim();
+                    const chosenDept = DEPARTMENTS.find((d) => d.code === secCode);
+                    if (chosenDept) passedSectorCode = chosenDept.code;
+                }
             }
 
             // Rede de segurança: puxa CNPJ e Vendedor da Conta automaticamente da base de 48.459 clientes do ERP
@@ -3086,8 +3123,8 @@ module.exports = function registerCustomerVoiceTestModule({
             const ins = await vRun(
                 `INSERT INTO reception_call_logs (
                     client_name, client_cnpj, caller_info, seller_name, topic_code, outcome_code, passed_sector_code,
-                    target_type, target_sector_code, account_seller_name, is_followup_complaint, created_at, created_by
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    target_type, target_sector_code, account_seller_name, is_followup_complaint, covered_by_target, created_at, created_by
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     clientName,
                     resolvedCnpj,
@@ -3100,6 +3137,7 @@ module.exports = function registerCustomerVoiceTestModule({
                     targetSectorCode,
                     accountSellerName,
                     isFollowupComplaint,
+                    coveredByTarget,
                     nowIso,
                     String(req.user.username || 'Recepção')
                 ]

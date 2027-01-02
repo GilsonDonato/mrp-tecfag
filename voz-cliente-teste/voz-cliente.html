@@ -191,6 +191,74 @@
             color: #cbd5e1;
         }
 
+        /* BOTÕES GRANDES E EVIDENTES DAS 4 ABAS DA CENTRAL DA RECEPÇÃO */
+        .rec-nav-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .rec-nav-btn {
+            appearance: none;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            background: #151e30;
+            color: #cbd5e1;
+            font-family: inherit;
+            font-size: 0.87rem;
+            font-weight: 700;
+            padding: 10px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            transition: all 0.15s ease;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+        }
+        .rec-nav-btn:hover {
+            background: #1d2a42;
+            border-color: #64748b;
+            color: #fff;
+            transform: translateY(-1px);
+        }
+        .rec-nav-btn.active {
+            background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+            border-color: #38bdf8;
+            color: #fff;
+            box-shadow: 0 6px 18px rgba(14, 165, 233, 0.34);
+        }
+        .rec-nav-btn.mgmt-tab {
+            border-color: rgba(56, 189, 248, 0.42);
+            color: #7dd3fc;
+            margin-left: 6px;
+        }
+        .rec-nav-btn.mgmt-tab.active {
+            color: #fff;
+        }
+        .rec-nav-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            color: #e2e8f0;
+            font-variant-numeric: tabular-nums;
+        }
+        .rec-nav-btn.active .rec-nav-badge {
+            background: rgba(255, 255, 255, 0.22);
+            color: #fff;
+        }
+        .rec-nav-badge.has-pending {
+            background: #f59e0b;
+            color: #0b0f19;
+            font-weight: 800;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+        }
+        .rec-nav-btn.active .rec-nav-badge.has-pending {
+            background: #fbbf24;
+            color: #0b0f19;
+        }
+
         .status-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
         .chip {
             appearance: none;
@@ -1287,22 +1355,22 @@
              + 5ª Aba Exclusiva p/ Gilson & Vinícius (Diagnóstico Comercial)
              ========================================================================= -->
         <div id="reception-workspace">
-            <div class="toolbar">
-                <div class="seg-tabs" style="flex-wrap: wrap;">
-                    <button type="button" class="seg-tab active" id="rec-tab-calls" onclick="switchReceptionTab('CALLS')">
-                        📞 Ligações <span class="seg-count" id="rec-cnt-calls">0</span>
+            <div class="toolbar" style="padding-bottom: 18px;">
+                <div class="rec-nav-bar">
+                    <button type="button" class="rec-nav-btn active" id="rec-tab-calls" onclick="switchReceptionTab('CALLS')">
+                        <span>📞</span> Ligações <span class="rec-nav-badge" id="rec-cnt-calls" title="Ligações registradas hoje">Hoje: 0</span>
                     </button>
-                    <button type="button" class="seg-tab" id="rec-tab-walkins" onclick="switchReceptionTab('WALKINS')">
-                        🪑 Clientes no Balcão <span class="seg-count" id="rec-cnt-walkins">0</span>
+                    <button type="button" class="rec-nav-btn" id="rec-tab-walkins" onclick="switchReceptionTab('WALKINS')">
+                        <span>🪑</span> Clientes no Balcão <span class="rec-nav-badge" id="rec-cnt-walkins">0</span>
                     </button>
-                    <button type="button" class="seg-tab" id="rec-tab-deliveries" onclick="switchReceptionTab('DELIVERIES')">
-                        📦 Recebimentos <span class="seg-count" id="rec-cnt-deliveries">0</span>
+                    <button type="button" class="rec-nav-btn" id="rec-tab-deliveries" onclick="switchReceptionTab('DELIVERIES')">
+                        <span>📦</span> Recebimentos <span class="rec-nav-badge" id="rec-cnt-deliveries">0</span>
                     </button>
-                    <button type="button" class="seg-tab" id="rec-tab-contacts" onclick="switchReceptionTab('CONTACTS')">
-                        📒 Contatos Úteis
+                    <button type="button" class="rec-nav-btn" id="rec-tab-contacts" onclick="switchReceptionTab('CONTACTS')">
+                        <span>📒</span> Contatos Úteis
                     </button>
-                    <button type="button" class="seg-tab" id="rec-tab-diagnostic" style="display: none; border-left: 1px solid var(--border-strong); margin-left: 4px; padding-left: 14px; color: #7dd3fc;" onclick="switchReceptionTab('DIAGNOSTIC')">
-                        📊 Satisfação & Diagnóstico
+                    <button type="button" class="rec-nav-btn mgmt-tab" id="rec-tab-diagnostic" style="display: none;" onclick="switchReceptionTab('DIAGNOSTIC')">
+                        <span>📊</span> Satisfação & Diagnóstico
                     </button>
                 </div>
 
@@ -1373,6 +1441,11 @@
                             <div id="call-passed-sector-wrap" style="display: none; align-items: center; gap: 6px;">
                                 <span style="font-size: 0.72rem; color: #7dd3fc; font-weight: 600;">Qual setor?</span>
                                 <select id="call-passed-sector" class="input" style="width: 205px; padding: 6px 9px;"></select>
+                            </div>
+
+                            <div id="call-absent-cover-wrap" style="display: none; align-items: center; gap: 6px;">
+                                <span style="font-size: 0.72rem; color: #7dd3fc; font-weight: 700;">Como foi atendido?*</span>
+                                <select id="call-absent-cover" class="input" style="width: 260px; padding: 6px 9px;"></select>
                             </div>
                         </div>
 
@@ -1574,6 +1647,9 @@
                         <button type="button" class="chip" id="diag-chip-TODAY" onclick="setDiagnosticPeriod('TODAY')">Hoje</button>
                         <button type="button" class="chip" id="diag-chip-7D" onclick="setDiagnosticPeriod('7D')">Últimos 7 dias</button>
                         <button type="button" class="chip" id="diag-chip-30D" onclick="setDiagnosticPeriod('30D')">Últimos 30 dias</button>
+                        <button type="button" class="btn btn-sm" onclick="openVacationsModal()" title="Definir quem cobre cada vendedor durante férias (aparece automático para a Recepção)">
+                            🏖️ <span id="diag-vacations-btn-lbl">Configurar Férias</span>
+                        </button>
                         <button type="button" class="btn btn-sm" onclick="printDiagnosticAuditReport()" title="Abrir relatório executivo pronto para imprimir ou salvar em PDF">
                             🖨️ Relatório PDF / Imprimir
                         </button>
@@ -2673,15 +2749,32 @@
             document.getElementById('val-down').textContent = s.machine_down || 0;
 
             const rs = STATE.receptionSummary || {};
-            const cCnt = rs.total_calls != null ? rs.total_calls : (STATE.callLogs || []).length;
+            const todayIso = new Date().toISOString().slice(0, 10);
+            const callsToday = rs.calls_today != null
+                ? rs.calls_today
+                : (STATE.callLogs || []).filter((c) => String(c.created_at || '').startsWith(todayIso)).length;
             const wCnt = rs.waiting_walkins || 0;
             const dCnt = rs.pending_deliveries || 0;
+
             const elCallCnt = document.getElementById('rec-cnt-calls');
-            if (elCallCnt) elCallCnt.textContent = cCnt;
+            if (elCallCnt) elCallCnt.textContent = `Hoje: ${callsToday}`;
+
             const elWkCnt = document.getElementById('rec-cnt-walkins');
-            if (elWkCnt) elWkCnt.textContent = wCnt;
+            if (elWkCnt) {
+                elWkCnt.textContent = wCnt;
+                elWkCnt.classList.toggle('has-pending', wCnt > 0);
+            }
             const elDlvCnt = document.getElementById('rec-cnt-deliveries');
-            if (elDlvCnt) elDlvCnt.textContent = dCnt;
+            if (elDlvCnt) {
+                elDlvCnt.textContent = dCnt;
+                elDlvCnt.classList.toggle('has-pending', dCnt > 0);
+            }
+
+            const diagVacLbl = document.getElementById('diag-vacations-btn-lbl');
+            const vacCnt = (STATE.vacationRules || []).length;
+            if (diagVacLbl) {
+                diagVacLbl.textContent = vacCnt > 0 ? `Férias Ativas (${vacCnt})` : 'Configurar Férias';
+            }
 
             ['ALL', 'CALLBACK', 'TRANSFER', 'MACHINE_DOWN'].forEach((k) => {
                 const el = document.getElementById('chip-' + k);
@@ -3926,6 +4019,48 @@
         }
 
         // --- ABA 1: REGISTRO NEUTRO DE LIGAÇÕES EM 5 SEGUNDOS ---
+        function populateAbsentCoverOptions() {
+            const sel = document.getElementById('call-absent-cover');
+            if (!sel) return;
+            const prev = sel.value;
+            const targetVal = (document.getElementById('call-seller') && document.getElementById('call-seller').value) || '';
+            const absentSeller = targetVal.startsWith('SELLER:') ? targetVal.slice('SELLER:'.length) : '';
+            const vr = getActiveVacationForSeller(absentSeller);
+
+            let topVacOpt = '';
+            if (vr && vr.covering_seller_name) {
+                topVacOpt = `<option value="SELLER:${escapeHtml(vr.covering_seller_name)}">★ 👤 Atendido pelo substituto: ${escapeHtml(vr.covering_seller_name)}</option>`;
+            }
+
+            // Gerência (Vinícius) no topo seguido dos demais colegas vendedores
+            const sortedSellers = [...(STATE.sellers || [])]
+                .filter((s) => s.name !== absentSeller && (!vr || s.name !== vr.covering_seller_name))
+                .sort((a, b) => {
+                    const aMgr = a.email === 'vendas9@tecfag.com.br' ? -1 : 0;
+                    const bMgr = b.email === 'vendas9@tecfag.com.br' ? -1 : 0;
+                    return aMgr - bMgr;
+                });
+
+            const sellerCoverOpts = sortedSellers.map((s) =>
+                `<option value="SELLER:${escapeHtml(s.name)}">👤 Atendido por: ${escapeHtml(s.name)}</option>`
+            ).join('');
+
+            const sectorCoverOpts = (STATE.departments || []).map((d) =>
+                `<option value="SECTOR:${escapeHtml(d.code)}">🏢 Atendido pelo setor: ${escapeHtml(stripLeadingEmoji(d.label))}</option>`
+            ).join('');
+
+            sel.innerHTML =
+                `<option value="">Selecione como foi atendido...</option>` +
+                topVacOpt +
+                `<option value="MESSAGE_ONLY">📝 Ficou recado (sem cobertura na hora)</option>` +
+                `<optgroup label="👤 Coberto por Outro Vendedor / Gerência">${sellerCoverOpts}</optgroup>` +
+                `<optgroup label="🏢 Atendido Direto por Setor Interno">${sectorCoverOpts}</optgroup>`;
+
+            if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+                sel.value = prev;
+            }
+        }
+
         function selectInlineCallOutcome(code) {
             STATE.inlineCallOutcome = code;
             document.querySelectorAll('#call-outcome-pills .call-outcome-pill').forEach((btn) => {
@@ -3935,8 +4070,14 @@
             if (secWrap) {
                 secWrap.style.display = code === 'PASSED_TO_SECTOR' ? 'inline-flex' : 'none';
             }
+            const absWrap = document.getElementById('call-absent-cover-wrap');
+            if (absWrap) {
+                absWrap.style.display = code === 'ABSENT_VACATION' ? 'inline-flex' : 'none';
+            }
             if (code === 'PASSED_TO_SECTOR') {
                 onInlineCallTopicChanged();
+            } else if (code === 'ABSENT_VACATION') {
+                populateAbsentCoverOptions();
             }
         }
 
@@ -4021,10 +4162,11 @@
             }
 
             const sellerPure = val.startsWith('SELLER:') ? val.slice('SELLER:'.length) : val;
+            populateAbsentCoverOptions();
             const vr = getActiveVacationForSeller(sellerPure);
             if (vr) {
                 const untilTxt = vr.until_date ? ` (até ${vr.until_date.split('-').reverse().join('/')})` : '';
-                box.innerHTML = `ℹ️ <strong>${escapeHtml(sellerPure)}</strong> está em período de férias${escapeHtml(untilTxt)} — cobertura indicada: <strong>${escapeHtml(vr.covering_seller_name)}</strong>.`;
+                box.innerHTML = `🏖️ <strong>${escapeHtml(sellerPure)}</strong> está em período de férias${escapeHtml(untilTxt)} — passe o ramal para o substituto: <strong>${escapeHtml(vr.covering_seller_name)}</strong>.`;
                 box.style.display = 'block';
             } else {
                 box.style.display = 'none';
@@ -4036,6 +4178,14 @@
             const call_target = document.getElementById('call-seller').value;
             if (!client_name) return showToast('Informe o Cliente ou quem ligou.', true);
             if (!call_target) return showToast('Selecione quem o cliente procurou (Setor Direto ou Vendedor).', true);
+
+            let covered_by_target = '';
+            if (STATE.inlineCallOutcome === 'ABSENT_VACATION') {
+                covered_by_target = (document.getElementById('call-absent-cover') && document.getElementById('call-absent-cover').value) || '';
+                if (!covered_by_target) {
+                    return showToast('Em Externo / Férias, selecione ao lado como o cliente foi atendido (Recado, Colega ou Setor).', true);
+                }
+            }
 
             try {
                 await apiFetch('/api/customer-voice-test/reception/calls', {
@@ -4051,13 +4201,15 @@
                         outcome_code: STATE.inlineCallOutcome,
                         passed_sector_code: STATE.inlineCallOutcome === 'PASSED_TO_SECTOR'
                             ? document.getElementById('call-passed-sector').value
-                            : ''
+                            : '',
+                        covered_by_target
                     })
                 });
                 document.getElementById('call-client-name').value = '';
                 document.getElementById('call-client-cnpj').value = '';
                 document.getElementById('call-caller-info').value = '';
                 document.getElementById('call-seller').value = '';
+                if (document.getElementById('call-absent-cover')) document.getElementById('call-absent-cover').value = '';
                 document.getElementById('call-vacation-hint').style.display = 'none';
                 STATE.callAccountSeller = '';
                 STATE._manualPassedSectorTouched = false;
@@ -4154,9 +4306,26 @@
                     ? ((STATE.departments || []).find((d) => d.code === c.passed_sector_code) || {})
                     : null;
                 const deptShort = deptObj ? stripLeadingEmoji(deptObj.label || c.passed_sector_code) : '';
-                const outTxt = oc === 'PASSED_TO_SECTOR' && deptShort
-                    ? `Passada p/ ${deptShort}`
-                    : (outcomeLabels[oc] || oc);
+                const covRaw = String(c.covered_by_target || '');
+                let outTxt = outcomeLabels[oc] || oc;
+                let wasAnsweredOnFirstTry = oc === 'ANSWERED';
+
+                if (oc === 'PASSED_TO_SECTOR' && deptShort) {
+                    outTxt = `Passada p/ ${deptShort}`;
+                } else if (oc === 'ABSENT_VACATION') {
+                    if (covRaw.startsWith('SELLER:')) {
+                        const covSeller = covRaw.slice('SELLER:'.length).split('(')[0].trim();
+                        outTxt = `Externo/Férias ➔ Atendido p/ ${covSeller}`;
+                        wasAnsweredOnFirstTry = true;
+                    } else if (covRaw.startsWith('SECTOR:')) {
+                        const covSecCode = covRaw.slice('SECTOR:'.length);
+                        const covDept = (STATE.departments || []).find((d) => d.code === covSecCode);
+                        outTxt = `Externo/Férias ➔ Atendido p/ ${stripLeadingEmoji(covDept ? covDept.label : covSecCode)}`;
+                        wasAnsweredOnFirstTry = true;
+                    } else if (covRaw === 'MESSAGE_ONLY') {
+                        outTxt = 'Externo/Férias ➔ Ficou recado';
+                    }
+                }
                 const isSectorDirect = c.target_type === 'SECTOR';
 
                 return `
@@ -4178,7 +4347,7 @@
                         </td>
                         <td style="font-size:0.75rem; color:var(--muted);">${escapeHtml(stripLeadingEmoji(topicObj.label || c.topic_code))}</td>
                         <td>
-                            <span class="neutral-outcome-tag ${oc === 'ANSWERED' ? 'ans' : ''}">
+                            <span class="neutral-outcome-tag ${wasAnsweredOnFirstTry ? 'ans' : ''}">
                                 ${escapeHtml(outTxt)}
                             </span>
                         </td>
@@ -4733,6 +4902,44 @@
                 };
             }
             if (oc === 'ABSENT_VACATION') {
+                const cov = String(c.covered_by_target || '');
+                if (cov.startsWith('SELLER:')) {
+                    const who = cov.slice('SELLER:'.length);
+                    return {
+                        oc,
+                        category: 'JUSTIFICADO_COBERTO',
+                        categoryLabel: 'Externo (Coberto)',
+                        badgeStyle: 'background:rgba(16,185,129,0.12); color:#6ee7b7; border:1px solid rgba(16,185,129,0.3);',
+                        detail: `Vendedor externo/férias — cliente atendido na hora por ${who}` + followupSuffix,
+                        deptName: '',
+                        topicName
+                    };
+                }
+                if (cov.startsWith('SECTOR:')) {
+                    const sc = cov.slice('SECTOR:'.length);
+                    const cd = (STATE.departments || []).find((d) => d.code === sc);
+                    const secLbl = stripLeadingEmoji(cd ? cd.label : sc);
+                    return {
+                        oc,
+                        category: 'JUSTIFICADO_COBERTO',
+                        categoryLabel: 'Externo (Atendido p/ Setor)',
+                        badgeStyle: 'background:rgba(16,185,129,0.12); color:#6ee7b7; border:1px solid rgba(16,185,129,0.3);',
+                        detail: `Vendedor externo/férias — cliente atendido pelo setor ${secLbl}` + followupSuffix,
+                        deptName: secLbl,
+                        topicName
+                    };
+                }
+                if (cov === 'MESSAGE_ONLY') {
+                    return {
+                        oc,
+                        category: 'EXTERNO_SEM_COBERTURA',
+                        categoryLabel: 'Externo s/ Cobertura',
+                        badgeStyle: 'background:rgba(245,158,11,0.14); color:#fcd34d; border:1px solid rgba(245,158,11,0.35);',
+                        detail: 'Vendedor externo/férias — ficou apenas recado (ninguém cobriu na hora)' + followupSuffix,
+                        deptName: '',
+                        topicName
+                    };
+                }
                 return {
                     oc,
                     category: 'JUSTIFICADO',
@@ -4770,7 +4977,15 @@
             const sellerCalls = calls.filter((c) => c.target_type !== 'SECTOR');
             const directSectorCalls = calls.filter((c) => c.target_type === 'SECTOR');
 
-            const overallAnswered = calls.filter((c) => c.outcome_code === 'ANSWERED').length;
+            const isAnsweredOrCovered = (c) => {
+                if (c.outcome_code === 'ANSWERED') return true;
+                if (c.outcome_code === 'ABSENT_VACATION') {
+                    const cov = String(c.covered_by_target || '');
+                    return cov.startsWith('SELLER:') || cov.startsWith('SECTOR:');
+                }
+                return false;
+            };
+            const overallAnswered = calls.filter(isAnsweredOrCovered).length;
             const followupCount = calls.filter((c) => c.is_followup_complaint === 1).length;
 
             // Somente Vendedores (100% justo!)
@@ -4811,6 +5026,10 @@
                 } else if (c.outcome_code === 'PASSED_TO_SECTOR' && c.passed_sector_code) {
                     const dObj = (STATE.departments || []).find((d) => d.code === c.passed_sector_code);
                     addDest('SEC_' + c.passed_sector_code, stripLeadingEmoji(dObj ? dObj.label : c.passed_sector_code), false);
+                } else if (c.outcome_code === 'ABSENT_VACATION' && String(c.covered_by_target || '').startsWith('SECTOR:')) {
+                    const sc = String(c.covered_by_target).slice('SECTOR:'.length);
+                    const dObj = (STATE.departments || []).find((d) => d.code === sc);
+                    addDest('SEC_' + sc, stripLeadingEmoji(dObj ? dObj.label : sc), false);
                 } else {
                     addDest('COMERCIAL', 'Comercial / Vendedores', true);
                 }
@@ -4931,7 +5150,9 @@
                 }
                 if (mode === 'NO_ANSWER_ONLY') return c.outcome_code === 'RANG_NO_ANSWER';
                 if (mode === 'UNANSWERED_OR_REFUSED') {
-                    return ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code) || c.is_followup_complaint === 1;
+                    return ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code) ||
+                        (c.outcome_code === 'ABSENT_VACATION' && String(c.covered_by_target || '') === 'MESSAGE_ONLY') ||
+                        c.is_followup_complaint === 1;
                 }
                 return true;
             });
@@ -5060,7 +5281,11 @@
             const cntFollow = scopedCalls.filter((c) => c.is_followup_complaint === 1).length;
             const cntRef = scopedCalls.filter((c) => c.target_type !== 'SECTOR' && (c.outcome_code === 'PASSED_TO_SECTOR' || c.outcome_code === 'ASKED_TAKE_MESSAGE')).length;
             const cntNoAns = scopedCalls.filter((c) => c.outcome_code === 'RANG_NO_ANSWER').length;
-            const cntFugaAll = scopedCalls.filter((c) => ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code) || c.is_followup_complaint === 1).length;
+            const cntFugaAll = scopedCalls.filter((c) =>
+                ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code) ||
+                (c.outcome_code === 'ABSENT_VACATION' && String(c.covered_by_target || '') === 'MESSAGE_ONLY') ||
+                c.is_followup_complaint === 1
+            ).length;
             const elFuga = document.getElementById('audit-cnt-fuga');
             const elFol = document.getElementById('audit-cnt-followup');
             const elRef = document.getElementById('audit-cnt-refused');
