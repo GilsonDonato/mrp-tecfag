@@ -220,7 +220,10 @@ module.exports = function registerCustomerVoiceTestModule({
         'almoxarifado2@tecfag.com.br': ['almoxarifado2@tecfag.com.br', 'marcio'],
         'apoiocomercial3@tecfag.com.br': ['apoiocomercial3@tecfag.com.br', 'rafaela'],
         'financeiro3@tecfag.com.br': ['financeiro3@tecfag.com.br', 'fernanda'],
-        'assistencia@tecfag.com.br': ['assistencia@tecfag.com.br', 'raiane']
+        'assistencia@tecfag.com.br': ['assistencia@tecfag.com.br', 'raiane'],
+        'rh@tecfag.com.br': ['rh@tecfag.com.br', 'jerlayne', 'dho@tecfag.com.br', 'lerlayne'],
+        'jerlayne': ['rh@tecfag.com.br', 'jerlayne', 'dho@tecfag.com.br', 'lerlayne'],
+        'dho@tecfag.com.br': ['rh@tecfag.com.br', 'jerlayne', 'dho@tecfag.com.br', 'lerlayne']
     };
 
     function expandGuestAliases(list) {
@@ -511,6 +514,21 @@ module.exports = function registerCustomerVoiceTestModule({
                 } catch (e) {}
             }
 
+            const jerlayneSeeded = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'jerlayne_pilot_seeded_v1'`);
+            if (!jerlayneSeeded) {
+                const mergedGuests = expandGuestAliases([...pilotGuestUsers, 'rh@tecfag.com.br']);
+                pilotGuestUsers = new Set(mergedGuests);
+                const nowIso = new Date().toISOString();
+                await vRun(
+                    `INSERT OR REPLACE INTO voice_pilot_settings (setting_key, setting_val, updated_at) VALUES ('pilot_guest_users', ?, ?)`,
+                    [JSON.stringify(mergedGuests), nowIso]
+                );
+                await vRun(
+                    `INSERT OR REPLACE INTO voice_pilot_settings (setting_key, setting_val, updated_at) VALUES ('jerlayne_pilot_seeded_v1', '1', ?)`,
+                    [nowIso]
+                );
+            }
+
             const seeded = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'initial_demo_seeded_v1'`);
             const countRow = await vGet(`SELECT COUNT(*) as cnt FROM voice_tickets`);
             if (!seeded && (!countRow || countRow.cnt === 0)) {
@@ -635,7 +653,7 @@ module.exports = function registerCustomerVoiceTestModule({
             return { persona: 'SETOR', greetingName: 'Jhenifer', roleBadge: 'Importação & Comex' };
         }
         if (u.includes('jerlayne') || u.startsWith('dho') || u.startsWith('rh@')) {
-            return { persona: 'SETOR', greetingName: 'Jerlayne', roleBadge: 'RH / DHO' };
+            return { persona: 'RECEPCAO', greetingName: 'Jerlayne', roleBadge: 'RH / Gestão da Recepção' };
         }
         if (u === 'contato@tecfag.com.br' || u === 'vendas6' || u.includes('patricia')) {
             return { persona: 'SETOR', greetingName: 'Patrícia', roleBadge: 'Pós-Venda & Assistência' };
