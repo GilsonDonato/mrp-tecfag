@@ -615,7 +615,18 @@ module.exports = function registerCustomerVoiceTestModule({
         if (isReceptionAccountUsername(u)) return false;
         if (isSuperAdminUser(user)) return true;
         const r = String(user.role || '').toUpperCase().trim();
-        return u === 'vendas9' || u === 'vendas9@tecfag.com.br' || u.includes('vinicius') || r === 'GERENTE' || r === 'GERENTE_COMERCIAL' || r === 'DIRETOR';
+        return (
+            u === 'vendas9' ||
+            u === 'vendas9@tecfag.com.br' ||
+            u.includes('vinicius') ||
+            u.includes('jerlayne') ||
+            u.startsWith('dho') ||
+            u.startsWith('rh@') ||
+            r === 'RH' ||
+            r === 'GERENTE' ||
+            r === 'GERENTE_COMERCIAL' ||
+            r === 'DIRETOR'
+        );
     }
 
     async function getActiveVacationRules() {
@@ -653,7 +664,7 @@ module.exports = function registerCustomerVoiceTestModule({
             return { persona: 'SETOR', greetingName: 'Jhenifer', roleBadge: 'Importação & Comex' };
         }
         if (u.includes('jerlayne') || u.startsWith('dho') || u.startsWith('rh@')) {
-            return { persona: 'RECEPCAO', greetingName: 'Jerlayne', roleBadge: 'RH / Gestão da Recepção' };
+            return { persona: 'GESTAO', greetingName: 'Jerlayne', roleBadge: 'Gestão DHO & Recepção' };
         }
         if (u === 'contato@tecfag.com.br' || u === 'vendas6' || u.includes('patricia')) {
             return { persona: 'SETOR', greetingName: 'Patrícia', roleBadge: 'Pós-Venda & Assistência' };
