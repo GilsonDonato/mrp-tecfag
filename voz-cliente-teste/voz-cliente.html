@@ -4434,7 +4434,8 @@
                 return { label: stripLeadingEmoji(dObj ? dObj.label : code), leader: dObj ? dObj.leader : '', count, pct: pct(count, passed) };
             }).sort((a, b) => b.count - a.count);
 
-            const waits = wks.map((w) => computeLiveWaitMinutes(w));
+            const validWaitWks = wks.filter((w) => w.status === 'COMPLETED' || computeLiveWaitMinutes(w) <= 480);
+            const waits = validWaitWks.map((w) => computeLiveWaitMinutes(w));
             const avgWait = waits.length ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) : 0;
             const longWaits = wks.filter((w) => computeLiveWaitMinutes(w) >= 15).length;
 

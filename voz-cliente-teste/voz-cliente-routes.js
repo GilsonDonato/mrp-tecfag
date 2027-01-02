@@ -517,6 +517,18 @@ module.exports = function registerCustomerVoiceTestModule({
                     [new Date().toISOString()]
                 );
             }
+
+            const wkRefreshed = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'reception_demo_walkin_refreshed_v1'`);
+            if (!wkRefreshed) {
+                await vRun(
+                    `UPDATE reception_walkins SET arrived_at = ? WHERE client_name = 'PANIFICADORA SABOR DO TRIGO LTDA' AND status <> 'COMPLETED'`,
+                    [addMinutesIso(new Date(), -19)]
+                );
+                await vRun(
+                    `INSERT OR REPLACE INTO voice_pilot_settings (setting_key, setting_val, updated_at) VALUES ('reception_demo_walkin_refreshed_v1', '1', ?)`,
+                    [new Date().toISOString()]
+                );
+            }
         } catch (err) {
             console.error('[VOZ CLIENTE DB] Erro ao inicializar tabelas:', err.message);
         }
@@ -1615,8 +1627,12 @@ module.exports = function registerCustomerVoiceTestModule({
             })
             .sort((a, b) => b.count - a.count);
 
-        // 4) Espera Presencial no Balcão & Gargalos
-        const waitValues = wks.map((w) => Number(w.live_wait_minutes != null ? w.live_wait_minutes : w.wait_minutes) || 0);
+        // 4) Espera Presencial no Balcão & Gargalos (ignora registros abertos esquecidos de dias anteriores > 8h na média)
+        const validWaitRows = wks.filter((w) => {
+            const m = Number(w.live_wait_minutes != null ? w.live_wait_minutes : w.wait_minutes) || 0;
+            return w.status === 'COMPLETED' || m <= 480;
+        });
+        const waitValues = validWaitRows.map((w) => Number(w.live_wait_minutes != null ? w.live_wait_minutes : w.wait_minutes) || 0);
         const avgWalkinWaitMin = waitValues.length > 0
             ? Math.round(waitValues.reduce((acc, v) => acc + v, 0) / waitValues.length)
             : 0;
