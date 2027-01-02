@@ -119,6 +119,8 @@ module.exports = function registerCustomerVoiceTestModule({
 
     const DELIVERY_CATEGORIES = [
         { code: 'FEDEX_COMEX', label: '✈️ FedEx (Importação / Exportação)', defaultRecipient: 'JHENIFER_COMEX' },
+        { code: 'DHL_COMEX', label: '✈️ DHL (Importação / Exportação)', defaultRecipient: 'JHENIFER_COMEX' },
+        { code: 'UPS_COMEX', label: '✈️ UPS (Importação / Exportação)', defaultRecipient: 'JHENIFER_COMEX' },
         { code: 'CARTORIO', label: '⚖️ Carta de Cartório / Notificação', defaultRecipient: 'FINANCEIRO' },
         { code: 'CARTAO_RH', label: '💳 Cartão / Cartão Alimentação', defaultRecipient: 'RH_JERLAYNE' },
         { code: 'CONTA_CONSUMO', label: '💧 Conta de Água / Luz / Telefonia', defaultRecipient: 'FINANCEIRO' },
