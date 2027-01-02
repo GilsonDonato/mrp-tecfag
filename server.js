@@ -19344,6 +19344,21 @@ try {
     console.error('[TEAM FEEDBACK INIT ERROR] Falha isolada no módulo Voz da Equipe (MRP segue 100% ativo):', teamFeedbackInitErr);
 }
 
+// ==========================================
+// MÓDULO PILOTO EM TESTE (EXCLUSIVO GILSON): APROVAÇÃO DE CRÉDITO, ALÇADA & BALCÃO INTERNO (/credito-alcada, /api/credit-approval-test/*)
+// ==========================================
+try {
+    const registerCreditApprovalTestModule = require('./credito-teste/credito-teste-routes');
+    registerCreditApprovalTestModule({
+        app,
+        mrpDb: db,
+        authenticateToken,
+        DB_DIR
+    });
+} catch (creditPilotInitErr) {
+    console.error('[CREDIT PILOT INIT ERROR] Falha isolada no módulo piloto de Crédito (MRP segue 100% ativo):', creditPilotInitErr);
+}
+
 app.get(['/manual-mrp', '/manual'], (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.sendFile(path.join(__dirname, 'manual_mrp_tecfag.html'));

@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aprovação de Crédito &amp; Balcão Interno [EM TESTE] | Tecfag MRP</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --surface: #111827;
+            --card: #161f30;
+            --card-hover: #1b263b;
+            --border: rgba(148, 163, 184, 0.16);
+            --border-strong: rgba(148, 163, 184, 0.30);
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --subtle: #64748b;
+            --primary: #0ea5e9;
+            --green: #10b981;
+            --amber: #f59e0b;
+            --red: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(11, 15, 25, 0.94);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .brand { display: flex; align-items: center; gap: 14px; }
+        .brand-logo { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; opacity: 0.95; }
+        .brand-logo img.emblem { height: 24px; }
+        .brand-logo img.wordmark { height: 15px; filter: brightness(0) invert(1); }
+        .divider-v { width: 1px; height: 20px; background: var(--border-strong); }
+        .page-title { font-size: 0.96rem; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .badge-test-pill {
+            font-size: 0.65rem;
+            font-weight: 900;
+            letter-spacing: 0.04em;
+            padding: 2px 9px;
+            border-radius: 999px;
+            background: #f59e0b;
+            color: #0f172a;
+            text-transform: uppercase;
+        }
+        .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: relative; }
+
+        .btn {
+            appearance: none;
+            border: 1px solid var(--border-strong);
+            background: var(--surface);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 7px 13px;
+            border-radius: 7px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            transition: all 0.14s;
+        }
+        .btn:hover { background: var(--card-hover); border-color: #64748b; }
+        .btn-sm { padding: 5px 10px; font-size: 0.73rem; }
+        .btn-primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+        .btn-primary:hover { background: #0369a1; }
+        .btn-green { background: #059669; border-color: #10b981; color: #fff; }
+        .btn-green:hover { background: #047857; }
+        .btn-amber { background: rgba(245, 158, 11, 0.18); border-color: #f59e0b; color: #fde68a; }
+        .btn-amber:hover { background: rgba(245, 158, 11, 0.28); color: #fff; }
+        .btn-red { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.5); color: #fecaca; }
+        .btn-red:hover { background: rgba(239, 68, 68, 0.28); color: #fff; }
+        .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+        .btn-ghost:hover { background: rgba(255,255,255,0.06); color: #fff; }
+
+        .page { max-width: 1580px; margin: 0 auto; padding: 18px 24px 52px; }
+
+        /* Barra de Navegação Principal de Alto Contraste */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--border);
+        }
+        .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+        .nav-tab-btn {
+            appearance: none;
+            border: 1.5px solid rgba(148, 163, 184, 0.28);
+            background: #131c2e;
+            color: #cbd5e1;
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 700;
+            padding: 10px 16px;
+            border-radius: 9px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.14s;
+        }
+        .nav-tab-btn:hover { background: #1a2640; border-color: #64748b; color: #fff; }
+        .nav-tab-btn.active {
+            background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+            border-color: #38bdf8;
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+        }
+        .nav-badge {
+            font-size: 0.7rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.16);
+            color: #fff;
+            font-variant-numeric: tabular-nums;
+        }
+        .nav-badge.alert { background: #ef4444; color: #fff; }
+
+        /* Simulador de Papel */
+        .role-sim-bar {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #111827;
+            border: 1px solid var(--border-strong);
+            padding: 4px 6px;
+            border-radius: 9px;
+            flex-wrap: wrap;
+        }
+        .role-sim-pill {
+            appearance: none;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-family: inherit;
+            font-size: 0.73rem;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .role-sim-pill.active {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fde68a;
+            border: 1px solid rgba(245, 158, 11, 0.45);
+        }
+
+        /* Painel de Preenchimento Destacado (Padrão Azul-Ardósia Aprovado) */
+        .intake-panel {
+            background: linear-gradient(180deg, #192841 0%, #142035 100%);
+            border: 1px solid rgba(56, 189, 248, 0.38);
+            border-left: 4px solid #0ea5e9;
+            border-radius: 11px;
+            padding: 16px 18px;
+            margin-bottom: 18px;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+        .field label {
+            display: block;
+            color: #e2e8f0;
+            font-size: 0.74rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .input {
+            width: 100%;
+            background: #0a101d;
+            border: 1.5px solid rgba(125, 211, 252, 0.4);
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 500;
+            padding: 9px 12px;
+            border-radius: 7px;
+            outline: none;
+            transition: border-color 0.14s, box-shadow 0.14s;
+        }
+        .input::placeholder { color: #7c93b0; }
+        .input:focus {
+            background: #070c17;
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.24);
+        }
+        select.input option { background: #0f172a; color: #f1f5f9; }
+
+        /* Autocomplete ERP */
+        .ac-wrap { position: relative; }
+        .ac-dropdown {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #0f172a;
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            border-radius: 8px;
+            max-height: 230px;
+            overflow-y: auto;
+            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.7);
+            z-index: 500;
+            display: none;
+        }
+        .ac-dropdown.open { display: block; }
+        .ac-item {
+            padding: 8px 11px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+            cursor: pointer;
+        }
+        .ac-item:hover { background: rgba(14, 165, 233, 0.16); }
+
+        /* Radar Automático de Exposição no MRP */
+        .mrp-radar-box {
+            margin-top: 11px;
+            padding: 11px 14px;
+            border-radius: 9px;
+            font-size: 0.77rem;
+            line-height: 1.45;
+        }
+        .mrp-radar-alert {
+            background: rgba(245, 158, 11, 0.13);
+            border: 1.5px solid rgba(245, 158, 11, 0.55);
+            color: #fef3c7;
+        }
+        .mrp-radar-clean {
+            background: rgba(16, 185, 129, 0.09);
+            border: 1px solid rgba(16, 185, 129, 0.32);
+            color: #a7f3d0;
+        }
+
+        /* Kanban 3 Colunas */
+        .board-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+        }
+        @media (max-width: 1024px) { .board-3 { grid-template-columns: 1fr; } }
+        .col {
+            background: rgba(17, 24, 39, 0.65);
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            min-height: 430px;
+            display: flex;
+            flex-direction: column;
+        }
+        .col-head {
+            padding: 12px 15px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .col-body { padding: 11px; display: flex; flex-direction: column; gap: 10px; }
+
+        .crd-card {
+            background: var(--card);
+            border: 1px solid var(--border-strong);
+            border-radius: 9px;
+            padding: 13px 14px;
+            cursor: pointer;
+            transition: all 0.14s;
+        }
+        .crd-card:hover { background: var(--card-hover); border-color: #38bdf8; transform: translateY(-1px); }
+        .crd-card.urgent { border-left: 4px solid #ef4444; }
+        .crd-card.has-mrp { border-left: 4px solid #f59e0b; }
+
+        /* Card Executivo de Decisão em 1 Clique (Minha Alçada - Gilson) */
+        .exec-card {
+            background: linear-gradient(180deg, #162136 0%, #121a2b 100%);
+            border: 1.5px solid rgba(56, 189, 248, 0.35);
+            border-radius: 12px;
+            padding: 18px 20px;
+            margin-bottom: 14px;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+        }
+        .exec-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1.2fr 1.3fr;
+            gap: 14px;
+            margin: 12px 0;
+        }
+        @media (max-width: 900px) { .exec-grid { grid-template-columns: 1fr; } }
+        .exec-box {
+            background: rgba(9, 14, 25, 0.65);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 11px 13px;
+        }
+
+        /* Menu Dropdown Opções */
+        .menu-dropdown {
+            position: absolute;
+            top: calc(100% + 6px);
+            right: 0;
+            width: 255px;
+            background: #131c2e;
+            border: 1px solid var(--border-strong);
+            border-radius: 10px;
+            padding: 6px;
+            box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+            display: none;
+            z-index: 300;
+        }
+        .menu-dropdown.open { display: block; }
+        .menu-item {
+            width: 100%;
+            text-align: left;
+            background: transparent;
+            border: none;
+            color: #e2e8f0;
+            font-family: inherit;
+            font-size: 0.76rem;
+            font-weight: 500;
+            padding: 8px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .menu-item:hover { background: rgba(255,255,255,0.07); }
+
+        /* Modais */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(3, 7, 18, 0.78);
+            backdrop-filter: blur(4px);
+            z-index: 900;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 13px;
+            width: 100%;
+            max-width: 820px;
+            max-height: 91vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+        }
+        .modal-head {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; }
+        .modal-foot {
+            padding: 13px 20px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .quick-type-pills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+        @media (max-width: 820px) { .quick-type-pills { grid-template-columns: repeat(2, 1fr); } }
+        .quick-pill {
+            appearance: none;
+            text-align: left;
+            background: #0d1526;
+            border: 1.5px solid rgba(148,163,184,0.35);
+            color: #e2e8f0;
+            padding: 10px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .quick-pill.active {
+            background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+            border-color: #38bdf8;
+            color: #fff;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            background: #131c2e;
+            border: 1px solid #38bdf8;
+            color: #fff;
+            padding: 11px 16px;
+            border-radius: 9px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            box-shadow: 0 14px 35px rgba(0,0,0,0.65);
+            z-index: 2000;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="topbar">
+        <div class="brand">
+            <a href="/" class="brand-logo" title="Voltar ao MRP Principal">
+                <img src="/media/tecfag_emblem.png" alt="Tecfag" class="emblem">
+                <img src="/media/tecfag_text.png" alt="Grupo Tecfag" class="wordmark">
+            </a>
+            <div class="divider-v"></div>
+            <div class="page-title">
+                <span>💳 Aprovação de Crédito, Alçada &amp; Balcão Interno</span>
+                <span class="badge-test-pill">🚧 EM TESTE</span>
+            </div>
+        </div>
+
+        <div class="top-actions">
+            <button type="button" class="btn" style="border-color:rgba(56,189,248,0.4); color:#e0f2fe; background:rgba(14,165,233,0.1);" onclick="openHowItWorksModal()">
+                <span>✨</span> Como funciona
+            </button>
+            <a href="/" class="btn">← Voltar ao MRP</a>
+            <div style="position: relative;">
+                <button type="button" class="btn" onclick="toggleOptMenu(event)">⚙️ Opções ▾</button>
+                <div class="menu-dropdown" id="opt-menu">
+                    <button type="button" class="menu-item" onclick="openGuestsModal()">🔐 Convidados do Teste <span>›</span></button>
+                    <button type="button" class="menu-item" onclick="resetDemoData('SEED_DEMO')">🔄 Restaurar Exemplos <span>↺</span></button>
+                    <button type="button" class="menu-item" style="color:#fca5a5;" onclick="resetDemoData('CLEAR_ALL')">🧹 Zerar Dados de Teste <span>✕</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGIN GATE (Caso acesse sem sessão ativa) -->
+    <div id="auth-gate" style="display:none; max-width:420px; margin:70px auto; background:var(--surface); border:1px solid var(--border-strong); border-radius:12px; padding:26px;">
+        <h3 style="font-size:1.05rem; margin-bottom:6px;">🔐 Laboratório em Teste — Crédito &amp; Alçada</h3>
+        <p style="font-size:0.78rem; color:var(--muted); margin-bottom:16px;" id="auth-gate-msg">Visível exclusivamente para o Gilson (Diretoria) durante a validação inicial.</p>
+        <div class="field" style="margin-bottom:10px;">
+            <label>Usuário</label>
+            <input type="text" id="login-user" class="input" placeholder="gilson@tecfag.com.br" onkeydown="if(event.key==='Enter') doDirectLogin()">
+        </div>
+        <div class="field" style="margin-bottom:14px;">
+            <label>Senha</label>
+            <input type="password" id="login-pass" class="input" placeholder="••••••••" onkeydown="if(event.key==='Enter') doDirectLogin()">
+        </div>
+        <button type="button" class="btn btn-primary" style="width:100%; justify-content:center; padding:10px;" onclick="doDirectLogin()">Entrar no Ambiente de Teste</button>
+    </div>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <div class="page" id="app-content" style="display:none;">
+
+        <div class="toolbar">
+            <div class="nav-tabs">
+                <button type="button" class="nav-tab-btn active" id="tab-btn-DIRECTOR" onclick="switchTab('DIRECTOR')">
+                    <span>👑</span> Minha Alçada (Gilson) <span class="nav-badge alert" id="cnt-director">0</span>
+                </button>
+                <button type="button" class="nav-tab-btn" id="tab-btn-BOARD" onclick="switchTab('BOARD')">
+                    <span>💳</span> Avaliações de Crédito (3 Etapas) <span class="nav-badge" id="cnt-board">0</span>
+                </button>
+                <button type="button" class="nav-tab-btn" id="tab-btn-QUICK" onclick="switchTab('QUICK')">
+                    <span>⚡</span> Balcão Rápido Interno (4 Botões) <span class="nav-badge" id="cnt-quick">0</span>
+                </button>
+            </div>
+
+            <div class="role-sim-bar">
+                <span style="font-size:0.7rem; color:var(--muted); font-weight:700; padding-left:4px;">👁️ Testar Visão:</span>
+                <button type="button" class="role-sim-pill active" data-role="DIRECTOR" onclick="setSimRole('DIRECTOR')">👑 Gilson</button>
+                <button type="button" class="role-sim-pill" data-role="FINANCE" onclick="setSimRole('FINANCE')">💰 Financeiro</button>
+                <button type="button" class="role-sim-pill" data-role="SELLER" onclick="setSimRole('SELLER')">💼 Vendedora</button>
+            </div>
+        </div>
+
+        <!-- ABA 1: MINHA ALÇADA EXECUTIVA (DECISÃO DO GILSON EM 10 SEGUNDOS) -->
+        <div id="view-DIRECTOR">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+                <div>
+                    <h2 style="font-size:0.98rem; font-weight:800; color:#fff;">👑 Pedidos Aguardando Sua Caneta (Alçada Diretoria)</h2>
+                    <div style="font-size:0.76rem; color:var(--muted); margin-top:2px;">
+                        O sistema já cruzou automaticamente o cliente com os cards abertos de <strong>Importação, Projetos e Peças</strong> no MRP antes de chegar aqui.
+                    </div>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="switchTab('BOARD')">＋ Simular Nova Solicitação de Vendedora</button>
+            </div>
+
+            <div id="director-cards-list"></div>
+        </div>
+
+        <!-- ABA 2: FORMULÁRIO 15s (C/ RADAR MRP AO VIVO) + QUADRO DE 3 ETAPAS -->
+        <div id="view-BOARD" style="display:none;">
+            <div class="intake-panel">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:11px;">
+                    <span style="font-size:0.83rem; font-weight:800; color:#fff;">
+                        💳 Nova Solicitação de Avaliação de Crédito (15 segundos — Vendedoras / Apoio Comercial)
+                    </span>
+                    <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.76rem; font-weight:700; color:#fca5a5; cursor:pointer;">
+                        <input type="checkbox" id="crd-urgent"> 🔥 Cliente na linha fechando agora (Destacar p/ Financeiro e Gilson)
+                    </label>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1.45fr 1fr 1.25fr 0.75fr 0.55fr 0.55fr auto; gap:10px; align-items:end;">
+                    <div class="field ac-wrap">
+                        <label>Cliente / Empresa* <span style="color:#38bdf8; font-weight:500;">(Busca ERP + Radar MRP)</span></label>
+                        <input type="text" id="crd-client-name" class="input" autocomplete="off" placeholder="Digite nome ou CNPJ..." oninput="onClientInput(this.value)">
+                        <div class="ac-dropdown" id="crd-ac-list"></div>
+                        <input type="hidden" id="crd-client-cnpj">
+                        <input type="hidden" id="crd-client-city">
+                    </div>
+                    <div class="field">
+                        <label>Vendedora / Solicitante*</label>
+                        <select id="crd-seller" class="input"></select>
+                    </div>
+                    <div class="field">
+                        <label>Máquina / Projeto / Peças*</label>
+                        <input type="text" id="crd-equip" class="input" placeholder="Ex: Seladora FRD-1000 + Datador">
+                    </div>
+                    <div class="field">
+                        <label>Valor Total (R$)*</label>
+                        <input type="number" id="crd-value" class="input" placeholder="Ex: 68000" min="1" step="100">
+                    </div>
+                    <div class="field">
+                        <label>% Entrada</label>
+                        <input type="number" id="crd-down-pct" class="input" value="20" min="0" max="100">
+                    </div>
+                    <div class="field">
+                        <label>Parcelas</label>
+                        <input type="number" id="crd-inst" class="input" value="4" min="1" max="36">
+                    </div>
+                    <button type="button" class="btn btn-primary" style="padding:10px 16px;" onclick="submitNewCreditRequest()">Solicitar Crédito</button>
+                </div>
+
+                <!-- RADAR AUTOMÁTICO DO MRP (ACENDE AO ESCOLHER O CLIENTE!) -->
+                <div id="live-mrp-radar" style="display:none;"></div>
+            </div>
+
+            <div class="board-3">
+                <div class="col">
+                    <div class="col-head">
+                        <span style="font-size:0.8rem; font-weight:800; color:#7dd3fc;">1. Triagem Financeiro &amp; Serasa</span>
+                        <span class="nav-badge" id="col-cnt-1">0</span>
+                    </div>
+                    <div class="col-body" id="col-body-1"></div>
+                </div>
+                <div class="col">
+                    <div class="col-head">
+                        <span style="font-size:0.8rem; font-weight:800; color:#fcd34d;">2. Alçada Diretoria (Gilson)</span>
+                        <span class="nav-badge alert" id="col-cnt-2">0</span>
+                    </div>
+                    <div class="col-body" id="col-body-2"></div>
+                </div>
+                <div class="col">
+                    <div class="col-head">
+                        <span style="font-size:0.8rem; font-weight:800; color:#6ee7b7;">3. Decididos &amp; Trava Faturamento</span>
+                        <span class="nav-badge" id="col-cnt-3">0</span>
+                    </div>
+                    <div class="col-body" id="col-body-3"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ABA 3: BALCÃO RÁPIDO INTERNO (4 BOTÕES — SUBSTITUI OS DEMAIS CHAMADOS CURTOS DO NEXT BP) -->
+        <div id="view-QUICK" style="display:none;">
+            <div class="intake-panel">
+                <div style="font-size:0.83rem; font-weight:800; color:#fff; margin-bottom:10px;">
+                    ⚡ Balcão Rápido entre Setores (Substitui os 101 motivos do Next BP — Conclui na hora sem travar em "Aguardando Solicitante")
+                </div>
+                <div class="quick-type-pills" id="quick-type-pills"></div>
+                <div style="display:grid; grid-template-columns: 1.1fr 0.85fr 1.8fr auto; gap:10px; align-items:end;">
+                    <div class="field">
+                        <label>Cliente ou Produto/SKU*</label>
+                        <input type="text" id="qk-client" class="input" placeholder="Nome do cliente ou código da máquina...">
+                    </div>
+                    <div class="field">
+                        <label>Quem está pedindo*</label>
+                        <select id="qk-requester" class="input"></select>
+                    </div>
+                    <div class="field">
+                        <label>Detalhe objetivo do pedido*</label>
+                        <input type="text" id="qk-details" class="input" placeholder="Informe destino, dimensões ou valor...">
+                    </div>
+                    <button type="button" class="btn btn-primary" style="padding:10px 18px;" onclick="submitQuickRequest()">Enviar ao Setor</button>
+                </div>
+            </div>
+
+            <div style="background:var(--surface); border:1px solid var(--border); border-radius:11px; overflow:hidden;">
+                <table style="width:100%; border-collapse:collapse; font-size:0.79rem;">
+                    <thead>
+                        <tr style="background:rgba(0,0,0,0.2); text-align:left; font-size:0.7rem; color:var(--muted); text-transform:uppercase;">
+                            <th style="padding:11px 14px;">Código / Tipo</th>
+                            <th style="padding:11px 14px;">Cliente / Item</th>
+                            <th style="padding:11px 14px;">Pedido por → Setor</th>
+                            <th style="padding:11px 14px;">Solicitação &amp; Resposta</th>
+                            <th style="padding:11px 14px; text-align:right;">Ação Rápida</th>
+                        </tr>
+                    </thead>
+                    <tbody id="quick-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODAL DE DETALHE / TRIAGEM FINANCEIRO / SIMULADOR TRAVA DA FERNANDA -->
+    <div class="modal-backdrop" id="modal-detail" onclick="if(event.target===this) closeModal('modal-detail')">
+        <div class="modal">
+            <div class="modal-head">
+                <div>
+                    <div style="font-size:0.72rem; color:#38bdf8; font-weight:700;" id="md-code"></div>
+                    <h3 style="font-size:1.02rem; font-weight:800; color:#fff; margin-top:2px;" id="md-client"></h3>
+                </div>
+                <button type="button" class="btn btn-sm btn-ghost" onclick="closeModal('modal-detail')">✕</button>
+            </div>
+            <div class="modal-body" id="md-body"></div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-sm btn-red" id="md-btn-del">🗑️ Excluir Teste</button>
+                <button type="button" class="btn btn-sm" onclick="closeModal('modal-detail')">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL COMO FUNCIONA -->
+    <div class="modal-backdrop" id="modal-how" onclick="if(event.target===this) closeModal('modal-how')">
+        <div class="modal" style="max-width:650px;">
+            <div class="modal-head">
+                <div>
+                    <div style="font-size:0.7rem; font-weight:800; color:#f59e0b; text-transform:uppercase;">🚧 Guia de Validação • Módulo 1 em Teste</div>
+                    <h3 style="font-size:1rem; font-weight:800; color:#fff; margin-top:2px;">Como funciona a Aprovação de Crédito &amp; Balcão</h3>
+                </div>
+                <button type="button" class="btn btn-sm btn-ghost" onclick="closeModal('modal-how')">✕</button>
+            </div>
+            <div class="modal-body" style="font-size:0.81rem; line-height:1.55; color:#cbd5e1; display:flex; flex-direction:column; gap:11px;">
+                <div style="padding:11px 13px; background:rgba(14,165,233,0.1); border:1px solid rgba(56,189,248,0.3); border-radius:9px;">
+                    <strong style="color:#fff;">1. Radar Automático de Exposição no MRP:</strong> Ao digitar o cliente, o sistema vasculha sozinho os bancos de <em>Projetos, Importações, Peças SOL-PEC e Checklists</em> para alertar se a Tecfag já tem máquina sendo fabricada ou embarcada para aquele cliente antes de liberar mais crédito.
+                </div>
+                <div style="padding:11px 13px; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:9px;">
+                    <strong style="color:#fff;">2. Filtro do Financeiro + Sua Caneta em 1 Clique:</strong> O Financeiro anexa o Serasa (já comprimido automaticamente p/ ~110 KB) e aprova casos limpos na alçada padrão ou sobe para <strong>👑 Minha Alçada (Gilson)</strong>. Você aprova, aprova com condição especial ou reprova em 1 clique.
+                </div>
+                <div style="padding:11px 13px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3); border-radius:9px;">
+                    <strong style="color:#fff;">3. Trava Automática p/ Faturamento (Fernanda):</strong> Clique no card decidido na Coluna 3 para testar o simulador da trava: se você aprovou <em>35% de entrada + 4x</em> e o pedido subir em <em>6x</em>, o sistema bloqueia e acende alerta vermelho!
+                </div>
+            </div>
+            <div class="modal-foot">
+                <div></div>
+                <button type="button" class="btn btn-primary" onclick="closeModal('modal-how')">Entendi, vamos testar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CONVIDADOS DO TESTE -->
+    <div class="modal-backdrop" id="modal-guests" onclick="if(event.target===this) closeModal('modal-guests')">
+        <div class="modal" style="max-width:520px;">
+            <div class="modal-head">
+                <div>
+                    <h3 style="font-size:0.96rem; font-weight:800; color:#fff;">🔐 Convidados deste Módulo em Teste</h3>
+                    <div style="font-size:0.74rem; color:var(--muted); margin-top:2px;">Por padrão está <strong>100% visível apenas para você (Gilson)</strong>. Marque abaixo só quando quiser convidar alguém para validar.</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-ghost" onclick="closeModal('modal-guests')">✕</button>
+            </div>
+            <div class="modal-body" id="guests-checkboxes"></div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost" onclick="closeModal('modal-guests')">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="saveGuestAccess()">Salvar Acessos</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const STATE = {
+            user: null,
+            sellers: [],
+            quickTypes: [],
+            guestUsers: [],
+            creditRequests: [],
+            quickRequests: [],
+            activeTab: 'DIRECTOR',
+            simRole: 'DIRECTOR',
+            selectedQuickType: 'COTACAO_FRETE',
+            activeCardId: null,
+            pendingSerasaBlob: null,
+            pendingSerasaName: ''
+        };
+
+        const SUGGESTED_GUESTS = [
+            { label: 'Fernanda Cristina — Financeiro / Faturamento', username: 'financeiro3@tecfag.com.br' },
+            { label: 'Vinícius Vidotti — Gerência Comercial', username: 'vendas9@tecfag.com.br' },
+            { label: 'Rafaela Soares — Back Office Comercial', username: 'apoiocomercial3@tecfag.com.br' },
+            { label: 'Márcio Floriano — Logística / Estoque (Cotação Frete)', username: 'almoxarifado2@tecfag.com.br' }
+        ];
+
+        function getToken() { return localStorage.getItem('tecfag_session_token') || ''; }
+        function escapeHtml(s) {
+            return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        function formatMoney(v) {
+            return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+        function formatDt(iso) {
+            if (!iso) return '-';
+            try { return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+            catch (e) { return iso; }
+        }
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.style.display = 'block';
+            clearTimeout(window.__crdToast);
+            window.__crdToast = setTimeout(() => { t.style.display = 'none'; }, 4400);
+        }
+
+        function toggleOptMenu(e) {
+            e.stopPropagation();
+            document.getElementById('opt-menu').classList.toggle('open');
+        }
+        window.addEventListener('click', () => {
+            const m = document.getElementById('opt-menu');
+            if (m) m.classList.remove('open');
+            const ac = document.getElementById('crd-ac-list');
+            if (ac) ac.classList.remove('open');
+        });
+
+        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+        function openHowItWorksModal() { document.getElementById('modal-how').classList.add('open'); }
+
+        async function apiFetch(url, opts = {}) {
+            const headers = Object.assign({}, opts.headers || {});
+            if (!(opts.body instanceof FormData) && !headers['Content-Type']) {
+                headers['Content-Type'] = 'application/json';
+            }
+            const tok = getToken();
+            if (tok) headers['Authorization'] = 'Bearer ' + tok;
+            const res = await fetch(url, Object.assign({}, opts, { headers }));
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('Erro HTTP ' + res.status));
+            return data;
+        }
+
+        async function doDirectLogin() {
+            const username = document.getElementById('login-user').value.trim();
+            const password = document.getElementById('login-pass').value;
+            if (!username || !password) return;
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.token) throw new Error(data.error || 'Login inválido');
+                localStorage.setItem('tecfag_session_token', data.token);
+                await loadBootstrap();
+            } catch (err) {
+                document.getElementById('auth-gate-msg').innerHTML = `<span style="color:#fca5a5;">${escapeHtml(err.message)}</span>`;
+            }
+        }
+
+        // Compressão automática no navegador (<canvas> -> ~110 KB) para economizar 95% de disco do Render!
+        async function compressImageIfImage(file) {
+            if (!file || !file.type || !file.type.startsWith('image/')) return file;
+            return new Promise((resolve) => {
+                const img = new Image();
+                const url = URL.createObjectURL(file);
+                img.onload = () => {
+                    URL.revokeObjectURL(url);
+                    const maxDim = 1350;
+                    let w = img.width, h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        const r = Math.min(maxDim / w, maxDim / h);
+                        w = Math.round(w * r);
+                        h = Math.round(h * r);
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    canvas.toBlob((blob) => {
+                        if (blob && blob.size < file.size) {
+                            resolve(new File([blob], (file.name || 'serasa').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+                        } else {
+                            resolve(file);
+                        }
+                    }, 'image/jpeg', 0.82);
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+                img.src = url;
+            });
+        }
+
+        async function loadBootstrap() {
+            if (!getToken()) {
+                document.getElementById('auth-gate').style.display = 'block';
+                document.getElementById('app-content').style.display = 'none';
+                return;
+            }
+            try {
+                const data = await apiFetch('/api/credit-approval-test/bootstrap');
+                STATE.user = data.user;
+                STATE.sellers = data.sellers || [];
+                STATE.quickTypes = data.quickTypes || [];
+                STATE.guestUsers = data.guestUsers || [];
+                STATE.creditRequests = data.creditRequests || [];
+                STATE.quickRequests = data.quickRequests || [];
+
+                document.getElementById('auth-gate').style.display = 'none';
+                document.getElementById('app-content').style.display = 'block';
+
+                populateSelects();
+                renderAll();
+            } catch (err) {
+                document.getElementById('app-content').style.display = 'none';
+                document.getElementById('auth-gate').style.display = 'block';
+                document.getElementById('auth-gate-msg').innerHTML = `<span style="color:#fca5a5;">${escapeHtml(err.message)}</span>`;
+            }
+        }
+
+        function populateSelects() {
+            const opts = STATE.sellers.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+            ['crd-seller', 'qk-requester'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el && !el.innerHTML) el.innerHTML = opts;
+            });
+
+            const qBox = document.getElementById('quick-type-pills');
+            if (qBox) {
+                qBox.innerHTML = STATE.quickTypes.map((q) => `
+                    <button type="button" class="quick-pill ${STATE.selectedQuickType === q.code ? 'active' : ''}" onclick="selectQuickType('${q.code}')">
+                        <div style="font-size:0.8rem; font-weight:800;">${escapeHtml(q.label)}</div>
+                        <div style="font-size:0.69rem; opacity:0.82; margin-top:2px;">→ ${escapeHtml(q.sector)}</div>
+                    </button>
+                `).join('');
+                const curQ = STATE.quickTypes.find((x) => x.code === STATE.selectedQuickType);
+                if (curQ) document.getElementById('qk-details').placeholder = curQ.placeholder;
+            }
+        }
+
+        function selectQuickType(code) {
+            STATE.selectedQuickType = code;
+            populateSelects();
+        }
+
+        function switchTab(tab) {
+            STATE.activeTab = tab;
+            ['DIRECTOR', 'BOARD', 'QUICK'].forEach((t) => {
+                document.getElementById('view-' + t).style.display = (t === tab) ? 'block' : 'none';
+                document.getElementById('tab-btn-' + t).classList.toggle('active', t === tab);
+            });
+        }
+
+        function setSimRole(role) {
+            STATE.simRole = role;
+            document.querySelectorAll('.role-sim-pill').forEach((b) => {
+                b.classList.toggle('active', b.getAttribute('data-role') === role);
+            });
+            if (role === 'DIRECTOR') switchTab('DIRECTOR');
+            else switchTab('BOARD');
+            showToast(`👁️ Simulando visão de: ${role === 'DIRECTOR' ? 'Gilson (Diretoria)' : (role === 'FINANCE' ? 'Financeiro (Rodolfo / Fernanda)' : 'Vendedora (Comercial)')}`);
+        }
+
+        function renderExposureBoxHtml(exp) {
+            if (!exp || !exp.hasOpenExposure) {
+                return `
+                    <div class="mrp-radar-box mrp-radar-clean" style="margin-top:8px;">
+                        ✓ <strong>Radar MRP Limpo:</strong> Nenhum card aberto de Importação, Projeto ou Peças encontrado para este cliente no MRP.
+                    </div>
+                `;
+            }
+            const lines = [];
+            (exp.projects || []).forEach((p) => lines.push(`🚢 <strong>Projeto ${escapeHtml(p.code)}:</strong> ${escapeHtml(p.machine_or_title)} — <em>${escapeHtml(p.stage_label)}</em>`));
+            (exp.imports || []).forEach((i) => lines.push(`📦 <strong>Importação ${escapeHtml(i.po_number)}:</strong> ${escapeHtml(i.status_label)}`));
+            (exp.parts || []).forEach((pr) => lines.push(`⚙️ <strong>Peças ${escapeHtml(pr.code)}:</strong> ${escapeHtml(pr.machine)} — <em>${escapeHtml(pr.stage_label)}</em>`));
+            (exp.checklists || []).forEach((ck) => lines.push(`📋 <strong>Liberação Pedido ${escapeHtml(ck.code)}:</strong> ${escapeHtml(ck.machine)} — <em>${escapeHtml(ck.stage_label)}</em>`));
+
+            return `
+                <div class="mrp-radar-box mrp-radar-alert" style="margin-top:8px;">
+                    <div style="font-weight:800; color:#fbbf24; margin-bottom:4px;">
+                        🚨 ATENÇÃO — EXPOSIÇÃO EM ABERTO NO MRP (${exp.totalOpenCards} card${exp.totalOpenCards > 1 ? 's' : ''} ativo${exp.totalOpenCards > 1 ? 's' : ''} deste cliente!):
+                    </div>
+                    ${lines.map((l) => `<div style="margin-top:2px;">• ${l}</div>`).join('')}
+                </div>
+            `;
+        }
+
+        let _acTimer = null;
+        let _acItems = [];
+        function onClientInput(val) {
+            clearTimeout(_acTimer);
+            const box = document.getElementById('crd-ac-list');
+            if (!val || val.trim().length < 2) {
+                box.classList.remove('open');
+                document.getElementById('live-mrp-radar').style.display = 'none';
+                return;
+            }
+            _acTimer = setTimeout(async () => {
+                try {
+                    const data = await apiFetch('/api/credit-approval-test/clients-search?q=' + encodeURIComponent(val.trim()));
+                    _acItems = data.items || [];
+                    if (!_acItems.length) {
+                        box.classList.remove('open');
+                        triggerLiveMrpRadar(val.trim(), '');
+                        return;
+                    }
+                    box.innerHTML = _acItems.map((it, idx) => `
+                        <div class="ac-item" onclick="pickClient(${idx})">
+                            <div style="font-size:0.78rem; font-weight:700; color:#fff;">${escapeHtml(it.client_name)}</div>
+                            <div style="font-size:0.7rem; color:#94a3b8; display:flex; justify-content:space-between; margin-top:2px;">
+                                <span style="color:#7dd3fc; font-family:monospace;">${escapeHtml(it.cnpj || 'S/ CNPJ')}</span>
+                                <span>${escapeHtml(it.source_badge)}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                    box.classList.add('open');
+                } catch (e) {}
+            }, 200);
+        }
+
+        async function pickClient(idx) {
+            const c = _acItems[idx];
+            if (!c) return;
+            document.getElementById('crd-client-name').value = c.client_name || '';
+            document.getElementById('crd-client-cnpj').value = c.cnpj || '';
+            document.getElementById('crd-client-city').value = c.city_uf || '';
+            document.getElementById('crd-ac-list').classList.remove('open');
+            await triggerLiveMrpRadar(c.client_name, c.cnpj);
+        }
+
+        async function triggerLiveMrpRadar(clientName, cnpj) {
+            const radar = document.getElementById('live-mrp-radar');
+            try {
+                const exp = await apiFetch(`/api/credit-approval-test/mrp-exposure?client_name=${encodeURIComponent(clientName || '')}&cnpj=${encodeURIComponent(cnpj || '')}`);
+                radar.style.display = 'block';
+                radar.innerHTML = renderExposureBoxHtml(exp);
+            } catch (e) {}
+        }
+
+        async function submitNewCreditRequest() {
+            const client_name = document.getElementById('crd-client-name').value.trim();
+            const total_value = parseFloat(document.getElementById('crd-value').value || '0');
+            if (!client_name) return showToast('Informe o Cliente / Empresa.');
+            if (!total_value || total_value <= 0) return showToast('Informe o Valor Total (R$).');
+            try {
+                await apiFetch('/api/credit-approval-test/requests', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        client_name,
+                        client_cnpj: document.getElementById('crd-client-cnpj').value,
+                        client_city_uf: document.getElementById('crd-client-city').value,
+                        seller_name: document.getElementById('crd-seller').value,
+                        equipment_summary: document.getElementById('crd-equip').value || 'Equipamento Tecfag',
+                        total_value,
+                        requested_downpayment_pct: document.getElementById('crd-down-pct').value,
+                        requested_installments: document.getElementById('crd-inst').value,
+                        is_urgent_closing: document.getElementById('crd-urgent').checked
+                    })
+                });
+                ['crd-client-name', 'crd-client-cnpj', 'crd-equip', 'crd-value'].forEach((id) => { document.getElementById(id).value = ''; });
+                document.getElementById('crd-urgent').checked = false;
+                document.getElementById('live-mrp-radar').style.display = 'none';
+                await loadBootstrap();
+                showToast('💳 Solicitação criada na Etapa 1 (Triagem Financeiro) já com Radar do MRP!');
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        function renderAll() {
+            const stage1 = STATE.creditRequests.filter((c) => Number(c.stage) === 1);
+            const stage2 = STATE.creditRequests.filter((c) => Number(c.stage) === 2);
+            const stage3 = STATE.creditRequests.filter((c) => Number(c.stage) === 3);
+            const openQuick = STATE.quickRequests.filter((q) => q.status === 'OPEN');
+
+            document.getElementById('cnt-director').textContent = stage2.length;
+            document.getElementById('cnt-board').textContent = stage1.length + stage2.length;
+            document.getElementById('cnt-quick').textContent = openQuick.length;
+            document.getElementById('col-cnt-1').textContent = stage1.length;
+            document.getElementById('col-cnt-2').textContent = stage2.length;
+            document.getElementById('col-cnt-3').textContent = stage3.length;
+
+            renderDirectorView(stage2, stage1);
+            renderKanbanCol('col-body-1', stage1);
+            renderKanbanCol('col-body-2', stage2);
+            renderKanbanCol('col-body-3', stage3);
+            renderQuickTable();
+        }
+
+        function renderDirectorView(stage2, stage1) {
+            const box = document.getElementById('director-cards-list');
+            const urgentStage1 = stage1.filter((c) => Number(c.is_urgent_closing) === 1);
+            const list = [...stage2, ...urgentStage1];
+
+            if (!list.length) {
+                box.innerHTML = `
+                    <div style="text-align:center; padding:42px 20px; background:var(--surface); border:1px dashed var(--border-strong); border-radius:12px; color:var(--muted);">
+                        ✅ Nenhum crédito pendente na sua alçada agora. Clique em <strong>"Avaliações de Crédito (3 Etapas)"</strong> para simular um novo pedido ou ver o histórico decidido.
+                    </div>
+                `;
+                return;
+            }
+
+            box.innerHTML = list.map((c) => `
+                <div class="exec-card">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                        <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
+                            <span style="font-size:0.73rem; font-weight:800; color:#38bdf8;">${escapeHtml(c.request_code)}</span>
+                            ${c.is_urgent_closing ? `<span style="background:rgba(239,68,68,0.2); border:1px solid #ef4444; color:#fecaca; font-size:0.69rem; font-weight:800; padding:2px 8px; border-radius:999px;">🔥 CLIENTE FECHANDO AGORA</span>` : ''}
+                            <strong style="font-size:1.02rem; color:#fff;">${escapeHtml(c.client_name)}</strong>
+                            <span style="font-size:0.76rem; color:var(--muted); font-family:monospace;">${escapeHtml(c.client_cnpj || '')}</span>
+                        </div>
+                        <button type="button" class="btn btn-sm" onclick="openCardDetail(${c.id})">Ver Histórico / Detalhes</button>
+                    </div>
+
+                    ${renderExposureBoxHtml(c.mrp_exposure)}
+
+                    <div class="exec-grid">
+                        <div class="exec-box">
+                            <div style="font-size:0.69rem; color:var(--muted); text-transform:uppercase; font-weight:700;">Pedido da Vendedora (${escapeHtml(c.seller_name)})</div>
+                            <div style="font-size:1.12rem; font-weight:800; color:#fff; margin-top:4px;">${formatMoney(c.total_value)}</div>
+                            <div style="font-size:0.78rem; color:#7dd3fc; font-weight:600; margin-top:3px;">${escapeHtml(c.requested_terms_desc)}</div>
+                            <div style="font-size:0.74rem; color:#cbd5e1; margin-top:4px;">📦 ${escapeHtml(c.equipment_summary)}</div>
+                        </div>
+
+                        <div class="exec-box">
+                            <div style="font-size:0.69rem; color:var(--muted); text-transform:uppercase; font-weight:700;">Parecer Financeiro &amp; Serasa</div>
+                            <div style="font-size:0.8rem; font-weight:700; color:#fde68a; margin-top:4px;">
+                                Serasa: ${escapeHtml(c.fin_serasa_status || 'Aguardando triagem')} ${c.fin_analyst_name ? '• ' + escapeHtml(c.fin_analyst_name) : ''}
+                            </div>
+                            ${c.fin_erp_history_status ? `<div style="font-size:0.73rem; color:#a7f3d0; margin-top:3px;">${escapeHtml(c.fin_erp_history_status)}</div>` : ''}
+                            <div style="font-size:0.75rem; color:#cbd5e1; margin-top:4px;">${escapeHtml(c.fin_opinion_notes || c.commercial_notes || 'Chave-mestra disponível p/ decisão direta.')}</div>
+                            ${c.serasa_attachment_file ? `<a href="/api/credit-approval-test/attachments/${encodeURIComponent(c.serasa_attachment_file)}?token=${encodeURIComponent(getToken())}" target="_blank" style="display:inline-block; margin-top:5px; font-size:0.73rem; color:#38bdf8;">📎 Abrir Anexo Serasa (${escapeHtml(c.serasa_attachment_name)}) ↗</a>` : ''}
+                        </div>
+
+                        <div class="exec-box" style="display:flex; flex-direction:column; justify-content:space-between; gap:8px;">
+                            <div style="font-size:0.69rem; color:var(--muted); text-transform:uppercase; font-weight:700;">Sua Decisão em 1 Clique (Cria Trava p/ Fernanda)</div>
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <button type="button" class="btn btn-green" style="flex:1; justify-content:center;" onclick="execDecision(${c.id}, 'APPROVED_DIRECTOR')">
+                                    ✅ Aprovar Pedido
+                                </button>
+                                <button type="button" class="btn btn-red" onclick="execDecision(${c.id}, 'REJECTED_CREDIT')">
+                                    ❌ Só à Vista
+                                </button>
+                            </div>
+                            <div style="display:flex; gap:5px; align-items:center;">
+                                <input type="number" id="cond-down-${c.id}" class="input" style="width:76px; padding:6px 8px; font-size:0.76rem;" value="${Math.max(30, Number(c.requested_downpayment_pct) || 30)}" title="% Entrada Mínima">
+                                <span style="font-size:0.73rem; color:var(--muted);">% ent +</span>
+                                <input type="number" id="cond-inst-${c.id}" class="input" style="width:64px; padding:6px 8px; font-size:0.76rem;" value="${Math.min(4, Number(c.requested_installments) || 4)}" title="Máx. Parcelas">
+                                <span style="font-size:0.73rem; color:var(--muted);">x</span>
+                                <button type="button" class="btn btn-amber btn-sm" style="flex:1; justify-content:center;" onclick="execConditionDecision(${c.id})">
+                                    ⚠️ Aprovar c/ Condição
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderKanbanCol(containerId, items) {
+            const el = document.getElementById(containerId);
+            if (!items.length) {
+                el.innerHTML = `<div style="text-align:center; padding:26px 10px; font-size:0.76rem; color:var(--subtle);">Nenhum card nesta etapa.</div>`;
+                return;
+            }
+            el.innerHTML = items.map((c) => {
+                const hasMrp = c.mrp_exposure && c.mrp_exposure.hasOpenExposure;
+                let decBadge = '';
+                if (c.stage === 3) {
+                    if (c.decision_status === 'REJECTED_CREDIT') decBadge = `<div style="margin-top:7px; padding:5px 8px; border-radius:6px; background:rgba(239,68,68,0.15); color:#fecaca; font-size:0.72rem; font-weight:700;">❌ Reprovado a prazo (${escapeHtml(c.approved_by)})</div>`;
+                    else if (c.decision_status === 'APPROVED_WITH_CONDITION') decBadge = `<div style="margin-top:7px; padding:5px 8px; border-radius:6px; background:rgba(245,158,11,0.16); color:#fde68a; font-size:0.72rem; font-weight:700;">⚠️ Trava Gilson: mín. ${c.approved_downpayment_pct}% ent + máx. ${c.approved_installments}x</div>`;
+                    else decBadge = `<div style="margin-top:7px; padding:5px 8px; border-radius:6px; background:rgba(16,185,129,0.14); color:#6ee7b7; font-size:0.72rem; font-weight:700;">✅ Aprovado (${escapeHtml(c.approved_by)})</div>`;
+                }
+                return `
+                    <div class="crd-card ${c.is_urgent_closing ? 'urgent' : (hasMrp ? 'has-mrp' : '')}" onclick="openCardDetail(${c.id})">
+                        <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--muted); margin-bottom:4px;">
+                            <span style="color:#38bdf8; font-weight:700;">${escapeHtml(c.request_code)}</span>
+                            <span>${escapeHtml(c.seller_name)}</span>
+                        </div>
+                        <div style="font-size:0.84rem; font-weight:800; color:#fff;">${escapeHtml(c.client_name)}</div>
+                        <div style="font-size:0.76rem; color:#7dd3fc; font-weight:700; margin-top:3px;">${formatMoney(c.total_value)} • ${escapeHtml(c.requested_terms_desc)}</div>
+                        <div style="font-size:0.73rem; color:var(--muted); margin-top:3px;">${escapeHtml(c.equipment_summary)}</div>
+                        ${hasMrp ? `<div style="margin-top:6px; padding:4px 8px; border-radius:5px; background:rgba(245,158,11,0.16); color:#fcd34d; font-size:0.7rem; font-weight:700;">🚢 ${c.mrp_exposure.totalOpenCards} card(s) aberto(s) no MRP!</div>` : ''}
+                        ${decBadge}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function execDecision(id, decision) {
+            try {
+                await apiFetch(`/api/credit-approval-test/requests/${id}/director-decision`, {
+                    method: 'POST',
+                    body: JSON.stringify({ decision })
+                });
+                await loadBootstrap();
+                showToast(decision === 'APPROVED_DIRECTOR' ? '✅ Crédito aprovado! Selo vinculado para o Faturamento.' : '❌ Crédito a prazo reprovado (liberado apenas à vista/cartão).');
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        async function execConditionDecision(id) {
+            const down = parseFloat(document.getElementById('cond-down-' + id).value || '30');
+            const inst = parseInt(document.getElementById('cond-inst-' + id).value || '4', 10);
+            const txt = `Aprovado somente com entrada mínima de ${down}% + saldo em no máximo ${inst}x boleto.`;
+            try {
+                await apiFetch(`/api/credit-approval-test/requests/${id}/director-decision`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        decision: 'APPROVED_WITH_CONDITION',
+                        approved_downpayment_pct: down,
+                        approved_installments: inst,
+                        approved_condition_text: txt
+                    })
+                });
+                await loadBootstrap();
+                showToast(`⚠️ Aprovado com trava ativa (${down}% entrada + máx. ${inst}x) para a Fernanda conferir!`);
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        function openCardDetail(id) {
+            const c = STATE.creditRequests.find((x) => x.id === id);
+            if (!c) return;
+            STATE.activeCardId = id;
+            STATE.pendingSerasaBlob = null;
+            STATE.pendingSerasaName = '';
+
+            document.getElementById('md-code').textContent = `${c.request_code} • Vendedora: ${c.seller_name} • ${formatMoney(c.total_value)}`;
+            document.getElementById('md-client').textContent = `${c.client_name} (${c.client_cnpj || 'S/ CNPJ'})`;
+            document.getElementById('md-btn-del').onclick = () => deleteCreditCard(c.id);
+
+            let actionHtml = '';
+            if (Number(c.stage) === 1) {
+                actionHtml = `
+                    <div style="margin-top:12px; padding:14px; background:rgba(14,165,233,0.08); border:1px solid rgba(56,189,248,0.32); border-radius:10px;">
+                        <div style="font-size:0.81rem; font-weight:800; color:#fff; margin-bottom:10px;">💰 Etapa 1 — Triagem do Financeiro (Rodolfo / Fernanda / Jeisa)</div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+                            <div class="field">
+                                <label>Analista Financeiro</label>
+                                <input type="text" id="ft-analyst" class="input" value="Rodolfo Benedett">
+                            </div>
+                            <div class="field">
+                                <label>Situação Serasa / Boa Vista</label>
+                                <select id="ft-serasa" class="input">
+                                    <option value="LIMPO">🟢 Limpo / Sem apontamentos</option>
+                                    <option value="PRIMEIRA_COMPRA">🔵 1ª Compra na Tecfag (CNPJ limpo)</option>
+                                    <option value="APONTAMENTO_LEVE">🟡 Apontamento leve / baixo valor</option>
+                                    <option value="RESTRICAO_RELEVANTE">🔴 Restrição relevante / Protesto</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field" style="margin-bottom:10px;">
+                            <label>Histórico no NextOne &amp; Parecer Resumido p/ Gilson</label>
+                            <input type="text" id="ft-notes" class="input" placeholder="Ex: Cliente já pagou 2 pedidos em dia; sugerimos aprovar ou pedir 30% de entrada...">
+                        </div>
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                            <label class="btn btn-sm" style="cursor:pointer;">
+                                📎 Anexar Serasa / Print (Comprime auto p/ ~110KB)
+                                <input type="file" accept="image/*,.pdf" style="display:none;" onchange="handleSerasaFile(this)">
+                            </label>
+                            <span id="ft-file-lbl" style="font-size:0.73rem; color:#6ee7b7;"></span>
+                            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                <button type="button" class="btn btn-green" onclick="submitFinanceTriage(${c.id}, 'APPROVE_FINANCE')">✅ Aprovar na Alçada Financeiro</button>
+                                <button type="button" class="btn btn-amber" onclick="submitFinanceTriage(${c.id}, 'ESCALATE_DIRECTOR')">👑 Subir p/ Alçada do Gilson →</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (Number(c.stage) === 2) {
+                actionHtml = `
+                    <div style="margin-top:12px; padding:14px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.4); border-radius:10px;">
+                        <div style="font-size:0.81rem; font-weight:800; color:#fde68a; margin-bottom:8px;">👑 Etapa 2 — Aguardando Decisão do Gilson</div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-green" onclick="execDecision(${c.id}, 'APPROVED_DIRECTOR'); closeModal('modal-detail');">✅ Aprovar como Solicitado</button>
+                            <button type="button" class="btn btn-red" onclick="execDecision(${c.id}, 'REJECTED_CREDIT'); closeModal('modal-detail');">❌ Reprovar a Prazo</button>
+                        </div>
+                    </div>
+                `;
+            } else if (Number(c.stage) === 3) {
+                actionHtml = `
+                    <div style="margin-top:12px; padding:14px; background:rgba(16,185,129,0.09); border:1px solid rgba(16,185,129,0.35); border-radius:10px;">
+                        <div style="font-size:0.82rem; font-weight:800; color:#6ee7b7; margin-bottom:4px;">
+                            🛡️ Trava Automática Gravada p/ Conferência da Fernanda (Etapa 3 do Checklist de Pedidos)
+                        </div>
+                        <div style="font-size:0.78rem; color:#fff; margin-bottom:10px;">
+                            <strong>Regra Aprovada por ${escapeHtml(c.approved_by)} (válida até ${escapeHtml(c.valid_until)}):</strong> ${escapeHtml(c.approved_condition_text)}
+                        </div>
+                        <div style="padding:10px 12px; background:#090f1c; border:1px solid var(--border-strong); border-radius:8px;">
+                            <div style="font-size:0.73rem; font-weight:700; color:#7dd3fc; margin-bottom:7px;">
+                                🧪 Simular o que acontece quando o Pedido do Next sobe para a Fernanda faturar:
+                            </div>
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <span style="font-size:0.75rem;">Pedido no Next entrou com:</span>
+                                <input type="number" id="sim-erp-down" class="input" style="width:75px; padding:5px 8px;" value="15" oninput="runFernandaLockSim(${c.approved_downpayment_pct}, ${c.approved_installments})">
+                                <span style="font-size:0.75rem;">% entrada +</span>
+                                <input type="number" id="sim-erp-inst" class="input" style="width:68px; padding:5px 8px;" value="6" oninput="runFernandaLockSim(${c.approved_downpayment_pct}, ${c.approved_installments})">
+                                <span style="font-size:0.75rem;">x parcelas</span>
+                            </div>
+                            <div id="sim-fernanda-result" style="margin-top:9px;"></div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const tlHtml = (c.timeline || []).map((t) => `
+                <div style="border-left:2px solid #38bdf8; padding-left:10px; margin-bottom:7px; font-size:0.75rem;">
+                    <div style="color:var(--muted); font-size:0.69rem;">${formatDt(t.at)} • ${escapeHtml(t.by)}</div>
+                    <div style="color:#e2e8f0;">${escapeHtml(t.text)}</div>
+                </div>
+            `).join('');
+
+            document.getElementById('md-body').innerHTML = `
+                <div style="font-size:0.8rem; color:#e2e8f0; margin-bottom:6px;">
+                    <strong>Condição Solicitada:</strong> ${escapeHtml(c.requested_terms_desc)} &nbsp;|&nbsp; <strong>Itens:</strong> ${escapeHtml(c.equipment_summary)}
+                </div>
+                ${renderExposureBoxHtml(c.mrp_exposure)}
+                ${actionHtml}
+                <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+                    <div style="font-size:0.72rem; font-weight:800; color:var(--muted); text-transform:uppercase; margin-bottom:8px;">Linha do Tempo Auditável</div>
+                    ${tlHtml}
+                </div>
+            `;
+
+            document.getElementById('modal-detail').classList.add('open');
+            if (Number(c.stage) === 3) {
+                runFernandaLockSim(c.approved_downpayment_pct, c.approved_installments);
+            }
+        }
+
+        function runFernandaLockSim(minDown, maxInst) {
+            const box = document.getElementById('sim-fernanda-result');
+            if (!box) return;
+            const erpDown = parseFloat(document.getElementById('sim-erp-down').value || '0');
+            const erpInst = parseInt(document.getElementById('sim-erp-inst').value || '1', 10);
+            if (erpDown < minDown || erpInst > maxInst) {
+                box.innerHTML = `<div style="padding:8px 10px; border-radius:7px; background:rgba(239,68,68,0.18); border:1px solid #ef4444; color:#fecaca; font-size:0.76rem; font-weight:700;">🚨 BLOQUEIO AUTOMÁTICO NA TELA DA FERNANDA: Alçada aprovou mínimo de ${minDown}% entrada e máx. ${maxInst}x, mas o pedido do Next veio com ${erpDown}% entrada e ${erpInst}x!</div>`;
+            } else {
+                box.innerHTML = `<div style="padding:8px 10px; border-radius:7px; background:rgba(16,185,129,0.16); border:1px solid #10b981; color:#a7f3d0; font-size:0.76rem; font-weight:700;">✅ COMPATÍVEL COM A ALÇADA DO GILSON: Selo verde liberado automaticamente para emissão da NF!</div>`;
+            }
+        }
+
+        async function handleSerasaFile(inp) {
+            if (!inp.files || !inp.files[0]) return;
+            const raw = inp.files[0];
+            const comp = await compressImageIfImage(raw);
+            STATE.pendingSerasaBlob = comp;
+            STATE.pendingSerasaName = comp.name;
+            const lbl = document.getElementById('ft-file-lbl');
+            if (lbl) lbl.textContent = `✓ Pronto: ${comp.name} (${Math.max(1, Math.round(comp.size / 1024))} KB)`;
+        }
+
+        async function submitFinanceTriage(id, action) {
+            try {
+                const fd = new FormData();
+                fd.append('action', action);
+                fd.append('fin_analyst_name', document.getElementById('ft-analyst').value);
+                fd.append('fin_serasa_status', document.getElementById('ft-serasa').value);
+                fd.append('fin_opinion_notes', document.getElementById('ft-notes').value);
+                if (STATE.pendingSerasaBlob) {
+                    fd.append('serasa_file', STATE.pendingSerasaBlob, STATE.pendingSerasaName);
+                }
+                await apiFetch(`/api/credit-approval-test/requests/${id}/finance-triage`, {
+                    method: 'POST',
+                    body: fd
+                });
+                closeModal('modal-detail');
+                await loadBootstrap();
+                showToast(action === 'APPROVE_FINANCE' ? '✅ Aprovado direto na alçada do Financeiro!' : '👑 Enviado para Minha Alçada (Gilson)!');
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        async function deleteCreditCard(id) {
+            if (!confirm('Remover este card de teste?')) return;
+            await apiFetch(`/api/credit-approval-test/requests/${id}`, { method: 'DELETE' });
+            closeModal('modal-detail');
+            await loadBootstrap();
+            showToast('Card de teste removido.');
+        }
+
+        // BALCÃO RÁPIDO INTERNO (4 BOTÕES)
+        async function submitQuickRequest() {
+            const client_or_item = document.getElementById('qk-client').value.trim();
+            const request_details = document.getElementById('qk-details').value.trim();
+            if (!client_or_item || !request_details) return showToast('Preencha o Cliente/Item e o detalhe do pedido.');
+            try {
+                await apiFetch('/api/credit-approval-test/quick-requests', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        quick_type: STATE.selectedQuickType,
+                        client_or_item,
+                        requester_name: document.getElementById('qk-requester').value,
+                        request_details
+                    })
+                });
+                document.getElementById('qk-client').value = '';
+                document.getElementById('qk-details').value = '';
+                await loadBootstrap();
+                showToast('⚡ Solicitação enviada! Assim que o setor responder, ela já encerra sem travar.');
+            } catch (err) {
+                showToast(err.message);
+            }
+        }
+
+        function renderQuickTable() {
+            const tb = document.getElementById('quick-tbody');
+            if (!STATE.quickRequests.length) {
+                tb.innerHTML = `<tr><td colspan="5" style="padding:24px; text-align:center; color:var(--muted);">Nenhuma solicitação rápida registrada.</td></tr>`;
+                return;
+            }
+            tb.innerHTML = STATE.quickRequests.map((q) => {
+                const qDef = STATE.quickTypes.find((x) => x.code === q.quick_type) || { label: q.quick_type };
+                const isDone = q.status === 'DONE';
+                return `
+                    <tr style="border-top:1px solid var(--border);">
+                        <td style="padding:11px 14px;">
+                            <div style="font-weight:800; color:#fff;">${escapeHtml(qDef.label)}</div>
+                            <div style="font-size:0.7rem; color:#38bdf8;">${escapeHtml(q.req_code)} • ${formatDt(q.created_at)}</div>
+                        </td>
+                        <td style="padding:11px 14px; font-weight:700; color:#f1f5f9;">${escapeHtml(q.client_or_item)}</td>
+                        <td style="padding:11px 14px; font-size:0.75rem;">
+                            <div>${escapeHtml(q.requester_name)}</div>
+                            <div style="color:#7dd3fc;">→ ${escapeHtml(q.target_sector_label)}</div>
+                        </td>
+                        <td style="padding:11px 14px; font-size:0.76rem; color:#cbd5e1;">
+                            <div>${escapeHtml(q.request_details)}</div>
+                            ${isDone ? `<div style="margin-top:5px; padding:5px 8px; border-radius:6px; background:rgba(16,185,129,0.14); color:#a7f3d0; font-weight:600;">✓ Resposta (${escapeHtml(q.responder_name)}): ${escapeHtml(q.response_solution)}</div>` : ''}
+                        </td>
+                        <td style="padding:11px 14px; text-align:right; white-space:nowrap;">
+                            ${isDone
+                                ? `<span style="color:#6ee7b7; font-weight:700; font-size:0.74rem;">✅ Concluído</span>`
+                                : `<button type="button" class="btn btn-sm btn-green" onclick="resolveQuickItem(${q.id})">✓ Responder &amp; Concluir</button>`
+                            }
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function resolveQuickItem(id) {
+            const ans = prompt('Informe a resposta objetiva (ex: valor do frete, link gerado, código coleta ou SKU cadastrado):');
+            if (!ans || !ans.trim()) return;
+            await apiFetch(`/api/credit-approval-test/quick-requests/${id}/resolve`, {
+                method: 'POST',
+                body: JSON.stringify({ response_solution: ans.trim(), responder_name: 'Setor (Teste)' })
+            });
+            await loadBootstrap();
+            showToast('✅ Solicitação respondida e encerrada automaticamente!');
+        }
+
+        function openGuestsModal() {
+            const box = document.getElementById('guests-checkboxes');
+            const cur = new Set(STATE.guestUsers.map((u) => u.toLowerCase()));
+            box.innerHTML = SUGGESTED_GUESTS.map((g) => `
+                <label style="display:flex; align-items:center; gap:9px; padding:9px 10px; border:1px solid var(--border); border-radius:8px; margin-bottom:7px; cursor:pointer; font-size:0.8rem;">
+                    <input type="checkbox" class="guest-chk" value="${escapeHtml(g.username)}" ${cur.has(g.username.toLowerCase()) ? 'checked' : ''}>
+                    <span>${escapeHtml(g.label)} <span style="color:var(--muted); font-size:0.72rem;">(${escapeHtml(g.username)})</span></span>
+                </label>
+            `).join('');
+            document.getElementById('modal-guests').classList.add('open');
+        }
+
+        async function saveGuestAccess() {
+            const list = [...document.querySelectorAll('.guest-chk:checked')].map((c) => c.value);
+            await apiFetch('/api/credit-approval-test/pilot-access', {
+                method: 'PUT',
+                body: JSON.stringify({ guestUsers: list })
+            });
+            closeModal('modal-guests');
+            await loadBootstrap();
+            showToast(list.length ? `🔐 Acesso liberado para ${list.length} convidado(s).` : '🔒 Módulo mantido 100% exclusivo para o seu login (Gilson).');
+        }
+
+        async function resetDemoData(mode) {
+            await apiFetch('/api/credit-approval-test/reset-demo', {
+                method: 'POST',
+                body: JSON.stringify({ mode })
+            });
+            await loadBootstrap();
+            showToast(mode === 'CLEAR_ALL' ? '🧹 Exemplos limpos.' : '🔄 Exemplos de teste restaurados.');
+        }
+
+        loadBootstrap();
+    </script>
+    <script src="/melhorias-equipe/widget.js" defer></script>
+</body>
+</html>

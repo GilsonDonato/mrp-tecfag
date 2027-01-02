@@ -200,7 +200,8 @@ module.exports = function registerTeamFeedbackModule({
         MOTORISTA: 'App do Motorista (Frota)',
         AGENDA: 'Minha Agenda & Marcos MRP',
         CHECKLIST: 'Checklist Técnico & Pedidos',
-        RECEPCAO: 'Central da Recepção / Sou Sua Voz'
+        RECEPCAO: 'Central da Recepção / Sou Sua Voz',
+        CREDITO: 'Aprovação de Crédito & Balcão Interno'
     };
 
     const VALID_CATEGORIES = new Set(['BUROCRACIA', 'ERRO', 'IDEIA']);

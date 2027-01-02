@@ -25,10 +25,13 @@
             return { key: 'AGENDA', label: 'Minha Agenda & Marcos MRP', slot: 'header.topbar .top-actions' };
         }
         if (p.startsWith('/checklist-pedidos')) {
-            return { key: 'CHECKLIST', label: 'Checklist Técnico & Pedidos', slot: '.topbar .top-actions' };
+            return { key: 'CHECKLIST', label: 'Checklist Técnico & Pedidos', slot: '.topbar .top-actions', isTestModule: true };
         }
         if (p.startsWith('/sou-sua-voz') || p.startsWith('/eu-sou-sua-voz')) {
-            return { key: 'RECEPCAO', label: 'Central da Recepção / Sou Sua Voz', slot: '.topbar .top-actions', beforeSel: '#btn-topbar-excel' };
+            return { key: 'RECEPCAO', label: 'Central da Recepção / Sou Sua Voz', slot: '.topbar .top-actions', beforeSel: '#btn-topbar-excel', isTestModule: true };
+        }
+        if (p.startsWith('/credito-alcada') || p.startsWith('/aprovacao-credito')) {
+            return { key: 'CREDITO', label: 'Aprovação de Crédito & Balcão Interno', slot: '.topbar .top-actions', isTestModule: true };
         }
         return { key: 'MRP_PRINCIPAL', label: 'MRP Principal (Projetos & Estoque)', slot: '.header-actions', beforeSel: '#btn-header-parts-module' };
     }
@@ -175,9 +178,37 @@
         st.id = 'tfv-styles';
         st.textContent = `
             @media print {
-                #tfv-trigger-btn, #tfv-floating-wrap, #tfv-modal-backdrop, #tfv-img-zoom-backdrop {
+                #tfv-trigger-btn, #tfv-floating-wrap, #tfv-modal-backdrop, #tfv-img-zoom-backdrop, #tfv-test-homolog-ribbon {
                     display: none !important;
                 }
+            }
+            #tfv-test-homolog-ribbon {
+                display: none;
+                width: 100%;
+                background: linear-gradient(90deg, rgba(245, 158, 11, 0.19) 0%, rgba(217, 119, 6, 0.10) 55%, rgba(245, 158, 11, 0.16) 100%);
+                border-bottom: 1.5px dashed rgba(251, 191, 36, 0.62);
+                padding: 7px 24px;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                flex-wrap: wrap;
+                font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+                z-index: 95;
+            }
+            .tfv-test-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                background: #f59e0b;
+                color: #0f172a;
+                font-size: 0.7rem;
+                font-weight: 900;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                padding: 3px 10px;
+                border-radius: 999px;
+                box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+                flex-shrink: 0;
             }
             .tfv-trigger-btn {
                 appearance: none;
@@ -1242,6 +1273,33 @@
         if (bd) bd.classList.remove('open');
     }
 
+    function mountTestHomologationRibbon(ready) {
+        if (!MOD.isTestModule) return;
+        let rib = document.getElementById('tfv-test-homolog-ribbon');
+        if (!rib) {
+            rib = document.createElement('div');
+            rib.id = 'tfv-test-homolog-ribbon';
+            rib.innerHTML = `
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span class="tfv-test-pill">🚧 MÓDULO EM TESTE</span>
+                    <span style="font-size:0.76rem; font-weight:600; color:#fef3c7;">
+                        Ambiente de Homologação Isolado — Testes realizados aqui <strong>não alteram</strong> dados oficiais de produção do ERP / MRP.
+                    </span>
+                </div>
+                <span style="font-size:0.72rem; font-weight:700; color:#fcd34d; white-space:nowrap;">
+                    🔒 Visível apenas p/ Diretoria &amp; convidados de validação
+                </span>
+            `;
+            const topbar = document.querySelector('.topbar, header');
+            if (topbar && topbar.parentNode) {
+                topbar.parentNode.insertBefore(rib, topbar.nextSibling);
+            } else {
+                document.body.insertBefore(rib, document.body.firstChild);
+            }
+        }
+        rib.style.display = ready ? 'flex' : 'none';
+    }
+
     function syncVisibilityAndSession() {
         mountTriggerButton();
         const btn = document.getElementById('tfv-trigger-btn');
@@ -1249,6 +1307,7 @@
 
         const ready = isAuthenticatedAndReady();
         btn.style.display = ready ? 'inline-flex' : 'none';
+        mountTestHomologationRibbon(ready);
 
         if (ready) {
             const sig = JSON.stringify(getAuthHeaders());
