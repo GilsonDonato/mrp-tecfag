@@ -1427,30 +1427,20 @@
                     <div style="font-size: 0.78rem; font-weight: 700; color: #e2e8f0; margin-bottom: 10px;">
                         🪑 Registrar Chegada Presencial no Balcão (Peças, Manutenção ou Retirada de Máquina Nova)
                     </div>
-                    <div class="form-grid-3">
-                        <div class="field ac-wrap" style="margin-bottom: 8px;">
+                    <div style="display: grid; grid-template-columns: 1.4fr 1.15fr 1.15fr 1.1fr auto; gap: 10px; align-items: end;">
+                        <div class="field ac-wrap" style="margin: 0;">
                             <label>Cliente / Empresa* <span style="color:#38bdf8;">(Busca ERP)</span></label>
-                            <input type="text" id="wk-client-name" class="input" autocomplete="off" placeholder="Digite nome ou CNPJ..." oninput="searchClientAutocomplete('wk', this.value)">
+                            <input type="text" id="wk-client-name" class="input" autocomplete="off" placeholder="Digite nome ou CNPJ..." oninput="searchClientAutocomplete('wk', this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitWalkinArrival();}">
                             <div class="ac-dropdown" id="ac-list-wk"></div>
                             <input type="hidden" id="wk-client-cnpj">
                         </div>
-                        <div class="field" style="margin-bottom: 8px;">
+                        <div class="field" style="margin: 0;">
                             <label>Quem veio retirar (Motorista / Portador)</label>
-                            <input type="text" id="wk-visitor-name" class="input" placeholder="Nome da pessoa presente no balcão">
+                            <input type="text" id="wk-visitor-name" class="input" placeholder="Nome da pessoa no balcão" onkeydown="if(event.key==='Enter'){event.preventDefault(); submitWalkinArrival();}">
                         </div>
-                        <div class="field" style="margin-bottom: 8px;">
+                        <div class="field" style="margin: 0;">
                             <label>Motivo da Visita*</label>
                             <select id="wk-purpose" class="input"></select>
-                        </div>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.2fr auto; gap: 10px; align-items: end;">
-                        <div class="field" style="margin: 0;">
-                            <label>Contrato / Pedido / NF</label>
-                            <input type="text" id="wk-contract" class="input" placeholder="Ex: Ped. 0089310">
-                        </div>
-                        <div class="field" style="margin: 0;">
-                            <label>Máquina ou Peça</label>
-                            <input type="text" id="wk-machine" class="input" placeholder="Ex: Seladora / Kit Teflon">
                         </div>
                         <div class="field" style="margin: 0;">
                             <label>Vendedor da Conta (opcional)</label>
@@ -1466,7 +1456,7 @@
                             <tr>
                                 <th>Chegada / Espera</th>
                                 <th>Empresa / Quem está no Balcão</th>
-                                <th>Motivo & Máquina / Contrato</th>
+                                <th>Motivo da Visita</th>
                                 <th>Setor / Vendedor</th>
                                 <th style="text-align: right;">Ações da Recepção</th>
                             </tr>
@@ -4253,9 +4243,7 @@
                         </td>
                         <td>
                             <div style="font-weight:600; color:#e2e8f0;">${escapeHtml(stripLeadingEmoji(purp.label || w.visit_purpose))}</div>
-                            <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">
-                                ${escapeHtml([w.contract_or_order, w.machine_desc].filter(Boolean).join(' • ') || '-')}
-                            </div>
+                            ${[w.contract_or_order, w.machine_desc].filter(Boolean).length ? `<div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">${escapeHtml([w.contract_or_order, w.machine_desc].filter(Boolean).join(' • '))}</div>` : ''}
                             ${hasReason ? `<div style="margin-top:4px; display:inline-block; font-size:0.7rem; padding:2px 8px; border-radius:5px; background:rgba(245,158,11,0.12); color:#fcd34d;">⏱️ ${escapeHtml(w.bottleneck_reason)}</div>` : ''}
                         </td>
                         <td style="font-size:0.75rem;">
@@ -4325,13 +4313,12 @@
                         client_cnpj: document.getElementById('wk-client-cnpj').value,
                         visitor_person_name: document.getElementById('wk-visitor-name').value,
                         visit_purpose: document.getElementById('wk-purpose').value,
-                        contract_or_order: document.getElementById('wk-contract').value,
-                        machine_desc: document.getElementById('wk-machine').value,
                         seller_name: document.getElementById('wk-seller').value
                     })
                 });
-                ['wk-client-name', 'wk-client-cnpj', 'wk-visitor-name', 'wk-contract', 'wk-machine', 'wk-seller'].forEach((id) => {
-                    document.getElementById(id).value = '';
+                ['wk-client-name', 'wk-client-cnpj', 'wk-visitor-name', 'wk-seller'].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = '';
                 });
                 await loadBootstrap();
                 showToast('🪑 Chegada registrada com cronômetro de espera ativo.');
