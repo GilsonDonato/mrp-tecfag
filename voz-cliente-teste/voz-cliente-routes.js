@@ -161,13 +161,22 @@ module.exports = function registerCustomerVoiceTestModule({
         { code: 'DIRECT', label: '💬 Contato Direto / WhatsApp / Proativo', shortBadge: '💬 Direto / WhatsApp', penalty: false }
     ];
 
-    // Fase 1 (Central da Recepção): Opções 100% neutras no monitor da Recepção (sem rótulo punitivo)
+    // Fase 1 (Central da Recepção): Fatos físicos 100% neutros no monitor da Recepção,
+    // permitindo à Diretoria separar cirurgicamente: Atendeu x Justificado x Não Atendeu x Recusou
     const RECEPTION_CALL_OUTCOMES = [
-        { code: 'ANSWERED', label: 'Atendeu no ramal', shortLabel: 'Atendeu no ramal' },
-        { code: 'BUSY_MESSAGE', label: 'Ocupado / Anotei recado', shortLabel: 'Ocupado / Recado' },
-        { code: 'PASSED_TO_SECTOR', label: 'Passei p/ outro setor', shortLabel: 'Passou p/ outro setor' },
-        { code: 'ABSENT_VACATION', label: 'Ausente / Externo / Férias', shortLabel: 'Ausente / Férias' }
+        { code: 'ANSWERED', label: 'Atendeu o cliente', shortLabel: 'Atendeu o cliente', mgmtCategory: 'ATENDEU' },
+        { code: 'IN_ANOTHER_CALL', label: 'Em outra linha (ramal ocupado)', shortLabel: 'Em outra linha', mgmtCategory: 'JUSTIFICADO' },
+        { code: 'RANG_NO_ANSWER', label: 'Chamou no ramal / Não atendeu', shortLabel: 'Chamou / Não atendeu', mgmtCategory: 'NAO_ATENDEU' },
+        { code: 'PASSED_TO_SECTOR', label: 'Pediu p/ passar a outro setor', shortLabel: 'Pediu p/ passar a setor', mgmtCategory: 'RECUSOU' },
+        { code: 'ASKED_TAKE_MESSAGE', label: 'Pediu p/ anotar recado', shortLabel: 'Pediu p/ anotar recado', mgmtCategory: 'RECUSOU' },
+        { code: 'ABSENT_VACATION', label: 'Externo / Férias', shortLabel: 'Externo / Férias', mgmtCategory: 'JUSTIFICADO' }
     ];
+
+    function normalizeCallOutcomeCode(rawCode) {
+        const c = String(rawCode || '').trim();
+        if (c === 'BUSY_MESSAGE') return 'RANG_NO_ANSWER';
+        return RECEPTION_CALL_OUTCOMES.some((o) => o.code === c) ? c : 'ANSWERED';
+    }
 
     const WALKIN_BOTTLENECK_REASONS = [
         'Aguardando confirmação / liberação no Financeiro',
@@ -526,6 +535,29 @@ module.exports = function registerCustomerVoiceTestModule({
                 );
                 await vRun(
                     `INSERT OR REPLACE INTO voice_pilot_settings (setting_key, setting_val, updated_at) VALUES ('reception_demo_walkin_refreshed_v1', '1', ?)`,
+                    [new Date().toISOString()]
+                );
+            }
+
+            const migPabx6 = await vGet(`SELECT setting_val FROM voice_pilot_settings WHERE setting_key = 'migrated_pabx_6_outcomes_v1'`);
+            if (!migPabx6) {
+                await vRun(`UPDATE reception_call_logs SET outcome_code = 'RANG_NO_ANSWER' WHERE outcome_code = 'BUSY_MESSAGE'`);
+                const cRow = await vGet(`SELECT COUNT(*) as cnt FROM reception_call_logs`);
+                if (cRow && cRow.cnt >= 8 && cRow.cnt <= 10) {
+                    const now = new Date();
+                    await vRun(
+                        `INSERT INTO reception_call_logs (client_name, client_cnpj, caller_info, seller_name, topic_code, outcome_code, passed_sector_code, created_at, created_by)
+                         VALUES (?, ?, ?, ?, ?, ?, '', ?, 'Recepção')`,
+                        ['METALÚRGICA VALE DO AÇO LTDA', '24.771.090/0001-11', 'Eng. Carlos • (19) 99210-3344', 'Victor Goes', 'PECA_REPOSICAO', 'ASKED_TAKE_MESSAGE', addMinutesIso(now, -55)]
+                    );
+                    await vRun(
+                        `INSERT INTO reception_call_logs (client_name, client_cnpj, caller_info, seller_name, topic_code, outcome_code, passed_sector_code, created_at, created_by)
+                         VALUES (?, ?, ?, ?, ?, ?, '', ?, 'Recepção')`,
+                        ['COOPERATIVA AGRO INDUSTRIAL SUL', '11.409.882/0001-55', 'Fernanda (Compras)', 'Beatriz Ribeiro', 'CONTRATO_PEDIDO', 'IN_ANOTHER_CALL', addMinutesIso(now, -92)]
+                    );
+                }
+                await vRun(
+                    `INSERT OR REPLACE INTO voice_pilot_settings (setting_key, setting_val, updated_at) VALUES ('migrated_pabx_6_outcomes_v1', '1', ?)`,
                     [new Date().toISOString()]
                 );
             }
@@ -1467,6 +1499,16 @@ module.exports = function registerCustomerVoiceTestModule({
                 passed_sector_code: ''
             },
             {
+                minsAgo: 55,
+                client_name: 'METALÚRGICA VALE DO AÇO LTDA',
+                client_cnpj: '24.771.090/0001-11',
+                caller_info: 'Eng. Carlos • (19) 99210-3344',
+                seller_name: 'Victor Goes',
+                topic_code: 'PECA_REPOSICAO',
+                outcome_code: 'ASKED_TAKE_MESSAGE',
+                passed_sector_code: ''
+            },
+            {
                 minsAgo: 75,
                 client_name: 'STALO BAURU MOBILIARIO ESCOLAR LTDA',
                 client_cnpj: '51.482.110/0001-90',
@@ -1474,6 +1516,16 @@ module.exports = function registerCustomerVoiceTestModule({
                 seller_name: 'Guilherme Bertola',
                 topic_code: 'PECA_REPOSICAO',
                 outcome_code: 'ANSWERED',
+                passed_sector_code: ''
+            },
+            {
+                minsAgo: 92,
+                client_name: 'COOPERATIVA AGRO INDUSTRIAL SUL',
+                client_cnpj: '11.409.882/0001-55',
+                caller_info: 'Fernanda (Compras)',
+                seller_name: 'Beatriz Ribeiro',
+                topic_code: 'CONTRATO_PEDIDO',
+                outcome_code: 'IN_ANOTHER_CALL',
                 passed_sector_code: ''
             },
             {
@@ -1513,7 +1565,7 @@ module.exports = function registerCustomerVoiceTestModule({
                 caller_info: 'Dra. Camila • (11) 98112-5090',
                 seller_name: 'Diana Vieira',
                 topic_code: 'RASTREIO_TRANSPORTE',
-                outcome_code: 'BUSY_MESSAGE',
+                outcome_code: 'RANG_NO_ANSWER',
                 passed_sector_code: ''
             },
             {
@@ -1551,18 +1603,29 @@ module.exports = function registerCustomerVoiceTestModule({
     }
 
     function buildCommercialDiagnostic(callLogs, walkins) {
-        const calls = Array.isArray(callLogs) ? callLogs : [];
+        const rawCalls = Array.isArray(callLogs) ? callLogs : [];
+        const calls = rawCalls.map((c) => Object.assign({}, c, { outcome_code: normalizeCallOutcomeCode(c.outcome_code) }));
         const wks = Array.isArray(walkins) ? walkins : [];
 
         const totalCalls = calls.length;
         const answeredCount = calls.filter((c) => c.outcome_code === 'ANSWERED').length;
-        const busyCount = calls.filter((c) => c.outcome_code === 'BUSY_MESSAGE').length;
-        const passedCount = calls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').length;
+        const inAnotherCallCount = calls.filter((c) => c.outcome_code === 'IN_ANOTHER_CALL').length;
         const absentCount = calls.filter((c) => c.outcome_code === 'ABSENT_VACATION').length;
+        const justifiedTotalCount = inAnotherCallCount + absentCount;
+
+        // Não Atendeu (ramal chamou na mesa e ninguém atendeu)
+        const noAnswerCount = calls.filter((c) => c.outcome_code === 'RANG_NO_ANSWER').length;
+
+        // Recusou Atender (vendedor falou c/ a Recepção e pediu p/ jogar a outro setor ou anotar recado)
+        const passedCount = calls.filter((c) => c.outcome_code === 'PASSED_TO_SECTOR').length;
+        const askedMessageCount = calls.filter((c) => c.outcome_code === 'ASKED_TAKE_MESSAGE').length;
+        const refusedTotalCount = passedCount + askedMessageCount;
+
+        const unansweredOrRefusedCount = noAnswerCount + refusedTotalCount;
 
         const pct = (n, d) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
-        // 1) Por Vendedor
+        // 1) Por Vendedor (separando Atendeu x Justificado x Não Atendeu x Recusou)
         const sellerMap = {};
         calls.forEach((c) => {
             const sName = c.seller_name || 'Sem Vendedor';
@@ -1571,24 +1634,68 @@ module.exports = function registerCustomerVoiceTestModule({
                     seller_name: sName,
                     total_calls: 0,
                     answered: 0,
-                    busy_message: 0,
+                    in_another_call: 0,
+                    absent_vacation: 0,
+                    justified_total: 0,
+                    rang_no_answer: 0,
                     passed_to_sector: 0,
-                    absent_vacation: 0
+                    asked_take_message: 0,
+                    refused_total: 0,
+                    unanswered_or_refused: 0
                 };
             }
             const rec = sellerMap[sName];
             rec.total_calls++;
             if (c.outcome_code === 'ANSWERED') rec.answered++;
-            else if (c.outcome_code === 'BUSY_MESSAGE') rec.busy_message++;
-            else if (c.outcome_code === 'PASSED_TO_SECTOR') rec.passed_to_sector++;
-            else if (c.outcome_code === 'ABSENT_VACATION') rec.absent_vacation++;
+            else if (c.outcome_code === 'IN_ANOTHER_CALL') { rec.in_another_call++; rec.justified_total++; }
+            else if (c.outcome_code === 'ABSENT_VACATION') { rec.absent_vacation++; rec.justified_total++; }
+            else if (c.outcome_code === 'RANG_NO_ANSWER') { rec.rang_no_answer++; rec.unanswered_or_refused++; }
+            else if (c.outcome_code === 'PASSED_TO_SECTOR') { rec.passed_to_sector++; rec.refused_total++; rec.unanswered_or_refused++; }
+            else if (c.outcome_code === 'ASKED_TAKE_MESSAGE') { rec.asked_take_message++; rec.refused_total++; rec.unanswered_or_refused++; }
         });
         const bySeller = Object.values(sellerMap)
             .map((s) => Object.assign({}, s, {
                 direct_answer_rate_pct: pct(s.answered, s.total_calls),
-                passed_sector_rate_pct: pct(s.passed_to_sector, s.total_calls)
+                no_answer_rate_pct: pct(s.rang_no_answer, s.total_calls),
+                refused_rate_pct: pct(s.refused_total, s.total_calls),
+                passed_sector_rate_pct: pct(s.passed_to_sector, s.total_calls),
+                unanswered_or_refused_rate_pct: pct(s.unanswered_or_refused, s.total_calls)
             }))
-            .sort((a, b) => (b.passed_to_sector - a.passed_to_sector) || (b.total_calls - a.total_calls));
+            .sort((a, b) =>
+                (b.refused_total - a.refused_total) ||
+                (b.rang_no_answer - a.rang_no_answer) ||
+                (b.total_calls - a.total_calls)
+            );
+
+        // 1.B) Extrato Nominal Auditável (quem não atendeu ou recusou, com data/hora, cliente e assunto)
+        const auditEvents = calls
+            .filter((c) => ['RANG_NO_ANSWER', 'PASSED_TO_SECTOR', 'ASKED_TAKE_MESSAGE'].includes(c.outcome_code))
+            .map((c) => {
+                const tObj = REQUEST_TOPICS.find((t) => t.code === c.topic_code);
+                const dObj = c.passed_sector_code ? DEPARTMENTS.find((d) => d.code === c.passed_sector_code) : null;
+                const isRefusal = c.outcome_code === 'PASSED_TO_SECTOR' || c.outcome_code === 'ASKED_TAKE_MESSAGE';
+                let outcomeDetail = 'Ramal chamou na mesa e ninguém atendeu';
+                if (c.outcome_code === 'PASSED_TO_SECTOR') {
+                    outcomeDetail = `Atendeu o ramal e pediu p/ passar a ${dObj ? dObj.label : (c.passed_sector_code || 'outro setor')}`;
+                } else if (c.outcome_code === 'ASKED_TAKE_MESSAGE') {
+                    outcomeDetail = 'Atendeu o ramal e pediu p/ anotar recado s/ falar c/ cliente';
+                }
+                return {
+                    id: c.id,
+                    created_at: c.created_at,
+                    seller_name: c.seller_name,
+                    client_name: c.client_name,
+                    client_cnpj: c.client_cnpj || '',
+                    caller_info: c.caller_info || '',
+                    topic_code: c.topic_code,
+                    topic_label: tObj ? tObj.label : c.topic_code,
+                    outcome_code: c.outcome_code,
+                    mgmt_category: isRefusal ? 'RECUSOU' : 'NAO_ATENDEU',
+                    mgmt_label: isRefusal ? 'Recusou Atender' : 'Não Atendeu o Ramal',
+                    outcome_detail: outcomeDetail,
+                    passed_sector_code: c.passed_sector_code || ''
+                };
+            });
 
         // 2) Por Assunto da Ligação
         const topicMap = {};
@@ -1689,16 +1796,25 @@ module.exports = function registerCustomerVoiceTestModule({
                 total_calls: totalCalls,
                 answered_count: answeredCount,
                 answered_rate_pct: pct(answeredCount, totalCalls),
-                busy_count: busyCount,
-                busy_rate_pct: pct(busyCount, totalCalls),
+                in_another_call_count: inAnotherCallCount,
+                absent_count: absentCount,
+                justified_total_count: justifiedTotalCount,
+                no_answer_count: noAnswerCount,
+                no_answer_rate_pct: pct(noAnswerCount, totalCalls),
+                refused_pass_sector_count: passedCount,
+                refused_take_message_count: askedMessageCount,
+                refused_total_count: refusedTotalCount,
+                refused_rate_pct: pct(refusedTotalCount, totalCalls),
+                unanswered_or_refused_count: unansweredOrRefusedCount,
+                unanswered_or_refused_rate_pct: pct(unansweredOrRefusedCount, totalCalls),
                 passed_sector_count: passedCount,
                 passed_sector_rate_pct: pct(passedCount, totalCalls),
-                absent_count: absentCount,
                 total_walkins: wks.length,
                 avg_walkin_wait_min: avgWalkinWaitMin,
                 long_wait_walkins_count: longWaitWalkinsCount
             },
             bySeller,
+            auditEvents,
             byTopic,
             byPassedSector,
             walkinByPurpose,
@@ -2776,8 +2892,7 @@ module.exports = function registerCustomerVoiceTestModule({
             if (!sellerName) return res.status(400).json({ error: 'Selecione o Vendedor procurado.' });
 
             const topicObj = REQUEST_TOPICS.find((t) => t.code === b.topic_code) || REQUEST_TOPICS[0];
-            const validOutcomes = RECEPTION_CALL_OUTCOMES.map((o) => o.code);
-            const outcomeCode = validOutcomes.includes(b.outcome_code) ? b.outcome_code : 'ANSWERED';
+            const outcomeCode = normalizeCallOutcomeCode(b.outcome_code);
             let passedSectorCode = '';
             if (outcomeCode === 'PASSED_TO_SECTOR') {
                 const chosenDept = DEPARTMENTS.find((d) => d.code === b.passed_sector_code);
@@ -3095,7 +3210,7 @@ module.exports = function registerCustomerVoiceTestModule({
             await vRun(`DELETE FROM reception_walkins`);
             await vRun(`DELETE FROM reception_deliveries`);
             await vRun(`DELETE FROM voice_tickets`);
-            for (const key of ['initial_demo_seeded_v1', 'reception_desk_seeded_v1', 'reception_calls_seeded_v1']) {
+            for (const key of ['initial_demo_seeded_v1', 'reception_desk_seeded_v1', 'reception_calls_seeded_v1', 'migrated_pabx_6_outcomes_v1']) {
                 await vRun(
                     `INSERT OR REPLACE INTO voice_pilot_settings (setting_key, setting_val, updated_at) VALUES (?, '1', ?)`,
                     [key, nowIso]
