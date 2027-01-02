@@ -1728,7 +1728,7 @@ module.exports = function registerCustomerVoiceTestModule({
         const disposition = String(req.query.download || '') === '1' ? 'attachment' : 'inline';
         res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
         res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `${disposition}; filename="Guia_de_Uso_Eu_Sou_Sua_Voz_Aqui_Tecfag.pdf"`);
+        res.setHeader('Content-Disposition', `${disposition}; filename="Guia_Rapido_Central_da_Recepcao_Tecfag.pdf"`);
         res.sendFile(pdfPath);
     });
 
@@ -1749,7 +1749,7 @@ module.exports = function registerCustomerVoiceTestModule({
             return res.status(404).send('Áudio não encontrado.');
         }
         res.setHeader('Content-Type', 'audio/mpeg');
-        res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(audioPath);
     });
 

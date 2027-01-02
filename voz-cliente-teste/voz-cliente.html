@@ -2120,10 +2120,10 @@
                 </div>
 
                 <div class="guide-role-pills" id="guide-role-pills">
-                    <button type="button" class="guide-role-pill" data-persona="VENDEDOR" onclick="selectGuidePersona('VENDEDOR')">💼 Vendedor</button>
                     <button type="button" class="guide-role-pill" data-persona="RECEPCAO" onclick="selectGuidePersona('RECEPCAO')">📞 Recepção</button>
-                    <button type="button" class="guide-role-pill" data-persona="SETOR" onclick="selectGuidePersona('SETOR')">⚙️ Setor</button>
                     <button type="button" class="guide-role-pill" data-persona="GESTAO" onclick="selectGuidePersona('GESTAO')">👑 Gestão</button>
+                    <button type="button" class="guide-role-pill" data-persona="VENDEDOR" onclick="selectGuidePersona('VENDEDOR')">💼 Vendedor (F2)</button>
+                    <button type="button" class="guide-role-pill" data-persona="SETOR" onclick="selectGuidePersona('SETOR')">⚙️ Setor (F2)</button>
                 </div>
             </div>
 
@@ -4627,9 +4627,9 @@
         // =========================================================================
         const GUIDE_PERSONAS = {
             VENDEDOR: {
-                label: 'Consultor Comercial',
-                audio: '/sou-sua-voz/audio/guia_vendedor.mp3',
-                durationLabel: '0:42',
+                label: 'Consultor Comercial (Prévia Fase 2)',
+                audio: '/sou-sua-voz/audio/guia_vendedor.mp3?v=fase1_v2',
+                durationLabel: '0:39',
                 before: 'Atender cliente no escuro sem saber prazo de máquina/peça, ou virar "garoto de recados" cobrando 3 setores no WhatsApp.',
                 now: 'Quadro enxuto de 3 etapas (ligação atendida na hora nem abre card à toa!) + Raio-X em 3s e WhatsApp pronto.',
                 stepsTitle: 'Seus únicos 3 cliques como Vendedor:',
@@ -4658,8 +4658,8 @@
             },
             RECEPCAO: {
                 label: 'Central da Recepção (Roseli & Equipe)',
-                audio: '/sou-sua-voz/audio/guia_recepcao.mp3',
-                durationLabel: '0:33',
+                audio: '/sou-sua-voz/audio/guia_recepcao.mp3?v=fase1_v2',
+                durationLabel: '0:41',
                 before: 'Três arquivos separados (Bloco de Notas p/ clientes no balcão, Excel de várias abas p/ entregas e Word de contatos) + anotações soltas de ligações.',
                 now: 'Central única com 4 abas limpas: Ligações em 5 segundos (busca automática de CNPJ), Clientes no Balcão, Recebimentos e Contatos + Excel de segurança em 1 clique.',
                 stepsTitle: 'Suas 4 abas na Central da Recepção:',
@@ -4687,8 +4687,8 @@
                 ]
             },
             SETOR: {
-                label: 'Departamento Interno (Peças / Fin. / Assist. / Doca / Comex)',
-                audio: '/sou-sua-voz/audio/guia_setor.mp3',
+                label: 'Departamento Interno (Prévia Fase 2)',
+                audio: '/sou-sua-voz/audio/guia_setor.mp3?v=fase1_v2',
                 durationLabel: '0:38',
                 before: 'Cobranças picadas o dia todo no WhatsApp e duas colunas diferentes para ter que avançar o mesmo chamado.',
                 now: 'Etapa única na Coluna 2! Você abre, responde/anexa 1 única vez e já devolve pronto — além de receber aviso se chegar envelope na Recepção.',
@@ -4717,8 +4717,8 @@
             },
             GESTAO: {
                 label: 'Diretoria & Gerência Comercial (Fase 1)',
-                audio: '/sou-sua-voz/audio/guia_gestao.mp3',
-                durationLabel: '0:37',
+                audio: '/sou-sua-voz/audio/guia_gestao.mp3?v=fase1_v2',
+                durationLabel: '0:40',
                 before: 'Implantar sistema novo nos vendedores sem números reais do tamanho do gargalo telefônico e dos motivos das ligações.',
                 now: 'Fase 1 limpa na Recepção + 5ª aba exclusiva "📊 Diagnóstico Comercial" (invisível para a Recepção) medindo atendimento real antes da Fase 2.',
                 stepsTitle: 'Seus 3 atalhos de Gestão na Fase 1:',
@@ -4776,13 +4776,27 @@
         }
 
         function renderLiveGuideSavingsOnly() {
+            const minEl = document.getElementById('guide-saved-minutes');
+            const brkEl = document.getElementById('guide-saved-breakdown');
+            const isPhase2View = STATE.workspaceMode === 'COMMERCIAL' || STATE.guidePersona === 'VENDEDOR' || STATE.guidePersona === 'SETOR';
+
+            if (!isPhase2View) {
+                const callsCnt = (STATE.callLogs || []).length;
+                const walkinsCnt = (STATE.walkins || []).length;
+                const delivCnt = (STATE.deliveries || []).length;
+                const recMins = Math.round(callsCnt * 1.5 + walkinsCnt * 2 + delivCnt * 2);
+                if (minEl) minEl.textContent = `~${recMins} min poupados na Recepção`;
+                if (brkEl) {
+                    brkEl.textContent = `${callsCnt} ligações em 5s (c/ busca ERP) • ${walkinsCnt} atendimentos no balcão (s/ Bloco de Notas) • ${delivCnt} recebimentos protocolados (s/ Excel paralelo).`;
+                }
+                return;
+            }
+
             const st = STATE.efficiencyStats || {};
             const mins = Number(st.total_minutes_saved) || 0;
             const rx = Number(st.raiox_queries) || 0;
             const disp = Number(st.structured_dispatches) || 0;
             const cp = Number(st.scripts_copied) || 0;
-            const minEl = document.getElementById('guide-saved-minutes');
-            const brkEl = document.getElementById('guide-saved-breakdown');
             if (minEl) minEl.textContent = `~${mins} min poupados`;
             if (brkEl) {
                 brkEl.textContent = `${rx} consultas Raio-X no MRP • ${disp} envios c/ SLA (sem WhatsApp solto) • ${cp} respostas prontas.`;
@@ -4969,6 +4983,10 @@
         // =========================================================================
         function startSpotlightTour() {
             const cfg = GUIDE_PERSONAS[STATE.guidePersona] || GUIDE_PERSONAS.RECEPCAO;
+            if ((STATE.guidePersona === 'VENDEDOR' || STATE.guidePersona === 'SETOR') && !(STATE.user && STATE.user.isSuperAdmin)) {
+                showToast('A prévia interativa da Fase 2 (Vendedores e Setores) será ativada após o período de diagnóstico na Recepção.');
+                return;
+            }
             closeLiveGuideDrawer();
             if (STATE.guidePersona === 'RECEPCAO' || STATE.guidePersona === 'GESTAO') {
                 switchWorkspaceMode('RECEPTION');
