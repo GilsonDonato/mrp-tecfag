@@ -19329,6 +19329,21 @@ try {
     console.error('[VOICE PILOT INIT ERROR] Falha isolada no módulo piloto Eu Sou Sua Voz (MRP segue 100% ativo):', voicePilotInitErr);
 }
 
+// ==========================================
+// MÓDULO UNIFICADO ISOLADO: "VOZ DA EQUIPE" — DIFICULDADES, BUROCRACIA & MELHORIAS (/melhorias-equipe/widget.js, /api/team-feedback/*)
+// ==========================================
+try {
+    const registerTeamFeedbackModule = require('./melhorias-equipe/melhorias-routes');
+    registerTeamFeedbackModule({
+        app,
+        mrpDb: db,
+        authenticateToken,
+        DB_DIR
+    });
+} catch (teamFeedbackInitErr) {
+    console.error('[TEAM FEEDBACK INIT ERROR] Falha isolada no módulo Voz da Equipe (MRP segue 100% ativo):', teamFeedbackInitErr);
+}
+
 app.get(['/manual-mrp', '/manual'], (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.sendFile(path.join(__dirname, 'manual_mrp_tecfag.html'));
